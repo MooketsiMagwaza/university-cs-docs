@@ -25,21 +25,22 @@ def render(name):
     folder.mkdir(exist_ok=True,parents=True)
     output = folder/f"{name}.mp4"
     command = f"ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgba -s {width}x{height} -r {fps} -i - -an -c:v libx264 -threads 2 -preset veryfast -qp 24 -x264-params scenecut=0 -pix_fmt yuv420p -movflags +faststart"
-    last = (round(fps*min(3,12/shots[name]))+1)*shots[name]+3*fps+4
+    count = shots[name]
+    intro = name=="course-intro"
+    duration = 2.5 if intro else 3.2
+    moving = .68 if intro else .6  # the rest of each step is a pause to read the result
+    last = (round(fps*duration)+1)*count+3*fps+4
     if name!="course-intro":
         command += f" -force_key_frames expr:eq(n,{last})"
     proc = subprocess.Popen(command.split()+[str(output)],stdin=subprocess.PIPE)
     stills = []
-    count = shots[name]
-    intro = name=="course-intro"
-    duration = 2.5 if intro else min(3,12/count)
     for k in range(count):
         n = round(fps*duration)
         for i in range(n+1):
             t = i/n
-            progress = min(1,t/.86)
+            progress = min(1,t/moving)
             eased = progress**2*(3-2*progress)
-            if i==0 or i%2==0 and i<=.86*n or i==n:
+            if i<=moving*n+1 or i==n:
                 scene.camera.reset()
                 objects = scene.draw(name,k,eased) if name in original else extra(scene,name,k,eased)
                 if name in original:
@@ -74,5 +75,5 @@ shots.update({"course-intro":16,"same-vector-moved":5,"opposite-and-parallel":5}
 if __name__=="__main__":
     check()
     names = [s for s in sys.argv[1:] if s!="--draft"] or list(shots)
-    with ProcessPoolExecutor(3) as pool:
+    with ProcessPoolExecutor(6) as pool:
         list(pool.map(render,names))

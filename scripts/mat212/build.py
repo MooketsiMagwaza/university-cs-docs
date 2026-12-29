@@ -13,15 +13,28 @@ figures = {}
 ledger = ['# MAT212 migration','', '| Source | Destination | Status |','|---|---|---|']
 dumps = lambda x: json.dumps(x,ensure_ascii=False)
 def save(path,data):
+    data=tidy(data)
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(data.strip()+'\n' if isinstance(data,str) else json.dumps(data,ensure_ascii=False,indent=2)+'\n')
 
-def tidy(body):
-    # A matrix inside a sentence stays on one line: a line break there stood for the end of a row, and MDX would read the rows as a list. det and adj are upright.
+HALVES={'½':(1,2),'⅓':(1,3),'⅔':(2,3),'⅕':(1,5),'⅖':(2,5),'¼':(1,4),'¾':(3,4)}
+def tidy(value):
+    """Set maths so that MDX and KaTeX read it as written, in page text and in question data."""
+    if isinstance(value,dict):
+        return {k:tidy(v) for k,v in value.items()}
+    if isinstance(value,list):
+        return [tidy(v) for v in value]
+    if not isinstance(value,str):
+        return value
+    def rows(m):
+        # In the source a line break inside a matrix ends a row.
+        return re.sub(r'\s*(?:\\\\)?\s*\n\s*',lambda _:r' \\ ',m[0])
     def fix(m):
-        tex=re.sub(r'(?<![\\A-Za-z])(?<!text\{)det (?=[A-Z(])',r'\\det ',m[2]).replace('\\text{adj}','\\operatorname{adj}')
-        return m[1]+(re.sub(r'\s*\n\s*',lambda _:' \\\\ ',tex) if m[1]=='$' else tex)+m[1]
-    return re.sub(r'(\$\$?)([^$]+?)\1',fix,body)
+        tex=re.sub(r'\\begin\{([bv]matrix|array)\}.*?\\end\{\1\}',rows,m[2],flags=re.S)
+        tex=re.sub(r'(?<![\\A-Za-z])(?<!text\{)det (?=[A-Z(])',r'\\det ',tex).replace('\\text{adj}','\\operatorname{adj}')
+        tex=re.sub('[½⅓⅔⅕⅖¼¾]',lambda f:r'\tfrac{%d}{%d}'%HALVES[f[0]],tex)
+        return m[1]+(re.sub(r'\s*\n\s*',' ',tex) if m[1]=='$' else tex)+m[1]
+    return re.sub(r'(\$\$?)([^$]+?)\1',fix,value)
 
 def page(path,title,desc,body):
     body=tidy(body)

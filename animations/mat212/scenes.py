@@ -550,37 +550,40 @@ def overview(scene,k,t):
         arrows = [(zero,min(1,2*t)*3*u,B),(3*u,3*u+max(0,2*t-1)*v,G)]
         if t==1:
             panel.append(("3𝑢 + 𝑣 = (4, 2)",Y))
-    elif k<=4:
-        basis = I+[0,0,t,1-t,t][k]*(P-I)
+    elif k==2:
+        basis = P+t*(I-P)
         arrows = [(zero,basis@sol,Y)]
-        if k==3:
-            panel = [P,"÷ 2"]
-        if k==4:
-            area = basis@array([[0,1,1,0],[0,0,1,1]])
-            if t==1:
-                panel.append("Area 2")
+        panel = ["Undo the move"]+([("(4, 2) → (3, 1)",Y)] if t==1 else [])
+    elif k==3:
+        basis = I+t*(P-I)
+        area = basis@array([[0,1,1,0],[0,0,1,1]])
+        panel = ["Track the area"]+([P,("Area 2",Y)] if t==1 else [])
+    elif k==4:
+        basis = P
+        start = t*array([-2,1])
+        arrows = [(start,start+b,Y)]
+        panel = ["Slide the arrow"]+([("Still (4, 2)",Y)] if t==1 else [])
     elif k<=8:
         basis = P
-        arrows = [(zero,3*u,B),(3*u,3*u+(1-t)*v,G)] if k==5 else [(zero,u,B)]
+        lines = [(-8*u,8*u,B)]
+        arrows = [(zero,(3-2*t if k==5 else 1)*u,B)]
         if k>=6:
-            lines = [(-8*u,8*u,B)]
-            arrows.append((zero,2*u if k==6 else 2*u+t*(v-2*u) if k==7 else v,G))
-        panel = [["Keep the first"],["All multiples"],["Leave the line"],[P,"Two axes"]][k-5]
+            arrows.append((zero,2*t*u if k==6 else 2*u+t*(v-2*u) if k==7 else v,G))
+        panel = [["Stay on the line"],["All multiples"],["Leave the line"],[P,"Two axes"]][k-5]
         if k==8:
             arrows.append((zero,t*b,Y))
     elif k<=12:
         m = np.outer(u,u)
-        basis = P+(t if k==9 else 1)*(m-P)
-        panel = [m,"(𝑥 + 𝑦, 𝑥 + 𝑦)"]
+        begin,end = [(P,m),(m,S),(S,m),(m,A)][k-9]
+        basis = begin+t*(end-begin)
         arrows = [(zero,basis[:,0],B),(zero,basis[:,1],G)]
-        if k>=10:
-            arrows.append((zero,basis@v*(t if k==10 else 1),Y))
-            lines = [(-6*u,6*u,G),(-6*v,6*v,B)]
-            panel = [m,("Sent to zero",B),("Outputs",G)]
-        if k==12:
-            basis = m+t*(A-m)
-            arrows = [(zero,basis[:,0],B),(zero,basis[:,1],G)]
-            panel = [A] if t==1 else ["Move the axes"]
+        panel = [["Columns meet"],["Lines stay lines"],["Follow the dots"],["Move the axes"]][k-9]
+        if k==11:
+            points = [(basis@(h*v),B) for h in (-2,-1,1,2)]
+        if t==1:
+            panel = [end]+[["One direction"],["Zero stays put"],[("Sent to zero",B),("Outputs",G)],[]][k-9]
+            if k in (9,11):
+                lines = [(-6*u,6*u,G)]
     else:
         basis = A
         arrows = [(zero,(1+2*t)*u,B),(zero,v,G)]
