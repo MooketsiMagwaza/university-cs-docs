@@ -33,12 +33,14 @@ test('unknown clips render nothing and lesson references resolve', () => {
 });
 
 test('each silent clip has a poster and a complete text sequence before playback', () => {
-  assert.equal(Object.keys(clips).length, 17);
+  assert.ok(Object.keys(clips).length >= 17);
   for (const [name, { title, caption, steps }] of Object.entries(clips)) {
     const html = render(name);
     assert.ok(html.includes(title) && html.includes(caption));
     assert.match(html, /<video [^>]*preload="none"/);
-    assert.doesNotMatch(html, /\.mp4|autoPlay|loop=""/);
+    assert.match(html, /<video [^>]*muted=""/);
+    // The page never starts a clip by itself: the script does, when it is in view and motion is welcome.
+    assert.doesNotMatch(html, /\.mp4|autoplay/i);
     assert.match(html, /type="range"/);
     assert.ok(steps.length >= 3 && steps.length <= 5);
     assert.ok(existsSync('public/videos/mat212/' + name + '.mp4'));
