@@ -5,16 +5,16 @@ type Topic = { slug: string; title: string; description: string };
 
 const courseTopics: Record<string, Topic[]> = {
   CSI262: [
-    {"slug":"01-introduction-to-databases","title":"Introduction to Databases","description":"Sales and Contracts both store an address. What already exists?"},
-    {"slug":"02-the-entity-relationship-model","title":"The Entity-Relationship Model","description":"How do you draw the students as a set?"},
-    {"slug":"03-er-design-choices","title":"ER Design Choices","description":"Only the spelling of a town matters. How should a single town name be stored on a branch?"},
-    {"slug":"04-the-relational-model","title":"The Relational Model","description":"Add a column to a relation. Which count rises?"},
-    {"slug":"05-mapping-er-diagrams-to-tables","title":"Mapping ER Diagrams to Tables","description":"Many employees share one department. Where does the department reference go?"},
-    {"slug":"06-relational-algebra","title":"Relational Algebra","description":"Keep sailors older than 40. Which operation filters them?"},
-    {"slug":"07-sql","title":"SQL","description":"Which clause rejects individual low salaries before grouping?"},
-    {"slug":"08-normalization","title":"Normalization","description":"A course cannot be recorded until a student enrols. Which problem appears?"},
-    {"slug":"09-example-databases","title":"Example Databases","description":"Two sponsored students share a name. Which field should distinguish them?"},
-    {"slug":"10-exam-practice","title":"Exam Practice","description":"The question asks for every minimal identifier. What should you list?"},
+    {"slug":"01-introduction-to-databases","title":"Introduction to Databases","description":"Compare file storage with a shared database and trace a query through the DBMS."},
+    {"slug":"02-the-entity-relationship-model","title":"The Entity-Relationship Model","description":"Draw entities, attributes and relationships and show which links are required."},
+    {"slug":"03-er-design-choices","title":"ER Design Choices","description":"Choose between an attribute, an entity and a relationship when modelling a fact."},
+    {"slug":"04-the-relational-model","title":"The Relational Model","description":"Identify keys and check whether a row satisfies the constraints on a table."},
+    {"slug":"05-mapping-er-diagrams-to-tables","title":"Mapping ER Diagrams to Tables","description":"Turn each relationship into tables and foreign keys using its cardinality."},
+    {"slug":"06-relational-algebra","title":"Relational Algebra","description":"Combine selection, projection and joins to answer questions about sets of rows."},
+    {"slug":"07-sql","title":"SQL","description":"Write SQL to change records, join tables and calculate totals for each group."},
+    {"slug":"08-normalization","title":"Normalization","description":"Use functional dependencies to split a table without losing facts."},
+    {"slug":"09-example-databases","title":"Example Databases","description":"Follow each business rule from a sample database to its keys and queries."},
+    {"slug":"10-exam-practice","title":"Exam Practice","description":"Practise key selection, ER modelling, SQL and normalization on a student-written mock paper."},
   ],
   COM141: [
     { slug: '01-university-learning', title: '1. University Learning', description: 'University expectations, independent learning, practical study habits, time management, goals, and using academic support systems.' },
