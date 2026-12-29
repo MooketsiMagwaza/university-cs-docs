@@ -323,7 +323,7 @@ The notes, flashcards, quizzes and practice questions come from the student's ow
 | --- | --- | --- | --- |
 | SEM4-01 | CSI251 Computer Architecture: 10 topics | Content standard shows 0 findings, and every page opens at phone width with no error | Complete |
 | SEM4-02 | CSI262 Database Concepts: 10 topics and 45 diagrams | As above, and the SQL and normal-form answers in the added exercises are recomputed by a script | Complete |
-| SEM4-03 | MAT212 Linear Algebra: 15 topics with animations | As above, and the animations follow the site theme | In progress |
+| SEM4-03 | MAT212 Linear Algebra: 15 topics with animations | As above, and the animations follow the site theme | Complete |
 
 ## Notes
 

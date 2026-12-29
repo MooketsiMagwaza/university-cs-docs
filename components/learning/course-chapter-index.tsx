@@ -107,6 +107,23 @@ const courseTopics: Record<string, Topic[]> = {
     {"slug":"09-example-databases","title":"Example Databases","description":"Follow each business rule from a sample database to its keys and queries."},
     {"slug":"10-exam-practice","title":"Exam Practice","description":"Practise key selection, ER modelling, SQL and normalization on a student-written mock paper."},
   ],
+  MAT212: [
+    {"slug": "01-linear-systems", "title": "Systems of linear equations", "description": "Solve simultaneous equations by elimination and use pivots to count solutions."},
+    {"slug": "02-matrix-algebra", "title": "Matrix algebra", "description": "Add and multiply matrices and track how the order of operations affects the result."},
+    {"slug": "03-inverses", "title": "Matrix inverses", "description": "Find the matrix that undoes a calculation and use it to solve equations."},
+    {"slug": "04-determinants", "title": "Determinants", "description": "Calculate determinants to measure area changes and test whether a matrix has an inverse."},
+    {"slug": "05-vectors", "title": "Vectors", "description": "Add and scale vectors and use dot products to find angles and distances."},
+    {"slug": "06-vector-spaces", "title": "Vector spaces and subspaces", "description": "Test whether sums and scalar multiples stay inside a given set."},
+    {"slug": "07-span", "title": "Linear combinations and span", "description": "Find which targets you can reach by adding multiples of given vectors."},
+    {"slug": "08-independence", "title": "Linear independence", "description": "Test whether one vector can be written using the others."},
+    {"slug": "09-basis-dimension", "title": "Basis and dimension", "description": "Choose independent vectors that span a space and use them to describe its elements."},
+    {"slug": "10-row-column-null-spaces", "title": "Row, column and null space", "description": "Find bases for the row, column and null spaces and calculate their dimensions."},
+    {"slug": "11-linear-transformations", "title": "Linear transformations", "description": "Decide whether a rule preserves sums and scalar multiples and find its matrix."},
+    {"slug": "12-kernel-range", "title": "Kernel and range", "description": "Find the inputs a linear map sends to zero and the outputs it can reach."},
+    {"slug": "13-matrix-of-a-transformation", "title": "Matrices of transformations", "description": "Build a matrix from known images and convert coordinates between bases."},
+    {"slug": "14-eigenvalues", "title": "Eigenvalues and eigenvectors", "description": "Find directions a matrix keeps on the same line and calculate their scale factors."},
+    {"slug": "15-diagonalisation", "title": "Diagonalisation", "description": "Use a basis of eigenvectors to calculate powers of a matrix."},
+  ],
 };
 
 const tones = ['ui-ci-b', 'ui-ci-p', 'ui-ci-g', 'ui-ci-a', 'ui-ci-t', 'ui-ci-r'];
