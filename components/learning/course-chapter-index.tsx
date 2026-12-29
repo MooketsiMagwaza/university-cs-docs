@@ -20,6 +20,7 @@ const courseTopics: Record<string, Topic[]> = {
     {"slug": "13-matrix-of-a-transformation", "title": "Matrices of transformations", "description": "Every linear transformation between ℝⁿ and ℝᵐ is multiplication by a matrix."},
     {"slug": "14-eigenvalues", "title": "Eigenvalues and eigenvectors", "description": "An eigenvector of A is a non-zero vector that A only stretches: Av = λv."},
     {"slug": "15-diagonalisation", "title": "Diagonalisation", "description": "If A has enough independent eigenvectors, it can be written as A = PDP⁻¹ with D diagonal."},
+  ],
   CSI262: [
     {"slug":"01-introduction-to-databases","title":"Introduction to Databases","description":"Sales and Contracts both store an address. What already exists?"},
     {"slug":"02-the-entity-relationship-model","title":"The Entity-Relationship Model","description":"How do you draw the students as a set?"},
