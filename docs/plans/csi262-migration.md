@@ -343,9 +343,9 @@ Each heading links to its converted section. Repeated headings follow source ord
 | SQL to Build It | [section](/docs/sem4/csi262/09-example-databases/notes/newsagent-chain-2023-assignment-1#sql-to-build-it) | Converted |
 | Total Customers per Outlet | [section](/docs/sem4/csi262/09-example-databases/notes/newsagent-chain-2023-assignment-1#total-customers-per-outlet) | Converted |
 | Chapter 9: Example Databases | [overview](/docs/sem4/csi262/09-example-databases) | Converted |
-| 1. How the Exam Works | [section](/docs/sem4/csi262/10-exam-practice/notes/this-chapter-is-for-practice-it-explains-how-the-exam-is-put-together-gives-quick-questions-on-the-ideas-from-every-chapter-then-a-full-mock-paper-with-complete-solutions#1-how-the-exam-works) | Converted |
-| Where Marks Come From | [section](/docs/sem4/csi262/10-exam-practice/notes/this-chapter-is-for-practice-it-explains-how-the-exam-is-put-together-gives-quick-questions-on-the-ideas-from-every-chapter-then-a-full-mock-paper-with-complete-solutions#where-marks-come-from) | Converted |
-| 5. Where to Practise Each Skill | [section](/docs/sem4/csi262/10-exam-practice/notes/this-chapter-is-for-practice-it-explains-how-the-exam-is-put-together-gives-quick-questions-on-the-ideas-from-every-chapter-then-a-full-mock-paper-with-complete-solutions#5-where-to-practise-each-skill) | Converted |
+| 1. How the Exam Works | [section](/docs/sem4/csi262/10-exam-practice/notes/how-the-exam-is-put-together#1-how-the-exam-works) | Converted |
+| Where Marks Come From | [section](/docs/sem4/csi262/10-exam-practice/notes/how-the-exam-is-put-together#where-marks-come-from) | Converted |
+| 5. Where to Practise Each Skill | [section](/docs/sem4/csi262/10-exam-practice/notes/how-the-exam-is-put-together#5-where-to-practise-each-skill) | Converted |
 | 2. Quick-Fire Questions | [section](/docs/sem4/csi262/10-exam-practice/questions#2-quick-fire-questions) | Converted |
 | 3. Mock Exam Paper | [section](/docs/sem4/csi262/10-exam-practice/questions#3-mock-exam-paper) | Converted |
 | Question 1 [10 marks] | [section](/docs/sem4/csi262/10-exam-practice/questions#question-1-10-marks) | Converted |
