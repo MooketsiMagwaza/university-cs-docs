@@ -33,6 +33,7 @@ const tabTitles: Record<string, string> = {
   sem1: 'Semester I',
   sem2: 'Semester II',
   sem3: 'Semester III',
+  sem4: 'Semester IV',
   sem5: 'Semester V',
 };
 

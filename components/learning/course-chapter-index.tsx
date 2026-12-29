@@ -4,6 +4,23 @@ import { ArrowRight } from 'lucide-react';
 type Topic = { slug: string; title: string; description: string };
 
 const courseTopics: Record<string, Topic[]> = {
+  MAT212: [
+    {"slug": "01-linear-systems", "title": "Systems of linear equations", "description": "A system of linear equations is a set of equations in the same unknowns that must all hold at once."},
+    {"slug": "02-matrix-algebra", "title": "Matrix algebra", "description": "A matrix is a rectangle of numbers."},
+    {"slug": "03-inverses", "title": "Matrix inverses", "description": "For numbers, 3x = 6 is solved by multiplying by ⅓, the number that undoes 3."},
+    {"slug": "04-determinants", "title": "Determinants", "description": "The determinant is one number worked out from a square matrix."},
+    {"slug": "05-vectors", "title": "Vectors", "description": "A vector is a list of numbers, and it can be drawn as an arrow."},
+    {"slug": "06-vector-spaces", "title": "Vector spaces and subspaces", "description": "Lists of numbers, polynomials, matrices and functions can all be added and multiplied by numbers in the same way."},
+    {"slug": "07-span", "title": "Linear combinations and span", "description": "A linear combination multiplies vectors by numbers and adds them."},
+    {"slug": "08-independence", "title": "Linear independence", "description": "Vectors are independent when none of them can be made from the others."},
+    {"slug": "09-basis-dimension", "title": "Basis and dimension", "description": "A basis is a set of vectors that makes everything in the space and wastes nothing."},
+    {"slug": "10-row-column-null-spaces", "title": "Row, column and null space", "description": "Every matrix has three spaces."},
+    {"slug": "11-linear-transformations", "title": "Linear transformations", "description": "A transformation is a rule that takes a vector in and gives a vector out."},
+    {"slug": "12-kernel-range", "title": "Kernel and range", "description": "For a linear transformation, the kernel is what goes to 0 and the range is everything that can come out."},
+    {"slug": "13-matrix-of-a-transformation", "title": "Matrices of transformations", "description": "Every linear transformation between ℝⁿ and ℝᵐ is multiplication by a matrix."},
+    {"slug": "14-eigenvalues", "title": "Eigenvalues and eigenvectors", "description": "An eigenvector of A is a non-zero vector that A only stretches: Av = λv."},
+    {"slug": "15-diagonalisation", "title": "Diagonalisation", "description": "If A has enough independent eigenvectors, it can be written as A = PDP⁻¹ with D diagonal."},
+  ],
   COM141: [
     { slug: '01-university-learning', title: '1. University Learning', description: 'University expectations, independent learning, practical study habits, time management, goals, and using academic support systems.' },
     { slug: '02-communication', title: '2. Communication', description: 'The communication process, context, channels, feedback, barriers, and responsible communication in academic settings.' },

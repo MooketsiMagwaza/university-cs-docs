@@ -39,6 +39,14 @@ const semesters = [
     courses: ['CSI247', 'CSI243', 'CSI213', 'MAT221', 'MGT202'],
   },
   {
+    label: 'Semester IV',
+    eyebrow: 'Linear algebra',
+    status: null,
+    href: '/docs/sem4',
+    description: 'Systems of equations, vector spaces and linear transformations.',
+    courses: ['MAT212'],
+  },
+  {
     label: 'Semester V',
     eyebrow: 'Advanced study',
     status: 'In progress',
