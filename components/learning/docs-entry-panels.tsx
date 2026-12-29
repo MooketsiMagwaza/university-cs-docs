@@ -39,6 +39,14 @@ const semesters = [
     courses: ['CSI247', 'CSI243', 'CSI213', 'MAT221', 'MGT202'],
   },
   {
+    label: 'Semester IV',
+    eyebrow: 'Database concepts',
+    status: null,
+    href: '/docs/sem4',
+    description: 'Database design, relational algebra and SQL.',
+    courses: ['CSI262'],
+  },
+  {
     label: 'Semester V',
     eyebrow: 'Advanced study',
     status: 'In progress',

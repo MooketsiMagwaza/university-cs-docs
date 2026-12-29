@@ -1,0 +1,227 @@
+---
+title: "Customer Orders (Lab 9) in context"
+description: "The amount depends on the combination."
+---
+
+<LearningObjectives items={["Recognise Order line in a worked example.","Recognise Order header in a worked example.","Recognise Supplier and part in a worked example."]} />
+
+## 4. Customer Orders (Lab 9)
+
+<p>The starting point is one invoice: order <code>00012345</code> for customer <code>001964</code>, Mark Campbell.</p>
+
+<p><strong>Check the figures:</strong> The invoice shows 10 bolts at 2.50 as 20.50, but 10 × 2.50 = 25.00. The total should then be <strong>70.00</strong>, not 65.50. The tables below use the corrected values; mention this assumption in your answer.</p>
+
+### Unnormalised Form (UNF)
+
+<pre>ORDER(<u>order_no</u>, order_date, cust_no, cust_name, cust_add,
+      (prod_no, prod_desc, unit_price, ord_qty, line_total)*, order_total)</pre>
+
+<ul>
+<li><strong>Problem:</strong> The part marked <code>*</code> repeats for each product, so one order would need several values in one cell. A relation allows only one.</li>
+</ul>
+
+### Functional Dependencies
+
+<pre>order_no → order_date, cust_no, order_total
+cust_no → cust_name, cust_add
+prod_no → prod_desc, unit_price
+order_no, prod_no → ord_qty, line_total</pre>
+
+<ul>
+<li><strong>Assumption:</strong> Each product has one current price. If old orders must keep old prices, store the price on the order line too.</li>
+</ul>
+
+### First Normal Form (1NF)
+
+<p>Give each product its own row. <code>order_no</code> now repeats, so it no longer identifies a row on its own: the key becomes (<code>order_no</code>, <code>prod_no</code>). The cost is that the date and customer are repeated on every line.</p>
+
+<pre>ORDER_1NF(<u>order_no</u>, <u>prod_no</u>, order_date, cust_no, cust_name, cust_add,
+          prod_desc, unit_price, ord_qty, line_total, order_total)</pre>
+
+<table>
+<thead>
+<tr>
+<th>order_no</th>
+<th>prod_no</th>
+<th>cust_name</th>
+<th>prod_desc</th>
+<th>unit_price</th>
+<th>ord_qty</th>
+<th>line_total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>00012345</td>
+<td>T5060</td>
+<td>Mark Campbell</td>
+<td>Hook</td>
+<td>5.00</td>
+<td>5</td>
+<td>25.00</td>
+</tr>
+<tr>
+<td>00012345</td>
+<td>PT42</td>
+<td>Mark Campbell</td>
+<td>Bolt</td>
+<td>2.50</td>
+<td>10</td>
+<td>25.00</td>
+</tr>
+<tr>
+<td>00012345</td>
+<td>QZE48</td>
+<td>Mark Campbell</td>
+<td>Spanner</td>
+<td>20.00</td>
+<td>1</td>
+<td>20.00</td>
+</tr>
+</tbody>
+</table>
+
+### Second Normal Form (2NF)
+
+<p>Look for columns that need only <strong>part</strong> of the key. The date and customer depend on <code>order_no</code> alone, and the description and price on <code>prod_no</code> alone. Each group moves to its own table, keyed by the part it depends on. Only facts needing both stay in <code>OrderLine</code>.</p>
+
+<pre>Order(<u>order_no</u>, order_date, cust_no, cust_name, cust_add, order_total)
+Product(<u>prod_no</u>, prod_desc, unit_price)
+OrderLine(<u>order_no</u>, <u>prod_no</u>, ord_qty, line_total)</pre>
+
+### Third Normal Form (3NF)
+
+<p>Look for a non-key column that determines others. The customer name and address depend on <code>cust_no</code>, which depends on <code>order_no</code>. This chain <code>order_no</code> → <code>cust_no</code> → <code>cust_name, cust_add</code> means a customer's address would be repeated on every order, so customers get their own table.</p>
+
+<pre>Customer(<u>cust_no</u>, cust_name, cust_add)
+Orders(<u>order_no</u>, order_date, cust_no)
+Product(<u>prod_no</u>, prod_desc, unit_price)
+OrderLine(<u>order_no</u>, <u>prod_no</u>, ord_qty)</pre>
+
+<ul>
+<li><strong>Derived values:</strong> <code>line_total</code> and <code>order_total</code> are dropped because they can be calculated.</li>
+</ul>
+
+### BCNF
+
+<p>Every determinant (<code>cust_no</code>, <code>order_no</code>, <code>prod_no</code>, and <code>order_no, prod_no</code>) is a key of its own table, so the 3NF tables are <strong>already in BCNF</strong>.</p>
+
+### SQL to Build It
+
+<p><strong>Create the tables:</strong></p>
+
+```sql title="Query.sql"
+CREATE TABLE Customer (
+    cust_no   CHAR(6) PRIMARY KEY,
+    cust_name VARCHAR(30),
+    cust_add  VARCHAR(60)
+);
+
+CREATE TABLE Orders (          -- ORDER is a reserved word
+    order_no   CHAR(8) PRIMARY KEY,
+    order_date DATE,
+    cust_no    CHAR(6) NOT NULL REFERENCES Customer(cust_no)
+);
+
+CREATE TABLE Product (
+    prod_no    VARCHAR(8) PRIMARY KEY,
+    prod_desc  VARCHAR(30),
+    unit_price DECIMAL(8,2)
+);
+
+CREATE TABLE OrderLine (
+    order_no CHAR(8)    REFERENCES Orders(order_no),
+    prod_no  VARCHAR(8) REFERENCES Product(prod_no),
+    ord_qty  INTEGER,
+    PRIMARY KEY (order_no, prod_no)
+);
+```
+
+<p><strong>Insert the sample data:</strong></p>
+
+```sql title="Query.sql"
+INSERT INTO Customer VALUES
+    ('001964', 'Mark Campbell', '1 The House, Leytonstone, E11 9ZZ');
+
+INSERT INTO Orders VALUES
+    ('00012345', '2002-02-14', '001964');
+
+INSERT INTO Product VALUES
+    ('T5060', 'Hook', 5.00),
+    ('PT42', 'Bolt', 2.50),
+    ('QZE48', 'Spanner', 20.00);
+
+INSERT INTO OrderLine VALUES
+    ('00012345', 'T5060', 5),
+    ('00012345', 'PT42', 10),
+    ('00012345', 'QZE48', 1);
+```
+
+### Rebuild the Invoice Lines
+
+```sql title="Query.sql"
+SELECT P.prod_desc, P.unit_price, L.ord_qty,
+       P.unit_price * L.ord_qty AS line_total
+FROM   OrderLine L
+JOIN   Product P ON P.prod_no = L.prod_no
+WHERE  L.order_no = '00012345';
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>prod_desc</th>
+<th>unit_price</th>
+<th>ord_qty</th>
+<th>line_total</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Bolt</td>
+<td>2.50</td>
+<td>10</td>
+<td>25.00</td>
+</tr>
+<tr>
+<td>Spanner</td>
+<td>20</td>
+<td>1</td>
+<td>20</td>
+</tr>
+<tr>
+<td>Hook</td>
+<td>5</td>
+<td>5</td>
+<td>25</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>How it works:</strong> The join fetches each line's description and price from <code>Product</code>, and the line total is calculated instead of stored. This shows that splitting the table lost no information.</p>
+
+## Common mistakes
+
+<Callout type="mistake">
+
+Where does the date shared by all lines of one order belong? **Order header.** The order number alone fixes it.
+
+</Callout>
+
+## Summary
+
+<Callout type="key">
+
+**Order line.** The amount depends on the combination. **Order header.** The order number alone fixes it. **Supplier and part.** Either number alone may repeat.
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Where does the quantity of one item on one order belong?"}>Order line. The amount depends on the combination.</CheckQuestion>
+<CheckQuestion question={"Where does the date shared by all lines of one order belong?"}>Order header. The order number alone fixes it.</CheckQuestion>
+<CheckQuestion question={"A supplier quotes different prices for different parts. With one current quote per pair, what identifies the quote?"}>Supplier and part. Either number alone may repeat.</CheckQuestion>
+</CheckQuestions>

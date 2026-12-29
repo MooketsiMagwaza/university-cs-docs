@@ -1,0 +1,488 @@
+---
+title: "Normal Forms in context"
+description: "Membership of the right side in a candidate key supplies the exception."
+---
+
+<LearningObjectives items={["Recognise Third normal form in a worked example.","Recognise BCNF in a worked example.","Recognise Lossless join in a worked example."]} />
+
+## 3. Normal Forms
+
+<KeyTerm title={"Normal form"}>
+
+<p>A standard that a table either meets or does not. Each successive form forbids one more kind of repetition, so a table in 3NF is also in 2NF and 1NF.</p>
+
+</KeyTerm>
+
+<p>You work upwards: UNF (unnormalised) → 1NF → 2NF → 3NF → BCNF. Each step takes one specific kind of repetition out, and each has a short test you can apply.</p>
+
+<table>
+<thead>
+<tr>
+<th>Form</th>
+<th>Rule</th>
+<th>Removes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>1NF</strong></td>
+<td>Every cell holds one value</td>
+<td>Repeating groups</td>
+</tr>
+<tr>
+<td><strong>2NF</strong></td>
+<td>1NF, and no non-key attribute depends on only part of a candidate key</td>
+<td>Partial dependencies</td>
+</tr>
+<tr>
+<td><strong>3NF</strong></td>
+<td>2NF, and no non-key attribute depends on a key through another non-key attribute</td>
+<td>Transitive dependencies</td>
+</tr>
+<tr>
+<td><strong>BCNF</strong></td>
+<td>Every determinant is a superkey</td>
+<td>Remaining redundancy from functional dependencies</td>
+</tr>
+</tbody>
+</table>
+
+<p>A <strong>non-key attribute</strong> is one that is not part of any candidate key. Higher forms exist (<strong>4NF</strong> for multi-valued dependencies and <strong>5NF</strong> for join dependencies).</p>
+
+### First Normal Form (1NF)
+
+<p><strong>Rule:</strong> One value in each cell. No lists, and no tables inside a table.</p>
+
+<p><strong>Before:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>parent</th>
+<th>children</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Noah</td>
+<td>&#123;Shem, Ham, Japeth&#125;</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Problem:</strong> The database sees the list as one value. You cannot easily search for Ham, count the children or delete one.</p>
+
+<p><strong>After:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>parent</th>
+<th>child</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Noah</td>
+<td>Shem</td>
+</tr>
+<tr>
+<td>Noah</td>
+<td>Ham</td>
+</tr>
+<tr>
+<td>Noah</td>
+<td>Japeth</td>
+</tr>
+</tbody>
+</table>
+
+<p>An alternative is to move the repeating group into its own table, taking a copy of the key with it.</p>
+
+### Second Normal Form (2NF)
+
+<p><strong>Rule:</strong> In 1NF, and every non-key attribute needs the <strong>whole</strong> key. This can only be broken when a key has more than one column.</p>
+
+<p><strong>Before:</strong> primary key <code>(StudentID, Course)</code>.</p>
+
+<table>
+<thead>
+<tr>
+<th>StudentID</th>
+<th>Course</th>
+<th>Title</th>
+<th>Instructor</th>
+<th>Mark</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2001</td>
+<td>CSI262</td>
+<td>Databases</td>
+<td>Dr Kgosi</td>
+<td>72</td>
+</tr>
+<tr>
+<td>2002</td>
+<td>CSI262</td>
+<td>Databases</td>
+<td>Dr Kgosi</td>
+<td>65</td>
+</tr>
+<tr>
+<td>2001</td>
+<td>DEM101</td>
+<td>Programming</td>
+<td>Ms Dube</td>
+<td>80</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Problem:</strong> <code>Mark</code> needs both student and course, which is correct. But <code>Course</code> → <code>Title, Instructor</code> needs only the course, so "CSI262 is Databases, taught by Dr Kgosi" is repeated for every student.</p>
+
+<p><strong>Fix:</strong> Move the partial dependency into its own table, with <code>Course</code> as its key. Leave <code>Course</code> behind as the link.</p>
+
+<pre>CourseInfo(Course, Title, Instructor)
+Grades(StudentID, Course, Mark)</pre>
+
+<p>Each course's title is now stored once.</p>
+
+### Third Normal Form (3NF)
+
+<p><strong>Rule:</strong> In 2NF, and non-key attributes depend on the key <strong>directly</strong>, not through another non-key attribute.</p>
+
+<p><strong>Before:</strong> primary key <code>VideoID</code>.</p>
+
+<table>
+<thead>
+<tr>
+<th>VideoID</th>
+<th>Purchased</th>
+<th>Title</th>
+<th>Genre</th>
+<th>Length</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V1</td>
+<td>2024-01-10</td>
+<td>Sooty</td>
+<td>Children</td>
+<td>90</td>
+</tr>
+<tr>
+<td>V2</td>
+<td>2024-03-02</td>
+<td>Sooty</td>
+<td>Children</td>
+<td>90</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Problem:</strong> <code>VideoID</code> → <code>Title</code> → <code>Genre, Length</code>. The genre is really a fact about the <strong>film</strong>, not about one tape, so it is repeated for every copy.</p>
+
+<p><strong>Fix:</strong> Give the film its own table, keyed by <code>Title</code>.</p>
+
+<pre>Copy(VideoID, Purchased, Title)
+Movie(Title, Genre, Length)</pre>
+
+<p>This assumes that two different films never share a title.</p>
+
+### Boyce-Codd Normal Form (BCNF)
+
+<p><strong>Rule:</strong> For every non-trivial <em>X</em> → <em>Y</em>, <em>X</em> must be a superkey. In plain words: <strong>only keys may determine things</strong>.</p>
+
+<p>BCNF is a stricter version of 3NF. It catches cases 3NF allows, where something that is not a key determines part of a candidate key.</p>
+
+<p><strong>Before:</strong> <code>SID</code> and <code>email</code> are each unique per student.</p>
+
+<table>
+<thead>
+<tr>
+<th>SID</th>
+<th>name</th>
+<th>email</th>
+<th>CID</th>
+<th>grade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2001</td>
+<td>Amo</td>
+<td>amo@uni.example</td>
+<td>CSI262</td>
+<td>A</td>
+</tr>
+<tr>
+<td>2001</td>
+<td>Amo</td>
+<td>amo@uni.example</td>
+<td>DEM101</td>
+<td>B</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Problem:</strong> The candidate keys are <code>&#123;SID, CID&#125;</code> and <code>&#123;email, CID&#125;</code>. But <code>SID</code> → <code>name, email</code>, and <code>SID</code> alone is not a key of this table (it appears twice). So the name and email repeat for every course.</p>
+
+<p><strong>Fix:</strong></p>
+
+<pre>Student(SID, name, email)
+Grade(SID, CID, grade)</pre>
+
+<p>In <code>Student</code>, <code>SID</code> is now a key, so the rule is satisfied.</p>
+
+### BCNF Decomposition Algorithm
+
+<p>This is the mechanical recipe. If a non-trivial <em>X</em> → <em>Y</em> breaks BCNF in <em>R</em>, split <em>R</em> into:</p>
+
+<pre>R1 = X ∪ Y
+R2 = X ∪ Z        (Z = attributes in neither X nor Y)</pre>
+
+<ul>
+<li><strong>R1</strong> holds the offending rule, and <em>X</em> is its key.</li>
+<li><strong>R2</strong> keeps everything else, plus <em>X</em> so the tables can be joined again.</li>
+<li>Because <em>X</em> is the key of R1, the split is <strong>lossless</strong>.</li>
+<li>Check R1 and R2, and repeat until every table is in BCNF.</li>
+</ul>
+
+<p>In the example above, <em>X</em> = <code>SID</code>, <em>Y</em> = <code>name, email</code> and <em>Z</em> = <code>CID, grade</code>.</p>
+
+## 4. 3NF vs. BCNF
+
+<p>Every BCNF table is in 3NF, but not the other way round. 3NF has one extra allowance: <em>X</em> → <em>Y</em> is acceptable even if <em>X</em> is not a superkey, <strong>as long as <em>Y</em> is prime</strong>, meaning part of some candidate key.</p>
+
+### Comparison
+
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>3NF</th>
+<th>BCNF</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Allowed <em>X</em> → <em>Y</em></strong></td>
+<td><em>X</em> is a superkey, <strong>or</strong> every attribute of <em>Y</em> − <em>X</em> is prime</td>
+<td><em>X</em> must be a superkey</td>
+</tr>
+<tr>
+<td><strong>Redundancy</strong></td>
+<td>A little can remain when candidate keys overlap</td>
+<td>No redundancy caused by functional dependencies</td>
+</tr>
+<tr>
+<td><strong>Lossless decomposition</strong></td>
+<td>Always achievable</td>
+<td>Always achievable</td>
+</tr>
+<tr>
+<td><strong>Dependency preservation</strong></td>
+<td>Always achievable</td>
+<td>Not always achievable</td>
+</tr>
+</tbody>
+</table>
+
+### Classic Counterexample: Addresses
+
+<p>This example shows why you cannot always have everything.</p>
+
+<pre>Address(street, city, zip)
+&#123;street, city&#125; → zip
+zip → city</pre>
+
+<p>In words: a street in a city has one zip code, and each zip code belongs to one city.</p>
+
+<ul>
+<li><strong>Candidate keys:</strong> &#123;street, city&#125; and &#123;street, zip&#125;.</li>
+<li><strong>Is it in 3NF?</strong> Yes. <code>zip</code> is not a key, but what it determines (<code>city</code>) is part of a key.</li>
+<li><strong>Is it in BCNF?</strong> No. <code>zip</code> determines <code>city</code> without being a superkey, so the city is repeated for every street with that zip.</li>
+</ul>
+
+<p>Decomposing gives <code>R1(zip, city)</code> and <code>R2(zip, street)</code>. Both are in BCNF and join back losslessly. <strong>But</strong> the rule <code>&#123;street, city&#125;</code> → <code>zip</code> now needs columns from two tables. The database can no longer stop one street in one city from getting two zip codes unless it joins them.</p>
+
+<Callout title={"When to use it"}>
+
+<p>Aim for BCNF. Settle for 3NF when keeping an important rule checkable without a join matters more than removing a little repetition. Whichever you choose, say why: that sentence is usually worth a mark.</p>
+
+</Callout>
+
+## 5. Normalizing a Table Yourself
+
+<p>Exam questions give you one wide table and ask you to take it to 3NF or BCNF, showing your working. This is the procedure.</p>
+
+### The Procedure
+
+<ol>
+<li><strong>Write the attributes out</strong> and work out what one row represents.</li>
+<li><strong>List the functional dependencies.</strong> Ask of each attribute: <em>what is the smallest thing I must know to determine it?</em> That smaller thing is the determinant.</li>
+<li><strong>Find the candidate keys</strong> using closure (section 2).</li>
+<li><strong>1NF:</strong> Remove repeating groups by giving each repeated item its own row. The key usually grows.</li>
+<li><strong>2NF:</strong> For each dependency whose determinant is <strong>part of</strong> the key, move it and its dependents to a new table, keyed on that part. Leave the part behind as a foreign key.</li>
+<li><strong>3NF:</strong> For each dependency whose determinant is a <strong>non-key</strong> attribute, do the same.</li>
+<li><strong>BCNF:</strong> Check that every determinant left is a key of its table. If not, split again.</li>
+<li><strong>Write down the final tables</strong>, underline the keys and list the foreign keys.</li>
+</ol>
+
+<p>Steps 5 and 6 are the same move: <em>take the dependency out, key the new table on the determinant, and leave the determinant behind as the link</em>.</p>
+
+### Worked Drill: Garage Repair Jobs
+
+<p>A garage records each repair job on a sheet listing the parts used.</p>
+
+<pre>JOB(<u>jobNo</u>, jobDate, regNo, make, model, custNo, custName, custPhone,
+    (partNo, partDesc, partPrice, qty)*)</pre>
+
+<p>The <code>*</code> marks the repeating group: one job uses several parts.</p>
+
+<p><strong>Step 2, the dependencies.</strong> Read each one as a sentence to check it.</p>
+
+<pre>jobNo        → jobDate, regNo, custNo        a job is one visit of one vehicle
+regNo        → make, model, custNo           a vehicle has one make and one owner
+custNo       → custName, custPhone           a customer has one name and phone
+partNo       → partDesc, partPrice           a part has one description and price
+jobNo, partNo → qty                          how many of that part this job used</pre>
+
+<p><strong>Step 3, the key.</strong> Once the parts are flattened, a row is one part on one job, so try <code>&#123;jobNo, partNo&#125;</code>. Its closure reaches everything: <code>jobNo</code> brings the job, vehicle and customer details through the chain, and <code>partNo</code> brings the part details. Neither half alone is enough, so <code>&#123;jobNo, partNo&#125;</code> is the candidate key.</p>
+
+<p><strong>Step 4, 1NF.</strong> Give each part its own row.</p>
+
+<pre>JOB_1NF(<u>jobNo</u>, <u>partNo</u>, jobDate, regNo, make, model, custNo, custName,
+        custPhone, partDesc, partPrice, qty)</pre>
+
+<table>
+<thead>
+<tr>
+<th>jobNo</th>
+<th>partNo</th>
+<th>jobDate</th>
+<th>regNo</th>
+<th>custName</th>
+<th>partDesc</th>
+<th>qty</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>J100</td>
+<td>P1</td>
+<td>2026-03-04</td>
+<td>B123ABC</td>
+<td>Mogale</td>
+<td>brake pad</td>
+<td>4</td>
+</tr>
+<tr>
+<td>J100</td>
+<td>P2</td>
+<td>2026-03-04</td>
+<td>B123ABC</td>
+<td>Mogale</td>
+<td>oil filter</td>
+<td>1</td>
+</tr>
+<tr>
+<td>J101</td>
+<td>P1</td>
+<td>2026-03-06</td>
+<td>B987XYZ</td>
+<td>Seretse</td>
+<td>brake pad</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+
+<p>The date, vehicle and customer are now repeated on every part line. That is the partial dependency 2NF removes.</p>
+
+<p><strong>Step 5, 2NF.</strong> Two determinants are part of the key:</p>
+
+<ul>
+<li><code>jobNo</code> → job, vehicle and customer details.</li>
+<li><code>partNo</code> → part details.</li>
+</ul>
+
+<pre>Job(<u>jobNo</u>, jobDate, regNo, make, model, custNo, custName, custPhone)
+Part(<u>partNo</u>, partDesc, partPrice)
+JobPart(<u>jobNo</u>, <u>partNo</u>, qty)</pre>
+
+<p>Only <code>qty</code> truly needs both halves, so only <code>qty</code> stays in the link table.</p>
+
+<p><strong>Step 6, 3NF.</strong> Look inside <code>Job</code>. Its key is <code>jobNo</code>, but there is a chain:</p>
+
+<pre>jobNo → regNo → make, model, custNo → custName, custPhone</pre>
+
+<p><code>regNo</code> and <code>custNo</code> are not keys of <code>Job</code>, so their dependents must move out. Split off one table per determinant.</p>
+
+<pre>Job(<u>jobNo</u>, jobDate, regNo)
+Vehicle(<u>regNo</u>, make, model, custNo)
+Customer(<u>custNo</u>, custName, custPhone)
+Part(<u>partNo</u>, partDesc, partPrice)
+JobPart(<u>jobNo</u>, <u>partNo</u>, qty)</pre>
+
+<p><strong>Step 7, BCNF.</strong> Check each table: the determinants left are <code>jobNo</code>, <code>regNo</code>, <code>custNo</code>, <code>partNo</code> and <code>&#123;jobNo, partNo&#125;</code>, and each is the key of its own table. So the schema is <strong>already in BCNF</strong>, which is common once 3NF is done properly.</p>
+
+<p><strong>Step 8, foreign keys.</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>Foreign key</th>
+<th>References</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Job.regNo</code></td>
+<td><code>Vehicle(regNo)</code></td>
+</tr>
+<tr>
+<td><code>Vehicle.custNo</code></td>
+<td><code>Customer(custNo)</code></td>
+</tr>
+<tr>
+<td><code>JobPart.jobNo</code></td>
+<td><code>Job(jobNo)</code></td>
+</tr>
+<tr>
+<td><code>JobPart.partNo</code></td>
+<td><code>Part(partNo)</code></td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>What was gained.</strong> A customer's phone number is stored once, not on every part line of every job. Changing it is one <code>UPDATE</code>. A new customer can be recorded before their first job, and deleting an old job no longer erases the vehicle.</p>
+
+<p><strong>One caveat to mention in an exam:</strong> <code>partPrice</code> here is the current price. If the invoice must keep the price charged at the time, store a copy in <code>JobPart</code>. That is not a normalization error, because it is a <strong>different fact</strong>: the price then, rather than the price now.</p>
+
+## Common mistakes
+
+<Callout type="mistake">
+
+Which test requires a superkey for every nontrivial determinant? **BCNF.** Even a prime right side gives no exception.
+
+</Callout>
+
+## Summary
+
+<Callout type="key">
+
+**Third normal form.** Membership of the right side in a candidate key supplies the exception. **BCNF.** Even a prime right side gives no exception. **Lossless join.** Joining must recover precisely the original tuples.
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which test allows a nontrivial dependency from a non-superkey to a prime attribute?"}>Third normal form. Membership of the right side in a candidate key supplies the exception.</CheckQuestion>
+<CheckQuestion question={"Which test requires a superkey for every nontrivial determinant?"}>BCNF. Even a prime right side gives no exception.</CheckQuestion>
+<CheckQuestion question={"Which property guarantees exact reconstruction after splitting?"}>Lossless join. Joining must recover precisely the original tuples.</CheckQuestion>
+</CheckQuestions>

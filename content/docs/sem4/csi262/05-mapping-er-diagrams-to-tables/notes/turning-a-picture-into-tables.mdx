@@ -1,0 +1,343 @@
+---
+title: "Turning a Picture into Tables in context"
+description: "Each employee row has room for one department number."
+---
+
+<LearningObjectives items={["Recognise Child table in a worked example.","Recognise Link table in a worked example.","Recognise UNIQUE in a worked example."]} />
+
+## 1. Turning a Picture into Tables
+
+<p>You now have two halves of the story. <a href="/docs/sem4/csi262/02-the-entity-relationship-model">Chapter 2</a> drew boxes and diamonds; <a href="/docs/sem4/csi262/04-the-relational-model">chapter 4</a> said that a database holds nothing but tables. This chapter is the bridge.</p>
+
+<Callout type="analogy" title={"In plain words"}>
+
+<p>Think of the diagram as an architect's drawing and the tables as the building. The drawing has walls and doors; the building has bricks. The translation is not a matter of taste: there is a short list of rules, and each shape on the drawing turns into something predictable.</p>
+
+</Callout>
+
+<Callout title={"Why it matters"}>
+
+<p>Two reasons this matters. First, it is examined directly: your 2023 assignment gave 25 marks for translating one diagram. Second, a rule you get wrong does not merely look untidy — it changes what the database will accept. Put a key in the wrong place and the database will happily store two managers for a department that is supposed to have one.</p>
+
+</Callout>
+
+<p>As you read each rule, keep two questions in mind: <strong>where will each fact be stored?</strong> and <strong>what stops bad data getting in?</strong></p>
+
+### Rule 1: Regular Entity Sets
+
+<p><strong>Each entity set becomes a table.</strong> Each attribute becomes a column, and the key of the entity set becomes the primary key.</p>
+
+<p><strong>Example:</strong> The entity set <code>Employees</code> with attributes <code>ssn</code> (key), <code>name</code> and <code>lot</code>:</p>
+
+```sql title="Query.sql"
+CREATE TABLE Employees (
+    ssn  CHAR(11),
+    name CHAR(30),
+    lot  INTEGER,
+    PRIMARY KEY (ssn)
+);
+```
+
+<p>Each employee in the real world is now one row.</p>
+
+### Rule 2: Many-to-Many Relationships
+
+<p>Before the rule, see why the obvious ideas fail. A student takes many courses, so you cannot put a <code>course</code> column in <code>Student</code>: there is only room for one. For the same reason you cannot put a <code>student</code> column in <code>Course</code>. There is nowhere in either table to record the link.</p>
+
+<Callout type="analogy" title={"In plain words"}>
+
+<p>When a fact belongs to <strong>a pair</strong> rather than to either member of the pair, it needs a home of its own. That home is a third table, with one row per pair.</p>
+
+</Callout>
+
+<p><strong>The rule: a many-to-many relationship gets its own table</strong>, often called a junction table.</p>
+
+<p><strong>Why:</strong> A student takes many courses and a course has many students. A single <code>course</code> column in <code>Student</code> could hold only one course, and a single <code>student</code> column in <code>Course</code> only one student. The solution is a third table with <strong>one row for each pairing</strong>.</p>
+
+<pre>Enrolled_In(SId, CId, grade)</pre>
+
+<table>
+<thead>
+<tr>
+<th>SId</th>
+<th>CId</th>
+<th>grade</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2001</td>
+<td>CSI262</td>
+<td>A</td>
+</tr>
+<tr>
+<td>2001</td>
+<td>DEM101</td>
+<td>B</td>
+</tr>
+<tr>
+<td>2002</td>
+<td>CSI262</td>
+<td>C</td>
+</tr>
+</tbody>
+</table>
+
+<ul>
+<li><strong>Foreign keys:</strong> <code>SId</code> points to a student and <code>CId</code> to a course.</li>
+<li><strong>Primary key:</strong> Both together. Student 2001 appears twice and so does <code>CSI262</code>, but each <strong>pair</strong> appears once.</li>
+<li><strong>Relationship attributes:</strong> <code>grade</code> goes here, because it describes one student in one course.</li>
+</ul>
+
+## 2. Constraints
+
+<p><strong>Running example:</strong> <code>Employees</code> manage <code>Departments</code> through the relationship <code>Manages</code>, which has the attribute <code>Since</code>. Each department has <strong>at most one</strong> manager. One employee may manage several departments.</p>
+
+### Rule 3: Key Constraints (1-to-Many, Many-to-1)
+
+<p>There are two correct ways to translate this.</p>
+
+<p><strong>Approach 1, a separate table:</strong></p>
+
+<pre>Manages(Eid, Did, Since)        primary key: Did</pre>
+
+<p>This looks like a many-to-many table with one important change: the key is <strong><code>Did</code> alone</strong>. Because each department has at most one manager, a department number may appear only once. If the key were <code>(Eid, Did)</code>, the database would accept two different managers for one department.</p>
+
+<p><strong>Approach 2, merge into the "one manager" side:</strong></p>
+
+<pre>Dept_Mgr(Did, DName, Budget, Eid, Since)        primary key: Did</pre>
+
+<p>Since each department has at most one manager, there is room for that manager in the department's own row. <code>Eid</code> is a foreign key to <code>Employees</code>, and is <code>null</code> if there is no manager.</p>
+
+<Callout title={"When to use it"}>
+
+<p>Choose the separate table when many departments have no manager, so you are not storing a column of nulls. Choose the merged table when nearly every department has one, so the common query needs no join.</p>
+
+</Callout>
+
+<table>
+<thead>
+<tr>
+<th>Approach</th>
+<th>Advantage</th>
+<th>Disadvantage</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Separate table</strong></td>
+<td>No <code>null</code> values for departments without a manager</td>
+<td>Needs a join to see a department with its manager</td>
+</tr>
+<tr>
+<td><strong>Merged table</strong></td>
+<td>No join needed</td>
+<td><code>null</code> values where there is no manager</td>
+</tr>
+</tbody>
+</table>
+
+### Rule 4: Total Participation
+
+<p>Now add a rule: <strong>every</strong> department <strong>must</strong> have a manager. This is total participation, and the question is how a table can be made to refuse a department that has none. With the merged table, one word enforces it: declare the manager column <code>NOT NULL</code>. In the code below, <code>ssn</code> is the employee key (<code>Eid</code> above).</p>
+
+```sql title="Query.sql"
+CREATE TABLE Dept_Mgr (
+    did    INTEGER,
+    dname  CHAR(20),
+    budget REAL,
+    ssn    CHAR(11) NOT NULL,
+    since  DATE,
+    PRIMARY KEY (did),
+    FOREIGN KEY (ssn) REFERENCES Employees
+        ON DELETE NO ACTION
+);
+```
+
+<p>How each part works:</p>
+
+<ul>
+<li><strong><code>PRIMARY KEY (did)</code>:</strong> One row per department, so at most one manager.</li>
+<li><strong><code>ssn ... NOT NULL</code>:</strong> The row cannot be saved without a manager, so at least one.</li>
+<li><strong><code>FOREIGN KEY</code>:</strong> The manager must be a real employee.</li>
+<li><strong><code>ON DELETE NO ACTION</code>:</strong> Deleting an employee who still manages a department is refused, because it would leave the department with no manager.</li>
+</ul>
+
+<p><strong>Limit:</strong> This trick works only when each row of one table needs <strong>one</strong> partner stored in that row. For a rule such as <em>"every employee must manage at least one department"</em>, or total participation in a many-to-many relationship, there is no single column to mark <code>NOT NULL</code>. Those rules need <code>CHECK</code> constraints or <strong>triggers</strong> (code the database runs automatically when data changes).</p>
+
+## 3. Special Structures
+
+### Rule 5: Weak Entities
+
+<p>A <strong>weak entity</strong> cannot be identified on its own: two employees may each have a dependent called Alex. It needs its owner's key too. Because each weak entity has exactly one owner, the entity set and its identifying relationship are merged into <strong>one table</strong>.</p>
+
+<p><strong>Example:</strong> <code>Dependents(pname, age)</code> is identified through <code>Policy(cost)</code> and owned by <code>Employees(ssn, name, lot)</code> (Figure 5.1).</p>
+
+<SvgFigure src="sem4/csi262/05-mapping-er-diagrams-to-tables/notes/turning-a-picture-into-tables" id="figure-40">Figure 5.1: The weak entity mapped by Rule 5</SvgFigure>
+
+```sql title="Query.sql"
+CREATE TABLE Dep_Policy (
+    pname CHAR(20),
+    age   INTEGER,
+    cost  REAL,
+    ssn   CHAR(11) NOT NULL,
+    PRIMARY KEY (pname, ssn),
+    FOREIGN KEY (ssn) REFERENCES Employees
+        ON DELETE CASCADE
+);
+```
+
+<ul>
+<li><strong>Primary key <code>(pname, ssn)</code>:</strong> "Alex of employee 123" and "Alex of employee 456" are different rows.</li>
+<li><strong><code>NOT NULL</code> on <code>ssn</code>:</strong> A dependent cannot exist without an owner.</li>
+<li><strong><code>ON DELETE CASCADE</code>:</strong> Deleting an employee automatically deletes their dependents, which would otherwise be meaningless.</li>
+</ul>
+
+### Rule 6: Recursive Relationships
+
+<p>In a <strong>recursive</strong> relationship one entity set appears twice. In <code>Reports_To</code>, both people are employees, but in different <strong>roles</strong>. The table therefore has two foreign keys to the same table, and the role names keep them apart.</p>
+
+```sql title="Query.sql"
+CREATE TABLE Reports_To (
+    supervisor_ssn  CHAR(11),
+    subordinate_ssn CHAR(11),
+    PRIMARY KEY (supervisor_ssn, subordinate_ssn),
+    FOREIGN KEY (supervisor_ssn)  REFERENCES Employees(ssn),
+    FOREIGN KEY (subordinate_ssn) REFERENCES Employees(ssn)
+);
+```
+
+<p>A row <code>('111', '222')</code> reads: employee 111 supervises employee 222.</p>
+
+### Rule 7: ISA Hierarchies
+
+<p>This is the only rule with a genuine choice in it, so it needs the most thought.</p>
+
+<p>The difficulty: an ISA hierarchy says that hourly employees are employees <strong>with extra facts attached</strong>. Tables have no notion of inheritance, so there is nothing to translate it into directly. You have to imitate it, and there are three ways to do that, each giving something up.</p>
+
+<p><strong>Example:</strong> <code>Employee(eid, ename, surname)</code> with subclasses <code>Hourly_Emp</code> (<code>hrsWorked</code>, <code>hourly_wages</code>) and <code>Contract_Emp</code> (<code>contractId</code>).</p>
+
+<p>Two questions decide which approach is safe:</p>
+
+<ul>
+<li><strong>Covering:</strong> Must every employee belong to some subclass?</li>
+<li><strong>Overlap:</strong> Can one employee belong to both subclasses?</li>
+</ul>
+
+<p><strong>Approach 1, a table for the superclass and each subclass:</strong></p>
+
+<pre>Employees(eid, ename, surname)
+Hourly_Emp(eid, hrsWorked, hourly_wages)
+Contract_Emp(eid, contractId)</pre>
+
+<p>Shared facts are stored once in <code>Employees</code>. A subclass table adds only the extra facts, and its <code>eid</code> is both its primary key and a foreign key to <code>Employees</code> (with <code>ON DELETE CASCADE</code>). It works for every combination of constraints. The cost: to see an hourly worker's name <strong>and</strong> wage, you must join two tables.</p>
+
+<p><strong>Approach 2, tables for the subclasses only:</strong></p>
+
+<pre>Hourly_Emp(eid, ename, surname, hrsWorked, hourly_wages)
+Contract_Emp(eid, ename, surname, contractId)</pre>
+
+<p>Each table is complete, so no join is needed. But an employee who is neither hourly nor contract has <strong>nowhere to be stored</strong>, so it is valid only if the hierarchy is covering. An employee who is both has their name stored twice, so it suits disjoint subclasses.</p>
+
+<p><strong>Approach 3, one table for everything:</strong></p>
+
+<pre>Employees(eid, ename, surname, empType, hrsWorked, hourly_wages, contractId)</pre>
+
+<p>The column <code>empType</code> records the kind of employee. Reading is fast, but a contract employee has <code>null</code> in the hourly columns, and the database cannot simply declare <code>hrsWorked NOT NULL</code>: that rule applies only to hourly staff and needs a <code>CHECK</code> constraint. If subclasses can overlap, one <code>empType</code> value is not enough, so use a yes/no column for each subclass.</p>
+
+### Worked Example: the Same Hierarchy Three Ways
+
+<p>Take four employees and see what each approach actually stores.</p>
+
+<table>
+<thead>
+<tr>
+<th>eid</th>
+<th>ename</th>
+<th>kind</th>
+<th>extra facts</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1</td>
+<td>Amo</td>
+<td>hourly</td>
+<td>38 hours at 45.00</td>
+</tr>
+<tr>
+<td>E2</td>
+<td>Bame</td>
+<td>contract</td>
+<td>contract C-200</td>
+</tr>
+<tr>
+<td>E3</td>
+<td>Chipo</td>
+<td>hourly</td>
+<td>20 hours at 52.00</td>
+</tr>
+<tr>
+<td>E4</td>
+<td>Dineo</td>
+<td>neither: a salaried employee</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Approach 1, three tables.</strong></p>
+
+<pre>Employees            Hourly_Emp                 Contract_Emp
+eid  ename           eid  hrsWorked  wages      eid  contractId
+E1   Amo             E1   38         45.00      E2   C-200
+E2   Bame            E3   20         52.00
+E3   Chipo
+E4   Dineo</pre>
+
+<p>Every employee is in <code>Employees</code>; only the special ones appear below. Dineo fits with no trouble. To print Amo's name and wage you must join two tables.</p>
+
+<p><strong>Approach 2, subclass tables only.</strong></p>
+
+<pre>Hourly_Emp                            Contract_Emp
+eid  ename  hrsWorked  wages          eid  ename  contractId
+E1   Amo    38         45.00          E2   Bame   C-200
+E3   Chipo  20         52.00</pre>
+
+<p>Reading an hourly employee needs no join. But <strong>Dineo cannot be stored at all</strong>, because there is no table for her. That is what "valid only if the hierarchy is covering" means in practice.</p>
+
+<p><strong>Approach 3, one table.</strong></p>
+
+<pre>eid  ename  empType    hrsWorked  wages   contractId
+E1   Amo    hourly     38         45.00   null
+E2   Bame   contract   null       null    C-200
+E3   Chipo  hourly     20         52.00   null
+E4   Dineo  salaried   null       null    null</pre>
+
+<p>Everyone fits and nothing needs a join, but the nulls pile up, and nothing stops a row having both <code>hrsWorked</code> and <code>contractId</code> unless you add a <code>CHECK</code> constraint.</p>
+
+<p><strong>How to choose in an exam:</strong> say which constraints you assumed, then pick. Covering and disjoint → any of the three works. Not covering → <strong>not</strong> Approach 2. Overlapping → avoid Approach 2, and in Approach 3 use one yes/no column per subclass instead of a single <code>empType</code>.</p>
+
+## Common mistakes
+
+<Callout type="mistake">
+
+A book has several authors and an author writes several books. Where do the pairs go? **Link table.** Neither endpoint has room for all its partners in a single field.
+
+</Callout>
+
+## Summary
+
+<Callout type="key">
+
+**Child table.** Each employee row has room for one department number. **Link table.** Neither endpoint has room for all its partners in a single field. **UNIQUE.** Two equal nonmissing references must conflict.
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Many employees share one department. Where does the department reference go?"}>Child table. Each employee row has room for one department number.</CheckQuestion>
+<CheckQuestion question={"A book has several authors and an author writes several books. Where do the pairs go?"}>Link table. Neither endpoint has room for all its partners in a single field.</CheckQuestion>
+<CheckQuestion question={"A desk reference is optional but two employees cannot claim the same desk. What prevents reuse of a supplied value?"}>UNIQUE. Two equal nonmissing references must conflict.</CheckQuestion>
+</CheckQuestions>
