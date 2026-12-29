@@ -10,9 +10,10 @@ from PIL import Image
 
 shots = dict(zip("""ax-b vector-operations consistency-span homogeneous-loop coordinates subspaces free-variables kernel-range projection composition eigenvectors repeated-roots diagonalisation row-reduction determinant-area inverse-undo linear-grid""".split(),[5,5,4,5,4,4,4,4,4,4,4,4,4,3,4,3,3],strict=True))
 root = Path(__file__).resolve().parents[2]
-media = Path(os.environ.get("CLIP_MEDIA","/tmp/mat212/media"))
+media = Path(os.environ.get("CLIP_MEDIA","/tmp/mat212/media"))/os.environ.get("CLIP_THEME","light")
 draft = "--draft" in sys.argv
-fps, width, height = (5,640,360) if draft else (30,1280,720)
+theme = os.environ.setdefault("CLIP_THEME", "light")
+fps, width, height = (5,640,360) if draft else (30,960,540)
 
 
 def render(name):
@@ -21,7 +22,7 @@ def render(name):
     config.pixel_height = height
     config.frame_rate = fps
     scene = Walk()
-    folder = media if draft else root/"public/videos/mat212"
+    folder = media if draft else root/"public/videos/mat212"/theme
     folder.mkdir(exist_ok=True,parents=True)
     output = folder/f"{name}.mp4"
     command = f"ffmpeg -loglevel error -y -f rawvideo -pix_fmt rgba -s {width}x{height} -r {fps} -i - -an -c:v libx264 -threads 2 -preset veryfast -qp 24 -x264-params scenecut=0 -pix_fmt yuv420p -movflags +faststart"

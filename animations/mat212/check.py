@@ -57,14 +57,14 @@ print("All exact checks passed.")
 if "--media" in sys.argv:
     root = Path(__file__).resolve().parents[2]
     clips = json.loads((root/"content/figure-data/mat212-clips.json").read_text())
-    for name, clip in clips.items():
-        path = root/f"public/videos/mat212/{name}.mp4"
+    for theme, name in ((theme, name) for theme in ("light", "dark") for name in clips):
+        path = root/f"public/videos/mat212/{theme}/{name}.mp4"
         probe = subprocess.check_output([
             "ffprobe", "-v", "error", "-show_streams", "-of", "json", str(path)
         ])
         stream, = json.loads(probe)["streams"]
         assert stream["codec_name"] == "h264" and stream["pix_fmt"] == "yuv420p"
-        assert (stream["width"], stream["height"], stream["r_frame_rate"]) == (1280,720,"30/1")
+        assert (stream["width"], stream["height"], stream["r_frame_rate"]) == (960,540,"30/1")
         intro = name=="course-intro"
         assert (35 if intro else 10) <= F(stream["duration"]) <= (50 if intro else 20)
         assert path.stat().st_size < (3000000 if intro else 1200000)
@@ -74,4 +74,4 @@ if "--media" in sys.argv:
             assert hashes[0].split()[-1]==hashes[1].split()[-1], name
         payload = path.read_bytes()
         assert 0 < payload.find(b"moov") < payload.find(b"mdat")
-        print(name, stream["duration"], len(payload), "bytes")
+        print(theme, name, stream["duration"], len(payload), "bytes")
