@@ -1,0 +1,237 @@
+---
+title: "Newsagent Chain (2023 Assignment 1)"
+description: "State ownership assumptions, trace outlet references and count customers."
+---
+
+<LearningObjectives items={["State ownership assumptions","Trace outlet references","Count customers"]} />
+
+## 9. Newsagent Chain (2023 Assignment 1)
+
+<SvgFigure src="sem4/csi262/09-example-databases/notes/newsagent-chain-2023-assignment-1" id="figure-44">Figure 9.4: Suggested ER diagram for the newsagent chain</SvgFigure>
+
+### Assumptions
+
+<ul>
+<li>Each staff member works at one outlet; each outlet has one manager.</li>
+<li>Each customer belongs to one outlet and has a customer number.</li>
+<li>Distributors are identified by name; staff names are stored too.</li>
+<li>The number of customers per outlet is calculated, not stored.</li>
+</ul>
+
+### Relational Schema
+
+<pre>Outlet(<u>outletCode</u>, tradeName, address, managerOmang)
+Staff(<u>omang</u>, name, homeAddress, phone, outletCode)
+Customer(<u>custNo</u>, name, address, outletCode)
+Publication(<u>pubCode</u>, title, price, pubType)
+Distributor(<u>distName</u>, address)
+Receives(<u>custNo</u>, <u>pubCode</u>)
+CanSupply(<u>distName</u>, <u>pubCode</u>)
+Supply(<u>outletCode</u>, <u>pubCode</u>, distName, copies)</pre>
+
+<table>
+<thead>
+<tr>
+<th>Foreign key</th>
+<th>References</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Outlet.managerOmang (unique)</td>
+<td>Staff</td>
+</tr>
+<tr>
+<td>Staff.outletCode, Customer.outletCode</td>
+<td>Outlet</td>
+</tr>
+<tr>
+<td>Receives.custNo, Receives.pubCode</td>
+<td>Customer, Publication</td>
+</tr>
+<tr>
+<td>CanSupply.distName, CanSupply.pubCode</td>
+<td>Distributor, Publication</td>
+</tr>
+<tr>
+<td>Supply.outletCode</td>
+<td>Outlet</td>
+</tr>
+<tr>
+<td>Supply.(distName, pubCode)</td>
+<td>CanSupply</td>
+</tr>
+</tbody>
+</table>
+
+<ul>
+<li><strong>One distributor per publication:</strong> The key of <code>Supply</code> leaves out <code>distName</code>, which enforces the rule.</li>
+</ul>
+
+### SQL to Build It
+
+<p><strong>Create the tables:</strong></p>
+
+```sql title="Query.sql"
+CREATE TABLE Outlet (
+    outletCode   CHAR(3) PRIMARY KEY,
+    tradeName    VARCHAR(30),
+    address      VARCHAR(40),
+    managerOmang CHAR(9) UNIQUE
+    -- add its foreign key to Staff after both tables exist
+);
+
+CREATE TABLE Staff (
+    omang       CHAR(9) PRIMARY KEY,
+    name        VARCHAR(30),
+    homeAddress VARCHAR(40),
+    phone       VARCHAR(10),
+    outletCode  CHAR(3) NOT NULL REFERENCES Outlet(outletCode)
+);
+
+CREATE TABLE Customer (
+    custNo     INTEGER PRIMARY KEY,
+    name       VARCHAR(30),
+    address    VARCHAR(40),
+    outletCode CHAR(3) NOT NULL REFERENCES Outlet(outletCode)
+);
+
+CREATE TABLE Publication (
+    pubCode CHAR(3) PRIMARY KEY,
+    title   VARCHAR(30),
+    price   DECIMAL(6,2),
+    pubType VARCHAR(10)
+);
+```
+
+```sql title="Query.sql"
+CREATE TABLE Distributor (
+    distName VARCHAR(30) PRIMARY KEY,
+    address  VARCHAR(40)
+);
+
+CREATE TABLE Receives (
+    custNo  INTEGER REFERENCES Customer(custNo),
+    pubCode CHAR(3) REFERENCES Publication(pubCode),
+    PRIMARY KEY (custNo, pubCode)
+);
+
+CREATE TABLE CanSupply (
+    distName VARCHAR(30) REFERENCES Distributor(distName),
+    pubCode  CHAR(3)     REFERENCES Publication(pubCode),
+    PRIMARY KEY (distName, pubCode)
+);
+
+CREATE TABLE Supply (
+    outletCode CHAR(3) REFERENCES Outlet(outletCode),
+    pubCode    CHAR(3),
+    distName   VARCHAR(30) NOT NULL,
+    copies     INTEGER,
+    PRIMARY KEY (outletCode, pubCode),
+    FOREIGN KEY (distName, pubCode) REFERENCES CanSupply(distName, pubCode)
+);
+```
+
+<p><strong>Insert the sample data:</strong></p>
+
+```sql title="Query.sql"
+INSERT INTO Outlet VALUES
+    ('O01', 'Main Mall News', 'Main Mall, Gaborone', '100000001'),
+    ('O02', 'Station Kiosk', 'Francistown', '100000003');
+
+INSERT INTO Staff VALUES
+    ('100000001', 'Mpho Seane', 'Block 8', '71200001', 'O01'),
+    ('100000002', 'Tebo Marope', 'Tlokweng', '71200002', 'O01'),
+    ('100000003', 'Kago Ditsile', 'Monarch', '71200003', 'O02');
+
+INSERT INTO Customer VALUES
+    (1, 'A. Mogale', 'Extension 2', 'O01'),
+    (2, 'B. Seretse', 'Extension 9', 'O01'),
+    (3, 'C. Ntau', 'Area W', 'O02');
+
+INSERT INTO Publication VALUES
+    ('N01', 'Daily Herald', 8.00, 'daily'),
+    ('M01', 'Farm Monthly', 35.00, 'monthly');
+
+INSERT INTO Distributor VALUES
+    ('Kalahari Press', 'Gaborone'),
+    ('Delta Media', 'Maun');
+
+INSERT INTO Receives VALUES
+    (1, 'N01'),
+    (1, 'M01'),
+    (2, 'N01'),
+    (3, 'N01');
+
+INSERT INTO CanSupply VALUES
+    ('Kalahari Press', 'N01'),
+    ('Delta Media', 'N01'),
+    ('Delta Media', 'M01');
+```
+
+```sql title="Query.sql"
+INSERT INTO Supply VALUES
+    ('O01', 'N01', 'Kalahari Press', 120),
+    ('O01', 'M01', 'Delta Media', 15),
+    ('O02', 'N01', 'Delta Media', 60);
+```
+
+### Total Customers per Outlet
+
+```sql title="Query.sql"
+SELECT   O.outletCode, O.tradeName, COUNT(C.custNo) AS customers
+FROM     Outlet O
+LEFT OUTER JOIN Customer C ON C.outletCode = O.outletCode
+GROUP BY O.outletCode, O.tradeName;
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>outletCode</th>
+<th>tradeName</th>
+<th>customers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>O01</td>
+<td>Main Mall News</td>
+<td>2</td>
+</tr>
+<tr>
+<td>O02</td>
+<td>Station Kiosk</td>
+<td>1</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>How it works:</strong> The outer join keeps outlets with no customers, and <code>COUNT(C.custNo)</code> ignores the <code>null</code> such an outlet would have, giving 0. This is why the total does not need to be stored.</p>
+
+## Common mistakes
+
+<Callout type="mistake">
+
+Does counting sales count customers? A repeat buyer can appear twice. Count distinct customer numbers when joining sales.
+
+</Callout>
+
+## Summary
+
+<Callout type="key">
+
+Their outlet identifiers. Start from outlets and use a left join. Count a non-null customer key from the right side.
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Does counting sales count customers?"}>A repeat buyer can appear twice. Count distinct customer numbers when joining sales.</CheckQuestion>
+<CheckQuestion question={"What separates two outlets with the same name?"}>Their outlet identifiers.</CheckQuestion>
+<CheckQuestion question={"How do you keep outlets with no matches?"}>Start from outlets and use a left join.</CheckQuestion>
+<CheckQuestion question={"How do you count zero matches?"}>Count a non-null customer key from the right side.</CheckQuestion>
+</CheckQuestions>

@@ -1,0 +1,198 @@
+---
+title: "Base Relations and Views"
+description: "Distinguish stored and derived rows, test view updates and eliminate extra key fields."
+---
+
+<LearningObjectives items={["Distinguish stored and derived rows", "Test view updates", "Eliminate extra key fields"]} />
+
+## 4. Base Relations and Views
+
+### Base Relation
+
+<p>A <strong>base relation</strong> is a real table: its rows are physically stored on disk.</p>
+
+### View
+
+<p>Not every table on your screen has to exist on disk.</p>
+
+<Callout type="analogy" title={"In plain words"}>
+
+<p>A view is a saved question, not a saved answer. Ask it again tomorrow and you get tomorrow's data.</p>
+
+</Callout>
+
+<KeyTerm title={"View"}>
+
+<p>A <strong>virtual relation</strong> defined by a stored query. The database keeps the query, not the rows, so the view is computed each time it is used and always reflects the current data in the base tables.</p>
+
+</KeyTerm>
+
+<p>Each time you use the view, the query runs, so it always shows the latest data.</p>
+
+```sql title="Query.sql"
+CREATE VIEW StaffPublic AS
+    SELECT staffNo, fName, lName, branchNo
+    FROM   Staff;
+```
+
+<p><code>StaffPublic</code> can be queried like any table, but it has no <code>salary</code> column. A user given access to the view only cannot see salaries.</p>
+
+### Why Use Views
+
+<ul>
+<li><strong>Security:</strong> Hide sensitive columns or rows, as above.</li>
+<li><strong>Customization:</strong> Show each department the data in the form it needs.</li>
+<li><strong>Simplicity:</strong> Save a long join once, then query it by name.</li>
+</ul>
+
+### Updating Through a View
+
+<p>Reading a view is easy. Changing data through it is harder, because the database must work out <strong>which stored row</strong> your change refers to.</p>
+
+<ul>
+<li><strong>Updateable:</strong> The view uses <strong>one</strong> base table and includes a candidate key of it. Each view row matches exactly one stored row. <code>StaffPublic</code> includes <code>staffNo</code>, so changing a name there is clear.</li>
+<li><strong>Not updateable, grouping:</strong> A view shows the total salary per branch. If you change a total from 54 000 to 60 000, which person's salary should change? There is no answer.</li>
+<li><strong>Not updateable, joins:</strong> A view combining several tables is treated as not updateable in these notes, because one change could affect rows in more than one table.</li>
+</ul>
+
+<p>Theory books further divide views into <em>theoretically updateable</em>, <em>partially updateable</em> and <em>theoretically not updateable</em>, depending on how clearly a change can be traced back.</p>
+
+## 5. Working with Keys Yourself
+
+<p>Finding keys is one of the most common exam tasks. Here is a reliable method, then practice.</p>
+
+### How to Find Candidate Keys in a Table
+
+<p>You are usually given a table of data or a short description and asked which attributes could serve as a key.</p>
+
+<ol>
+<li><strong>Ask what the table is a list of.</strong> One row per student? Per enrolment? Per invoice line? The key must identify exactly that.</li>
+<li><strong>Look for issued identifiers.</strong> Student numbers, ISBNs, registration plates and product codes are designed to be unique.</li>
+<li><strong>Test each candidate against the real world, not the rows.</strong> The question is not <em>"are all the values different here?"</em> but <em>"could they ever repeat?"</em> Today's five staff may all have different names; that does not make <code>name</code> a key.</li>
+<li><strong>If no single attribute works, try pairs.</strong> Tables that record a link between two things, such as enrolments or bookings, nearly always need a composite key.</li>
+<li><strong>Check minimality.</strong> Remove one attribute. If what is left still identifies a row, your candidate was not minimal, so it is a superkey but not a candidate key.</li>
+</ol>
+
+### Worked Example
+
+<p><strong>Table:</strong> <code>ATTENDS(StudId, Code, Mark)</code>, recording the mark a student got in a module.</p>
+
+<ul>
+<li><strong>One row per what?</strong> Per student per module.</li>
+<li><strong>Is <code>StudId</code> enough?</strong> No. A student attends several modules, so <code>2001</code> appears several times.</li>
+<li><strong>Is <code>Code</code> enough?</strong> No. A module has many students.</li>
+<li><strong>Is <code>&#123;StudId, Code&#125;</code> enough?</strong> Yes, assuming a student takes a module only once.</li>
+<li><strong>Is it minimal?</strong> Removing either half breaks it, so yes. It is the candidate key, and therefore the primary key.</li>
+<li><strong>Foreign keys?</strong> <code>StudId</code> must be a real student and <code>Code</code> a real module, so both are foreign keys.</li>
+</ul>
+
+### Practice Questions
+
+<p>Cover the answers.</p>
+
+<p><strong>Q1.</strong> In this table, which single attributes could be candidate keys?</p>
+
+<table>
+<thead>
+<tr>
+<th>empNo</th>
+<th>email</th>
+<th>phone</th>
+<th>dept</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1</td>
+<td>amo@co.bw</td>
+<td>3900001</td>
+<td>Sales</td>
+</tr>
+<tr>
+<td>E2</td>
+<td>bame@co.bw</td>
+<td>3900002</td>
+<td>Sales</td>
+</tr>
+<tr>
+<td>E3</td>
+<td>chipo@co.bw</td>
+<td>3900001</td>
+<td>IT</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Answer:</strong> <code>empNo</code> and <code>email</code>. Both are unique and could not sensibly repeat. <code>phone</code> is not a key: E1 and E3 share a switchboard number, which the data already proves. <code>dept</code> is clearly not unique.</p>
+
+<p><strong>Q2.</strong> Is <code>&#123;empNo, dept&#125;</code> a superkey? Is it a candidate key?</p>
+
+<p><strong>Answer:</strong> It is a superkey, because it certainly identifies a row. It is <strong>not</strong> a candidate key, because <code>dept</code> can be removed and <code>empNo</code> alone still works, so it is not minimal.</p>
+
+<p><strong>Q3.</strong> <code>Booking(staffNo, projectNo, dateWorkedOn, timeWorkedOn)</code> records the hours a person worked on a project on a given day. The paper underlines <code>staffNo, projectNo</code>. Why is that a problem?</p>
+
+<p><strong>Answer:</strong> With that key, a pair (person, project) can appear only once, so a person could book a project on a single day only. To record daily work the key must be <code>&#123;staffNo, projectNo, dateWorkedOn&#125;</code>. This is exactly the <code>Works_In4</code> trap of <a href="/docs/sem4/csi262/03-er-design-choices">chapter 3</a>, in table form. In an exam, point it out and state your assumption.</p>
+
+<p><strong>Q4.</strong> The table below breaks two integrity rules. Name them.</p>
+
+<p><strong>Student:</strong> primary key <code>StudID</code>, foreign key <code>StaffId</code> → <code>ACADEMIC</code></p>
+
+<table>
+<thead>
+<tr>
+<th>StudID</th>
+<th>Lname</th>
+<th>StaffId</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>2001</td>
+<td>Molefe</td>
+<td>7</td>
+</tr>
+<tr>
+<td>null</td>
+<td>Dube</td>
+<td>7</td>
+</tr>
+<tr>
+<td>2003</td>
+<td>Ntau</td>
+<td>99</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>ACADEMIC</strong> contains staff 7 and 8 only.</p>
+
+<p><strong>Answer:</strong> The second row breaks <strong>entity integrity</strong>, because part of a primary key is <code>null</code>. The third row breaks <strong>referential integrity</strong>, because staff 99 does not exist. A <code>null</code> in <code>StaffId</code> would have been acceptable, meaning no tutor yet.</p>
+
+<p><strong>Q5.</strong> Exam style. A view is defined as the average salary per branch. Can a user update a salary through this view? Explain.</p>
+
+<p><strong>Answer:</strong> No. The view uses <code>GROUP BY</code> and an aggregate, so one view row stands for many stored rows. If the average for branch B003 were changed from 18 000 to 20 000, the DBMS could not tell which employees' salaries to change or by how much. Updates are allowed only when a view is built on a single base table and includes a candidate key of it, so that each view row traces back to exactly one stored row.</p>
+
+## Common mistakes
+
+<Callout type="mistake">
+
+Can a new average tell you which salary to edit? Several changes give the same average. The update is ambiguous.
+
+</Callout>
+
+## Summary
+
+<Callout type="key">
+
+A query over underlying relations. It can distinguish bookings on different days. No. Removing name still leaves a unique ID.
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Can a new average tell you which salary to edit?"}>Several changes give the same average. The update is ambiguous.</CheckQuestion>
+<CheckQuestion question={"What does a view store in its definition?"}>A query over underlying relations.</CheckQuestion>
+<CheckQuestion question={"Why add a date to a booking pair?"}>It can distinguish bookings on different days.</CheckQuestion>
+<CheckQuestion question={"If ID is unique, is ID plus name minimal?"}>No. Removing name still leaves a unique ID.</CheckQuestion>
+</CheckQuestions>

@@ -40,11 +40,11 @@ const semesters = [
   },
   {
     label: 'Semester IV',
-    eyebrow: 'Computer architecture',
+    eyebrow: 'Computer systems and databases',
     status: null,
     href: '/docs/sem4',
-    description: 'Processors, memory, instruction sets and parallel computing.',
-    courses: ['CSI251'],
+    description: 'How a processor works, and how to design a database and ask it questions.',
+    courses: ['CSI251', 'CSI262'],
   },
   {
     label: 'Semester V',

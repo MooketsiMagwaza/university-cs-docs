@@ -1,0 +1,282 @@
+---
+title: "Building a Query Yourself"
+description: "Identify the requested fields, choose grouping columns and handle ties."
+---
+
+<LearningObjectives items={["Identify the requested fields", "Choose grouping columns", "Handle ties"]} />
+
+## 6. Building a Query Yourself
+
+<p>Writing SQL is a matter of answering the same questions in the same order every time.</p>
+
+### The Recipe
+
+<ol>
+<li><strong>What should the output look like?</strong> One row per what? That tells you whether you need <code>GROUP BY</code>.</li>
+<li><strong>Which tables hold the columns I need?</strong> Output columns and condition columns both count.</li>
+<li><strong>How do those tables join?</strong> Follow the foreign keys.</li>
+<li><strong>Which conditions apply to single rows?</strong> They go in <code>WHERE</code>.</li>
+<li><strong>Do I need a summary?</strong> If so, group by the column you want one row per, and put conditions on the summary in <code>HAVING</code>.</li>
+<li><strong>Does the order matter?</strong> Add <code>ORDER BY</code> last.</li>
+</ol>
+
+<p>Then write the clauses in the order the database runs them: <code>FROM</code>, <code>WHERE</code>, <code>GROUP BY</code>, <code>HAVING</code>, <code>SELECT</code>, <code>ORDER BY</code>. Writing <code>SELECT</code> last stops you forgetting a join.</p>
+
+### Translating English into SQL
+
+<table>
+<thead>
+<tr>
+<th>The question says</th>
+<th>You write</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>"list", "get", "give me"</td>
+<td><code>SELECT</code> with those columns</td>
+</tr>
+<tr>
+<td>"all", "every record"</td>
+<td><code>SELECT *</code></td>
+</tr>
+<tr>
+<td>"whose salary is over…", "in London"</td>
+<td><code>WHERE</code></td>
+</tr>
+<tr>
+<td>"between X and Y"</td>
+<td><code>WHERE col BETWEEN x AND y</code></td>
+</tr>
+<tr>
+<td>"one of these", "either A or B or C"</td>
+<td><code>WHERE col IN (...)</code></td>
+</tr>
+<tr>
+<td>"containing", "starting with"</td>
+<td><code>WHERE col LIKE '%text%'</code></td>
+</tr>
+<tr>
+<td>"not recorded", "missing"</td>
+<td><code>WHERE col IS NULL</code></td>
+</tr>
+<tr>
+<td>"eliminate duplicates", "distinct"</td>
+<td><code>SELECT DISTINCT</code></td>
+</tr>
+<tr>
+<td>"get it from everywhere", "with their…"</td>
+<td>A <code>JOIN</code> per extra table</td>
+</tr>
+<tr>
+<td>"including those with none"</td>
+<td><code>LEFT OUTER JOIN</code></td>
+</tr>
+<tr>
+<td>"how many", "total", "average"</td>
+<td><code>COUNT</code>, <code>SUM</code>, <code>AVG</code></td>
+</tr>
+<tr>
+<td>"per branch", "for each department"</td>
+<td><code>GROUP BY</code> that column</td>
+</tr>
+<tr>
+<td>"only those groups with more than…"</td>
+<td><code>HAVING</code></td>
+</tr>
+<tr>
+<td>"the highest", "the most expensive"</td>
+<td><code>MAX</code>, or a subquery, or <code>ORDER BY ... DESC</code></td>
+</tr>
+<tr>
+<td>"more than average"</td>
+<td>A subquery in <code>WHERE</code></td>
+</tr>
+<tr>
+<td>"who have never", "none of"</td>
+<td><code>NOT IN</code> or <code>NOT EXISTS</code></td>
+</tr>
+<tr>
+<td>"all of", "every one of"</td>
+<td><code>NOT EXISTS</code> twice</td>
+</tr>
+<tr>
+<td>"in order of", "alphabetically"</td>
+<td><code>ORDER BY</code></td>
+</tr>
+</tbody>
+</table>
+
+### Pattern: Get It from Everywhere
+
+<p>When the answer needs columns from several tables, join them along their keys. The rule of thumb: <strong>one join for each extra table</strong>, each with its own <code>ON</code>.</p>
+
+```sql title="Query.sql"
+SELECT  S.fName, B.city
+FROM    Staff S
+JOIN    Branch B ON B.branchNo = S.branchNo;
+```
+
+<p>If a question needs tables that are not directly linked, pass through the one in the middle, as <code>Suppliers</code>–<code>Catalog</code>–<code>Parts</code> did in section 4. <strong>A missing join condition is the most common mistake in exams:</strong> it produces a Cartesian product, so you get far too many rows.</p>
+
+### Pattern: Show the Maximum
+
+<p>There are three ways to get "the highest", and they behave differently.</p>
+
+<p><strong>1. Just the value.</strong> Use the function.</p>
+
+```sql title="Query.sql"
+SELECT MAX(salary) AS highest
+FROM   Staff;
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>highest</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>30000</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>2. The value and who has it.</strong> <code>SELECT fName, MAX(salary)</code> is <strong>wrong</strong>: the name is not inside an aggregate and not grouped. Use a subquery to find the number first, then match it.</p>
+
+```sql title="Query.sql"
+SELECT fName, salary
+FROM   Staff
+WHERE  salary = (SELECT MAX(salary) FROM Staff);
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>fName</th>
+<th>salary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Neo</td>
+<td>30000</td>
+</tr>
+</tbody>
+</table>
+
+<p>This also returns <strong>everyone who ties</strong> for the top, which <code>ORDER BY salary DESC</code> with a row limit would not.</p>
+
+<p><strong>3. The highest within each group.</strong> Group, then take the maximum of each group.</p>
+
+```sql title="Query.sql"
+SELECT   branchNo, MAX(salary) AS highestInBranch
+FROM     Staff
+GROUP BY branchNo;
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>branchNo</th>
+<th>highestInBranch</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B003</td>
+<td>24000</td>
+</tr>
+<tr>
+<td>B005</td>
+<td>30000</td>
+</tr>
+<tr>
+<td>B007</td>
+<td>9000</td>
+</tr>
+</tbody>
+</table>
+
+<p>The same three shapes work for <code>MIN</code>. For <em>"above average"</em> use the same subquery idea with <code>AVG</code>.</p>
+
+### Common Mistakes
+
+<table>
+<thead>
+<tr>
+<th>Mistake</th>
+<th>What happens</th>
+<th>Fix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Forgetting a join condition</td>
+<td>Every combination of rows appears</td>
+<td>One <code>ON</code> (or <code>WHERE</code>) condition per join</td>
+</tr>
+<tr>
+<td>An aggregate in <code>WHERE</code></td>
+<td>Error: aggregates are not allowed there</td>
+<td>Use <code>HAVING</code>, or a subquery</td>
+</tr>
+<tr>
+<td>A plain column beside an aggregate</td>
+<td>Error, or a meaningless value</td>
+<td>Add the column to <code>GROUP BY</code></td>
+</tr>
+<tr>
+<td><code>= NULL</code></td>
+<td>Never matches, so rows vanish silently</td>
+<td><code>IS NULL</code></td>
+</tr>
+<tr>
+<td>Expecting duplicates to disappear</td>
+<td>Repeated rows in the output</td>
+<td><code>SELECT DISTINCT</code></td>
+</tr>
+<tr>
+<td><code>NOT IN</code> over a list holding <code>null</code></td>
+<td>No rows at all</td>
+<td><code>NOT EXISTS</code></td>
+</tr>
+<tr>
+<td>An inner join when the question says "all"</td>
+<td>Rows with no match are dropped</td>
+<td><code>LEFT OUTER JOIN</code></td>
+</tr>
+</tbody>
+</table>
+
+## Common mistakes
+
+<Callout type="mistake">
+
+Does sorting and taking the first row find every maximum? Tied rows can be lost. Compare with MAX to keep them all.
+
+</Callout>
+
+## Summary
+
+<Callout type="key">
+
+Group the input by branch number. HAVING tests each completed group. Trace the joins and filters separately to see where rows disappear.
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Does sorting and taking the first row find every maximum?"}>Tied rows can be lost. Compare with MAX to keep them all.</CheckQuestion>
+<CheckQuestion question={"What does per branch suggest?"}>Group the input by branch number.</CheckQuestion>
+<CheckQuestion question={"Where does a condition on the total go?"}>HAVING tests each completed group.</CheckQuestion>
+<CheckQuestion question={"How do you check an empty result?"}>Trace the joins and filters separately to see where rows disappear.</CheckQuestion>
+</CheckQuestions>

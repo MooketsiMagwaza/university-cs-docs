@@ -1,0 +1,632 @@
+---
+title: "Querying Several Tables"
+description: "Choose a join, trace a subquery and limit an update."
+---
+
+<LearningObjectives items={["Choose a join", "Trace a subquery", "Limit an update"]} />
+
+## 4. Querying Several Tables
+
+<p>Related data lives in separate tables, so many questions need more than one.</p>
+
+<p><strong>Suppliers:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>sid</th>
+<th>sname</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>Acme</td>
+</tr>
+<tr>
+<td>2</td>
+<td>Delta</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Parts:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>pid</th>
+<th>pname</th>
+<th>color</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>10</td>
+<td>bolt</td>
+<td>red</td>
+</tr>
+<tr>
+<td>11</td>
+<td>nut</td>
+<td>green</td>
+</tr>
+<tr>
+<td>12</td>
+<td>screw</td>
+<td>red</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Catalog</strong> (who sells what):</p>
+
+<table>
+<thead>
+<tr>
+<th>sid</th>
+<th>pid</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>10</td>
+</tr>
+<tr>
+<td>1</td>
+<td>11</td>
+</tr>
+<tr>
+<td>2</td>
+<td>11</td>
+</tr>
+</tbody>
+</table>
+
+### Joining Tables
+
+<p>If you list several tables in <code>FROM</code> and give no condition, you get their <strong>Cartesian product</strong>: every combination, here 2 × 3 × 3 = 18 rows, almost all meaningless. The <code>WHERE</code> clause keeps only rows where the keys <strong>match</strong>, making an <strong>equi-join</strong>.</p>
+
+<p>Short names after each table (<code>S</code>, <code>P</code>, <code>C</code>) are <strong>aliases</strong>. Writing <code>C.sid</code> says which table's <code>sid</code> you mean.</p>
+
+<p><strong>Question:</strong> Who supplies red parts?</p>
+
+```sql title="Query.sql"
+SELECT S.sname
+FROM   Suppliers S, Parts P, Catalog C
+WHERE  P.color = 'red'
+  AND  C.pid = P.pid
+  AND  C.sid = S.sid;
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>sname</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Acme</td>
+</tr>
+</tbody>
+</table>
+
+<p>Read the conditions as a chain: the part is red, this catalogue entry is for that part, and this supplier owns that entry.</p>
+
+### Explicit Joins (JOIN ... ON)
+
+<p>SQL-92 lets you write the same query more clearly: how tables connect goes in <code>ON</code>, and what you are filtering goes in <code>WHERE</code>. It is harder to forget a join condition this way.</p>
+
+```sql title="Query.sql"
+SELECT S.sname
+FROM   Suppliers S
+INNER JOIN Catalog C ON S.sid = C.sid
+INNER JOIN Parts P   ON C.pid = P.pid
+WHERE  P.color = 'red';
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>sname</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Acme</td>
+</tr>
+</tbody>
+</table>
+
+### Outer Joins
+
+<p>An <strong>inner join</strong> drops rows that have no partner. Bristol (B004) has no staff, so an inner join of <code>Branch</code> and <code>Staff</code> would leave it out. A <strong>left outer join</strong> keeps <strong>every row of the left table</strong>, filling the right-hand columns with <code>null</code> when there is no match.</p>
+
+```sql title="Query.sql"
+SELECT B.branchNo, B.city, S.fName
+FROM   Branch B
+LEFT OUTER JOIN Staff S ON B.branchNo = S.branchNo
+ORDER BY B.branchNo, S.fName;
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>branchNo</th>
+<th>city</th>
+<th>fName</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>B003</td>
+<td>Glasgow</td>
+<td>Kabo</td>
+</tr>
+<tr>
+<td>B003</td>
+<td>Glasgow</td>
+<td>Lesego</td>
+</tr>
+<tr>
+<td>B003</td>
+<td>Glasgow</td>
+<td>Tebogo</td>
+</tr>
+<tr>
+<td>B004</td>
+<td>Bristol</td>
+<td>null</td>
+</tr>
+<tr>
+<td>B005</td>
+<td>London</td>
+<td>Naledi</td>
+</tr>
+<tr>
+<td>B005</td>
+<td>London</td>
+<td>Neo</td>
+</tr>
+<tr>
+<td>B007</td>
+<td>Aberdeen</td>
+<td>Mpho</td>
+</tr>
+</tbody>
+</table>
+
+<p>Use it whenever the question says <em>"all branches, including those with none"</em>.</p>
+
+### Self-Joins
+
+<p>Sometimes you must compare rows of a table with <strong>other rows of the same table</strong>. Give the table two aliases and treat them as two separate copies. These aliases are called <strong>tuple variables</strong>, because each one stands for a row.</p>
+
+<p><strong>branch:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>branch_name</th>
+<th>branch_city</th>
+<th>assets</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Downtown</td>
+<td>Brooklyn</td>
+<td>900</td>
+</tr>
+<tr>
+<td>Brighton</td>
+<td>Brooklyn</td>
+<td>7100</td>
+</tr>
+<tr>
+<td>Redwood</td>
+<td>Palo Alto</td>
+<td>2100</td>
+</tr>
+<tr>
+<td>Mianus</td>
+<td>Horseneck</td>
+<td>400</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Question:</strong> Which branches have more assets than <strong>at least one</strong> branch in Brooklyn?</p>
+
+```sql title="Query.sql"
+SELECT DISTINCT T.branch_name
+FROM   branch T, branch AS S
+WHERE  T.assets > S.assets
+  AND  S.branch_city = 'Brooklyn';
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>branch_name</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Brighton</td>
+</tr>
+<tr>
+<td>Redwood</td>
+</tr>
+</tbody>
+</table>
+
+<p><code>S</code> ranges over the Brooklyn branches and <code>T</code> over all branches. A pair is kept when T is richer than S. <code>DISTINCT</code> is needed because T may beat more than one Brooklyn branch.</p>
+
+### Set Operations
+
+<p>These combine the <strong>results of two queries</strong>. The two must be <strong>union-compatible</strong>: the same number of columns, with compatible types. Duplicates are removed automatically.</p>
+
+<p><code>depositor</code> (people with accounts) holds Amo, Bame and Chipo. <code>borrower</code> (people with loans) holds Bame and Dineo.</p>
+
+```sql title="Query.sql"
+(SELECT customer_name FROM depositor)
+UNION
+(SELECT customer_name FROM borrower);
+```
+
+<table>
+<thead>
+<tr>
+<th>Operator</th>
+<th>Question answered</th>
+<th>Result here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>UNION</code></td>
+<td>Who has an account, a loan, or both?</td>
+<td>Amo, Bame, Chipo, Dineo</td>
+</tr>
+<tr>
+<td><code>INTERSECT</code></td>
+<td>Who has both?</td>
+<td>Bame</td>
+</tr>
+<tr>
+<td><code>EXCEPT</code></td>
+<td>Who has an account but no loan?</td>
+<td>Amo, Chipo</td>
+</tr>
+</tbody>
+</table>
+
+<p>Some products, such as Oracle, have traditionally written <code>EXCEPT</code> as <code>MINUS</code>.</p>
+
+### Subqueries
+
+<p>Some questions cannot be answered in one pass. <em>"Who earns more than average?"</em> needs the average worked out first, and only then the comparison. SQL lets you put one query inside another to do exactly that.</p>
+
+<KeyTerm title={"Subquery"}>
+
+<p>A <code>SELECT</code> statement nested inside another query, usually in its <code>WHERE</code> or <code>FROM</code> clause. The inner query is worked out first, and the outer query uses its result.</p>
+
+</KeyTerm>
+
+<p><strong>Example:</strong> Who earns more than the average salary? First the average must be found, then each person compared with it.</p>
+
+```sql title="Query.sql"
+SELECT fName, salary
+FROM   Staff
+WHERE  salary > (SELECT AVG(salary) FROM Staff);
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>fName</th>
+<th>salary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Neo</td>
+<td>30000</td>
+</tr>
+<tr>
+<td>Lesego</td>
+<td>18000</td>
+</tr>
+<tr>
+<td>Tebogo</td>
+<td>24000</td>
+</tr>
+</tbody>
+</table>
+
+<p>For the next two examples: sailors are Dustin (22), Lubber (31) and Horatio (64); the boats are 101, 102 and 103. Dustin booked 103, Lubber booked 102, and Horatio booked all three.</p>
+
+<p><strong><code>IN</code></strong> asks whether a value is among the results of the inner query. <strong>Who reserved boat 103?</strong></p>
+
+```sql title="Query.sql"
+SELECT S.SName
+FROM   Sailors S
+WHERE  S.SID IN (SELECT R.SID FROM Reserves R WHERE R.BID = 103);
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>SName</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Dustin</td>
+</tr>
+<tr>
+<td>Horatio</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong><code>EXISTS</code></strong> asks only whether the inner query returns <strong>any row</strong>. When the inner query mentions a column of the outer one (here <code>S.SID</code>), it is <strong>correlated</strong>: it is re-checked for each outer row.</p>
+
+```sql title="Query.sql"
+SELECT S.SName
+FROM   Sailors S
+WHERE  EXISTS (SELECT * FROM Reserves R
+               WHERE  R.SID = S.SID AND R.BID = 102);
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>SName</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Lubber</td>
+</tr>
+<tr>
+<td>Horatio</td>
+</tr>
+</tbody>
+</table>
+
+<p><code>NOT IN</code> and <code>NOT EXISTS</code> give the opposite. <strong>Trap:</strong> if a <code>NOT IN</code> list contains a <code>null</code>, the query returns no rows at all.</p>
+
+### Division in SQL
+
+<p><strong>Who reserved all boats?</strong> SQL has no division operator, so we turn the question round using two negatives: <em>a sailor has reserved all boats if <strong>there is no boat</strong> that the sailor has <strong>not reserved</strong>.</em></p>
+
+```sql title="Query.sql"
+SELECT S.SName
+FROM   Sailors S
+WHERE  NOT EXISTS (                    -- no boat exists...
+    SELECT B.BID
+    FROM   Boats B
+    WHERE  NOT EXISTS (                -- ...without a booking
+        SELECT *
+        FROM   Reserves R
+        WHERE  R.SID = S.SID
+          AND  R.BID = B.BID
+    )
+);
+```
+
+<p><strong>Result:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>SName</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Horatio</td>
+</tr>
+</tbody>
+</table>
+
+<p>Follow it for one sailor. The middle query collects the boats this sailor has <strong>not</strong> booked. For Dustin that is 101 and 102, so the list is not empty and he is rejected. For Horatio the list is empty, so <code>NOT EXISTS</code> is true and he is kept.</p>
+
+## 5. Changing Data
+
+<p>The remaining DML statements change what is stored. Constraints are checked every time.</p>
+
+### Adding Rows (INSERT)
+
+<p>There are two forms. <strong>By position</strong>, you give a value for every column in the order the table was created. <strong>By name</strong>, you list the columns, in any order; any column you leave out gets its default or <code>null</code>. The second is safer, because it still works if columns are added later.</p>
+
+```sql title="Query.sql"
+-- By position
+INSERT INTO Modules
+VALUES ('Intro to Management', 1, 'BSD', 123);
+
+-- By column name
+INSERT INTO Modules (level, courseCode, staffNo, moduleName)
+VALUES (2, 'CSD', 237, 'Information Systems Development');
+```
+
+<p><strong>Modules now:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>moduleName</th>
+<th>level</th>
+<th>courseCode</th>
+<th>staffNo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Intro to Management</td>
+<td>1</td>
+<td>BSD</td>
+<td>123</td>
+</tr>
+<tr>
+<td>Information Systems Development</td>
+<td>2</td>
+<td>CSD</td>
+<td>237</td>
+</tr>
+</tbody>
+</table>
+
+### Changing Rows (UPDATE)
+
+<p><code>SET</code> says what to change; <code>WHERE</code> says which rows. This gives principal lecturers (<code>PL</code>) a 10% rise.</p>
+
+<p><strong>Before:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>staffName</th>
+<th>status</th>
+<th>salary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mr Moyo</td>
+<td>L</td>
+<td>12000</td>
+</tr>
+<tr>
+<td>Dr Kgosi</td>
+<td>PL</td>
+<td>20000</td>
+</tr>
+</tbody>
+</table>
+
+```sql title="Query.sql"
+UPDATE Lecturers
+SET    salary = salary * 1.1
+WHERE  status = 'PL';
+```
+
+<p><strong>After:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>staffName</th>
+<th>status</th>
+<th>salary</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mr Moyo</td>
+<td>L</td>
+<td>12000</td>
+</tr>
+<tr>
+<td>Dr Kgosi</td>
+<td>PL</td>
+<td>22000</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Without <code>WHERE</code>, every row is updated.</strong></p>
+
+### Removing Rows (DELETE)
+
+<p><code>DELETE</code> removes whole rows that match the condition.</p>
+
+```sql title="Query.sql"
+DELETE FROM Lecturers
+WHERE  deptName = 'Computer Studies';
+```
+
+<p><strong>Lecturers after:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>staffName</th>
+<th>deptName</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Mr Moyo</td>
+<td>Business</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Modules after:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>moduleName</th>
+<th>staffNo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Intro to Management</td>
+<td>123</td>
+</tr>
+<tr>
+<td>Information Systems Development</td>
+<td>null</td>
+</tr>
+</tbody>
+</table>
+
+<p>The module taught by the deleted lecturer remains, with <code>null</code> for <code>staffNo</code>, because of <code>ON DELETE SET NULL</code>.</p>
+
+<p><strong>Without <code>WHERE</code>, all rows are deleted</strong>, although the empty table remains. A good habit is to run a <code>SELECT</code> with the same <code>WHERE</code> first, to see which rows will be affected.</p>
+
+## Common mistakes
+
+<Callout type="mistake">
+
+What happens if UPDATE has no condition? Every row is targeted. Check the condition with a SELECT first.
+
+</Callout>
+
+## Summary
+
+<Callout type="key">
+
+LEFT JOIN supplies nulls for the missing side. Every combination appears. Compute AVG in a scalar subquery.
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"What happens if UPDATE has no condition?"}>Every row is targeted. Check the condition with a SELECT first.</CheckQuestion>
+<CheckQuestion question={"Which join keeps an unmatched left row?"}>LEFT JOIN supplies nulls for the missing side.</CheckQuestion>
+<CheckQuestion question={"What happens without a matching condition in a product?"}>Every combination appears.</CheckQuestion>
+<CheckQuestion question={"How can a query compare pay to the mean?"}>Compute AVG in a scalar subquery.</CheckQuestion>
+</CheckQuestions>
