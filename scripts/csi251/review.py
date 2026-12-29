@@ -6,8 +6,11 @@ for r,line in enumerate(lines[1:]):
  q,x,a,u,y,b=line.split('|')
  for side,(prompt,answer,reason,other) in enumerate([(q,x,a,b),(u,y,b,a)]):
   cards.append(dict(front=prompt,back=answer+'. '+reason))
-  idx=(r//2+side)%2
-  quiz.append(dict(id=f'case-{r+1}-{side+1}',question=prompt,options=[x,y][::1 if idx==side else -1],correctIndex=idx,explanation=reason,optionFeedback=[reason,'The other case works differently. '+other][::1 if idx==0 else -1],group=goals[r*3//8],level='foundation' if r<3 else 'developing'))
+  third,hint=Path('scripts/csi251/choices.txt').read_text().splitlines()[8*i+r].split('|')
+  idx=(2*r+side)%3
+  pairs=[(y if not side else x,other),(third,hint)]
+  pairs.insert(idx,(answer,reason))
+  quiz.append(dict(id=f'case-{r+1}-{side+1}',question=prompt,options=[v for v,_ in pairs],correctIndex=idx,explanation=reason,optionFeedback=[v for _,v in pairs],group=goals[r*3//8],level='foundation' if r<3 else 'developing'))
 for j,name in enumerate(names):
  subset=cards[j*16//len(names):(j+1)*16//len(names)]
  goals.append([subset[0]['front']]+[[c['front'],c['back']] for c in subset[:4]])
