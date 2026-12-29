@@ -1,0 +1,204 @@
+---
+title: "From names to hex"
+description: "After a successful Skipcond at 100 hex, where is the next fetch?"
+---
+
+<LearningObjectives items={["Trace a MARIE branch", "Assemble a symbolic address", "Follow an indirect load through a loop"]} />
+
+<p>MARIE cannot run the word "Days". Before the fine program can start, somebody has to turn <code>Load&nbsp;Days</code> into 110D.</p>
+<p>The words the machine runs are <dfn>machine code</dfn>. The version with names is <dfn>assembly language</dfn>, and each instruction in it becomes exactly one word. That is what separates it from Java, where one line may become dozens of instructions.</p>
+<KeyTerm title="Assembler">An <dfn>assembler</dfn> is a program that translates assembly language into machine code, one instruction into one word. A <dfn>compiler</dfn> translates a higher-level language, in which one line usually becomes several instructions.</KeyTerm>
+<p>Exams ask you to do the assembler's work by hand. It is easy until you reach a name.</p>
+
+
+
+### The word that cannot be finished
+
+
+<p>Go down the fine program from the top. Line 100 is <code>Load&nbsp;Days</code>. The opcode is 1, but the address of Days is somewhere further down, and you have not got there yet. Line 102, <code>Jump&nbsp;Done</code>, has the same trouble.<br />A name used before its own line is called a <dfn>forward reference</dfn>, and the word cannot be finished until the rest has been counted.</p>
+<p>So go through twice. On the first pass, count addresses, and write down each label with the address of its line. This list is the <dfn>symbol table</dfn>. The opcodes can be filled in on the way.<br />On the second pass every name can be looked up. <a href="/docs/sem4/csi251/05-marie-programming/notes/from-names-to-hex#fig-mp-passes">the figure</a> shows both passes over the first three lines.</p>
+
+
+<div id="fig-mp-passes"><SvgFigure src="sem4/csi251/book" id="fig-mp-passes">After pass 1 the opcodes are known and the list of labels is complete. Pass 2 only looks things up. Follow each numbered dot from left to right.</SvgFigure></div>
+
+
+<p>The symbol table for the whole program has six names:</p>
+<table>
+<thead><tr><th>Loop</th><th>Done</th><th>Days</th><th>Rate</th><th>Fine</th><th>One</th></tr></thead>
+<tbody><tr><td>100</td><td>10A</td><td>10D</td><td>10E</td><td>10F</td><td>110</td></tr></tbody>
+</table>
+<p>Now go back to the listing of the fine program, cover the hex words, and work them out from this table. Take line 107 slowly. <code>Subt</code> is 4. One is at 110. Put them side by side: 4110. There is no arithmetic, because the opcode fills the first hex digit and the address fills the other three.</p>
+<p>One pass would be enough if every label came before it was used, but the jump out of a loop always looks ahead.</p>
+
+
+
+### Lines that are orders to the assembler
+
+
+<p><code>ORG</code>, <code>DEC</code> and <code>HEX</code> are never run. They tell the assembler where to start or what to leave in a word, and are called <dfn data-ix="Directive (assembler)">directives</dfn>. <code>DEC</code> and <code>HEX</code> each fill one word. <code>ORG</code> fills none, so it has no address of its own.</p>
+<p>Everything in memory is shown in hex, so a decimal value must be converted. <code>DEC&nbsp;14</code> leaves 000E. <code>HEX&nbsp;14</code> leaves 0014, which is 20. Mixing them up is the commonest slip in hand assembly.<br />Negative numbers go in as 16-bit two's complement, so <code>DEC&nbsp;−3</code> leaves FFFD.</p>
+<details><summary><p>Which words do these four lines leave in memory: <code>DEC&nbsp;10</code>, <code>HEX&nbsp;10</code>, <code>DEC&nbsp;−4</code>, <code>HEX&nbsp;A</code>?</p>
+</summary>000A, 0010, FFFC and 000A. The first and last are the same value written in two ways. Once they are in memory, nothing shows which was used.</details>
+
+
+### Letting a machine do it, and finding out why it is wrong
+
+
+<p>You do this by hand to understand it, and for the exam. The rest of the time a simulator does it: an ordinary program that behaves like a MARIE, so that you can type in the programs of this chapter and watch them run.<br />Leave out the addresses, the hex words and the upright bar. Where the data is printed in a second column, type it below the last instruction.</p>
+<p>Write the program in its editor and save it, which makes a file ending in <code>.mas</code>. Assemble it, and you get a second file ending in <code>.mex</code>, which holds the words. Load that one.<br />You can then run it at full speed, or step through it one instruction at a time. Step with one of the traces of this chapter beside you, and cover the next row before you press the button.</p>
+<p>One setting matters before the first run. The simulator's input and output both start in ASCII, so a typed 2 arrives as the character "2", which is 0032 and not 0002. Set both to decimal for the programs that work with numbers.</p>
+<p>If it will not assemble, the first pass or the second has got stuck, and you know what they do. Usually a name is used that has no line of its own, a label has lost its comma, or an instruction such as <code>Load</code> has no address after it.</p>
+<p>It is worse when it assembles and gives a wrong answer, because nothing complains. Do not stare at the whole listing. Ask these questions in this order, since the first ones are the commonest:</p>
+<ol>
+<li>Is each test the right way round? Read the line after <code>Skipcond</code> aloud with the word "no" in front of it.</li>
+<li>Does every variable start with the right value, and is it set in the right place, before the loop or inside it?</li>
+<li>Does one part run on into the next because a <code>Jump</code> is missing?</li>
+<li>Is a number written as <code>DEC</code> where you meant <code>HEX</code>, or the other way round?</li>
+<li>What happens on the first turn, on the last turn, and when there should be no turns at all?</li>
+</ol>
+<p>The last question finds most of what the others miss. A loop that works in the middle and fails at one end is so common that programmers have a name for it, an <dfn>off-by-one error</dfn>: one turn too many or one too few.</p>
+
+
+
+<h2 id="section-1">One instruction, many addresses</h2>
+
+
+<p>The library lent 20, 35, 30, 40 and 27 books on the five days of this week, and the counts are in locations 112 to 116. A row of values stored one after another like this is an <dfn>array</dfn>. How many books went out altogether?</p>
+<p>Five <code>Add</code> instructions would do it, each with its own address. For a year you would need 365 of them.<br />A loop is the obvious cure, but look at what it would repeat. <code>Add&nbsp;112</code> adds the first day on every turn, because the address is part of the instruction. The work is the same each time and only the address changes, and the address is the one thing we cannot change.</p>
+
+
+
+### Put the address where it can change
+
+
+<p>We already know how to keep something that changes: give it a location. So keep the <em>address</em> in a location, called Next. It starts at 0112, and adding 1 to it gives 0113, the next day.</p>
+<p>Then we need an instruction that says "go to Next, read the address you find there, and add what is at <em>that</em> address". It is <code>AddI</code>, opcode B, where the I stands for indirect. In the program printed below, Next is at 10E. <a href="/docs/sem4/csi251/05-marie-programming/notes/from-names-to-hex#fig-mp-pointer">the figure</a> shows the first two turns of its loop.</p>
+
+
+<div id="fig-mp-pointer"><SvgFigure src="sem4/csi251/book" id="fig-mp-pointer">The instruction, B10E, is the same on both turns. The word in location 10E has changed, so the processor ends up somewhere else.</SvgFigure></div>
+
+
+<KeyTerm title="Pointer">A <dfn>pointer</dfn> is a memory word that holds the address of another word. An instruction that goes through a pointer uses <dfn>indirect addressing</dfn>: its 12 bits say where the address is, and not where the value is.</KeyTerm>
+<p>Here is how the registers carry out <code>AddI</code>, on the second turn. The fetch and decode are the four steps you know, and they have left 10E in the MAR:</p>
+<table>
+<thead><tr><th>Step</th><th>PC</th><th>IR</th><th>MAR</th><th>MBR</th><th>AC</th></tr></thead>
+<tbody>
+<tr><td>5. <code>MBR ← M[MAR]</code></td><td>102</td><td>B10E</td><td>10E</td><td><strong>0113</strong></td><td>0014</td></tr>
+<tr><td>6. <code>MAR ← MBR[11–0]</code></td><td>102</td><td>B10E</td><td><strong>113</strong></td><td>0113</td><td>0014</td></tr>
+<tr><td>7. <code>MBR ← M[MAR]</code></td><td>102</td><td>B10E</td><td>113</td><td><strong>0023</strong></td><td>0014</td></tr>
+<tr><td>8. <code>AC ← AC + MBR</code></td><td>102</td><td>B10E</td><td>113</td><td>0023</td><td><strong>0037</strong></td></tr>
+</tbody>
+</table>
+<p>Memory is read twice, once for the pointer and once for the value. The new step is <code>MAR&nbsp;←&nbsp;MBR[11–0]</code>, where a word that came from memory is used as an address. A pointer has 16 bits and an address 12, so only the last three hex digits count.</p>
+
+
+
+### Adding up the week
+
+
+<pre><code>{"           ORG 100\n100  Loop, Load Sum      1111\n101        AddI Next     B10E  / add the day that Next points at\n102        Store Sum     2111\n103        Load Next     110E\n104        Add One       3110  / point at the next day\n105        Store Next    210E  │ 10E  Next,  HEX 112  0112\n106        Load Count    110F  │ 10F  Count, DEC 5    0005\n107        Subt One      4110  │ 110  One,   DEC 1    0001\n108        Store Count   210F  │ 111  Sum,   DEC 0    0000\n109        Skipcond 400  8400  │ 112  Week,  DEC 20   0014\n10A        Jump Loop     9100  │ 113         DEC 35   0023\n10B        Load Sum      1111  │ 114         DEC 30   001E\n10C        Output        6000  │ 115         DEC 40   0028\n10D        Halt          7000  │ 116         DEC 27   001B"}</code></pre>
+<p>Two lines look alike and do quite different things. Line 101 uses the value that Next points at. Lines 103 to 105 use Next itself, and move it to the next day.<br />Count says when to stop. We know there are five days, so the test can wait until the bottom. If Count could be 0, the test would have to be at the top, as it was for the fines.</p>
+<table>
+<thead><tr><th></th><th>Value added</th><th>Sum</th><th>Next</th><th>Count</th></tr></thead>
+<tbody>
+<tr><td>turn 1</td><td>0014 (20)</td><td>0014</td><td>0113</td><td>0004</td></tr>
+<tr><td>turn 2</td><td>0023 (35)</td><td>0037</td><td>0114</td><td>0003</td></tr>
+<tr><td>turn 3</td><td>001E (30)</td><td>0055</td><td>0115</td><td>0002</td></tr>
+<tr><td>turn 4</td><td>0028 (40)</td><td>007D</td><td>0116</td><td>0001</td></tr>
+<tr><td>turn 5</td><td>001B (27)</td><td>0098</td><td>0117</td><td>0000</td></tr>
+</tbody>
+</table>
+<p>The kiosk shows 0098, and 9 × 16 + 8 = 152 books. At the end Next holds 0117, one past the last day. That does no harm as long as nobody uses it.<br />Notice that the first value of Next is written <code>HEX&nbsp;112</code>. <code>DEC&nbsp;112</code> would leave 0070 there, and the program would add up whatever lies at 070.</p>
+
+
+### Getting a value, or changing one
+
+
+<p><code>LoadI</code>, opcode D, works the same way but replaces the AC in place of adding to it. You will want it when the value itself has to be tested or compared.<br />Exams may ask which instructions are direct and which are indirect. Plain <code>Load</code>, <code>Store</code>, <code>Add</code> and <code>Subt</code> are direct: their 12 bits are the address of the value itself. <code>LoadI</code> and <code>AddI</code> are indirect, because their 12 bits only lead to that address.</p>
+<p>Two instructions in the next section belong on that list as well. <code>JumpI</code> is indirect. <code>JnS</code>, like <code>Jump</code>, carries the address it goes to and not the address of a value, so list those two separately and say why.</p>
+<p>Is there a <code>StoreI</code>, to write through a pointer? Not in the set of instructions this course uses, which stops at D. Newer versions of the simulator and the textbook add one as opcode E, so do not be surprised to see it.<br />Papers also write the I separately, as <code>ADD&nbsp;I&nbsp;D</code>. That is <code>AddI&nbsp;D</code>, opcode B, and not an <code>Add</code> of something called I.</p>
+
+### Filling a list
+
+
+<p>Having no <code>StoreI</code> leaves a gap. You can read a list with a pointer, but suppose the librarian types three counts and you want to <em>keep</em> them, one after another, in 10D, 10E and 10F. How do you store in a different place on each turn?</p>
+<p>Look at the first store as the machine sees it. <code>Store&nbsp;10D</code> is the word 210D. The next one you need is 210E, and then 210F.<br />Those are numbers, and each is 1 more than the last. The instruction is sitting in memory like any other word, so load it, add 1, and put it back.</p>
+<pre><code>{"           ORG 100\n100  Loop, Input         5000\n101  Put,  Store List    210D  / this line will be changed\n102        Load Put      1101  / the instruction, as a number\n103        Add One       310C\n104        Store Put     2101  / it now stores one place on\n105        Load Left     110B\n106        Subt One      410C │ 10B  Left, DEC 3  0003\n107        Store Left    210B │ 10C  One,  DEC 1  0001\n108        Skipcond 400  8400 │ 10D  List, DEC 0  0000\n109        Jump Loop     9100 │ 10E        DEC 0  0000\n10A        Halt          7000 │ 10F        DEC 0  0000"}</code></pre>
+<p>Line 102 does not run the instruction at 101. It copies it into the AC, as it would copy any value, and there 210D + 1 is 210E. <a href="/docs/sem4/csi251/05-marie-programming/notes/from-names-to-hex#fig-mp-patch">the figure</a> shows the three turns, with 4, 9 and 6 typed in.</p>
+
+
+<div id="fig-mp-patch"><SvgFigure src="sem4/csi251/book" id="fig-mp-patch">The word in location 101 on each turn, at the moment it is carried out. Adding 1 to the instruction moves the place it stores in.</SvgFigure></div>
+
+
+<p>This is the stored-program idea of <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> carried as far as it will go. If instructions are kept as numbers in the same memory as everything else, a program can do arithmetic on itself. The name for it is <dfn>self-modifying code</dfn>, and for some years it was the ordinary way to walk through a list.</p>
+<p>It has a price. After the third turn location 101 holds 2110, so a second run would store its first number in 110, outside the list. (Left must also be set again, and to at least 1: from 0 it goes to −1, and the test for exactly 0 misses it.) The listing on paper no longer says what is in memory, which makes a mistake very hard to find.<br />A pointer is better because the thing that changes is data, and the program stays as you wrote it.</p>
+<p>That is what <code>StoreI</code> is for, in the versions that have it. Here is the same job with it:</p>
+<pre><code>{"           ORG 100\n100  Loop, Input         5000\n101        StoreI Next   E10B\n102        Load Next     110B\n103        Add One       310D\n104        Store Next    210B\n105        Load Left     110C │ 10B  Next, HEX 10E  010E\n106        Subt One      410D │ 10C  Left, DEC 3    0003\n107        Store Left    210C │ 10D  One,  DEC 1    0001\n108        Skipcond 400  8400 │ 10E  List, DEC 0    0000\n109        Jump Loop     9100 │ 10F        DEC 0    0000\n10A        Halt          7000 │ 110        DEC 0    0000"}</code></pre>
+<p>The two programs have the same shape. Lines 102 to 104 still add 1 to a word and put it back, but now the word is Next. It goes from 010E to 0111, while E10B never changes.</p>
+<p>How does <code>StoreI&nbsp;X</code> do it? It needs two trips to memory, one to fetch the address from X and one to deliver the AC there, and both must go through the MBR:</p>
+<table><tbody><tr><td>collect the address</td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code></td></tr><tr><td>aim at the real place</td><td><code>MAR ← MBR[11–0]</code></td></tr><tr><td>deliver the value</td><td><code>MBR ← AC</code>, <code>M[MAR] ← MBR</code></td></tr></tbody></table>
+<p>The first three transfers are those of <code>LoadI</code> and <code>AddI</code>. After that the value crosses the other way. The order is forced: if the AC were copied into the MBR first, the pointer coming in from memory would land on top of it.</p>
+
+
+
+### The largest of the week
+
+
+<p><code>LoadI</code> has not had a program of its own yet. Here is the job for it: what was the largest number of books lent on one day this week? For the counts 20, 35, 30, 40 and 27 you can see that it is 40. How did you see it?</p>
+<p>You ran your eye along the list and kept one number in mind, the largest so far. At each new count you asked whether it was larger, and if so you forgot the old one and kept the new. That is the whole method, and <a href="/docs/sem4/csi251/05-marie-programming/notes/from-names-to-hex#fig-mp-max">the figure</a> shows it for this week.</p>
+
+
+<div id="fig-mp-max"><SvgFigure src="sem4/csi251/book" id="fig-mp-max">Each bar is one day. The line is the largest so far, and it moves only when a bar rises above it.</SvgFigure></div>
+
+
+<p>So Max has to survive from turn to turn, along with the pointer and the number of days left. What should Max be before the first comparison? It is tempting to start at 0, and for loans that works.<br />For a week of temperatures that were all below freezing it would not: nothing is larger than 0, and the answer would be a 0 that was never in the list. Start with the first day as the largest so far. Then Max always holds a value that really occurred.</p>
+<p>With the first day taken, five values need only four comparisons. So the program counts the day off and tests <em>before</em> it reads the next one. It does need at least one day, because the first is read without asking.</p>
+<pre><code>{"           ORG 100\n100        LoadI Next    D114  / start with the first day\n101        Store Max     2116\n102  Loop, Load Next     1114\n103        Add One       3117\n104        Store Next    2114\n105        Load Left     1115\n106        Subt One      4117\n107        Store Left    2115\n108        Skipcond 800  8800  / any days left?\n109        Jump Done     9111\n10A        LoadI Next    D114\n10B        Subt Max      4116            │ 114  Next, HEX 118  0118\n10C        Skipcond 800  8800  / larger? │ 115  Left, DEC 5    0005\n10D        Jump Loop     9102            │ 116  Max,  DEC 0    0000\n10E        LoadI Next    D114  / yes     │ 117  One,  DEC 1    0001\n10F        Store Max     2116            │ 118  Week, DEC 20   0014\n110        Jump Loop     9102            │ 119        DEC 35   0023\n111  Done, Load Max      1116            │ 11A        DEC 30   001E\n112        Output        6000            │ 11B        DEC 40   0028\n113        Halt          7000            │ 11C        DEC 27   001B"}</code></pre>
+<p>Why does 10E load the same day again, when 10A had it only four lines earlier? Because comparing destroys it. After <code>Subt&nbsp;Max</code> the AC holds the difference, and it is the count that belongs in Max.</p>
+<table>
+<thead><tr><th>Comparison</th><th>This day</th><th>Max before</th><th>AC at 10C</th><th>Max after</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0023 (35)</td><td>20</td><td>000F (15)</td><td><strong>35</strong></td></tr>
+<tr><td>2</td><td>001E (30)</td><td>35</td><td>FFFB (−5)</td><td>35</td></tr>
+<tr><td>3</td><td>0028 (40)</td><td>35</td><td>0005 (5)</td><td><strong>40</strong></td></tr>
+<tr><td>4</td><td>001B (27)</td><td>40</td><td>FFF3 (−13)</td><td>40</td></tr>
+</tbody>
+</table>
+<p>The kiosk shows 0028, which is 40.</p>
+<details><summary><p>Which one line would you change to find the <em>smallest</em> day? What is shown if two days share the largest count, and does it matter that the test asks "larger" and not "larger or equal"?</p>
+</summary><p>Line 10C becomes <code>Skipcond&nbsp;000</code>: keep the new day when day − Max is below zero. (Max would then be a poor name.) It shows 20.</p>
+<p>With a tie, the second day gives a difference of 0, so Max is not replaced. The same number is shown either way. It would matter only if you also remembered <em>which</em> day it was: this version keeps the first.</p></details>
+
+
+
+### A word on the screen
+
+
+<p>So far the kiosk has shown numbers. A reader with a late book ought to see a word. Each letter has a number in ASCII, as <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a> showed, so a word such as LATE is a list of four numbers: 4C, 41, 54 and 45.<br />Give each letter a location of its own and the list can be walked with a pointer, like the week.</p>
+<p>When should the walk stop? You could count to 4. But next month somebody changes the message to OVERDUE, and forgets that the 4 also has to change. The van gave us a better way: put a sentinel after the last letter. The code 0 is no letter at all, so it is free for the purpose.</p>
+<pre><code>{"           ORG 100\n100  Loop, LoadI Ptr     D109  / the next character\n101        Skipcond 400  8400  / is it the 0 at the end?\n102        Jump Show     9104 │ 109  Ptr, HEX 10B  010B\n103        Halt          7000 │ 10A  One, DEC 1    0001\n104  Show, Output        6000 │ 10B  Msg, HEX 4C   004C  / L\n105        Load Ptr      1109 │ 10C       HEX 41   0041  / A\n106        Add One       310A │ 10D       HEX 54   0054  / T\n107        Store Ptr     2109 │ 10E       HEX 45   0045  / E\n108        Jump Loop     9100 │ 10F       HEX 0    0000  / end"}</code></pre>
+<p>The character is in the AC when the test is made, and the test does not disturb it, so Show can send it straight to the display. <a href="/docs/sem4/csi251/05-marie-programming/notes/from-names-to-hex#fig-mp-text">the figure</a> follows Ptr along the message.</p>
+
+
+<div id="fig-mp-text"><SvgFigure src="sem4/csi251/book" id="fig-mp-text">Ptr stops at five places, and the fifth is the 0. Four characters are shown, because the test comes before <code>Output</code>.</SvgFigure></div>
+
+
+<p>A longer message needs more words of memory after Msg and a 0 at the end. Not one instruction changes. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a> meets the same habit in real programs, where text also ends in a mark.</p>
+<p>In the simulator, set the output back to ASCII for this program. In decimal the display reads 76, 65, 84, 69, which are the same four words shown as numbers. Memory does not know that they are letters, and neither does <code>Output</code>.</p>
+
+## Common mistakes
+
+<Callout type="mistake">102. Fetch advances once and the skip advances again.</Callout>
+
+## Summary
+
+<Callout type="key">102. Fetch advances once and the skip advances again. 101. Only the fetch increment occurs. ORG 200. The location counter takes the specified origin. DEC 200. The assembler encodes the number as data.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"After a successful Skipcond at 100 hex, where is the next fetch?"}>102. Fetch advances once and the skip advances again.</CheckQuestion>
+<CheckQuestion question={"Where does a failed test at 100 hex continue?"}>101. Only the fetch increment occurs.</CheckQuestion>
+<CheckQuestion question={"Which directive places the next word at hex 200?"}>ORG 200. The location counter takes the specified origin.</CheckQuestion>
+<CheckQuestion question={"Which directive stores decimal two hundred?"}>DEC 200. The assembler encodes the number as data.</CheckQuestion>
+</CheckQuestions>

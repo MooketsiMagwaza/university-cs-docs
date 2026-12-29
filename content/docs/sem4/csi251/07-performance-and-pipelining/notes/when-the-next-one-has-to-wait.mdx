@@ -1,0 +1,207 @@
+---
+title: "When the next one has to wait"
+description: "Which quantity counts cycles for the entire run?"
+---
+
+<LearningObjectives items={["Calculate time from cycles and clock rate", "Draw a pipeline schedule", "Compare speedup with cost"]} />
+
+<p>So far every instruction has moved on at every tick. That needs three things to be true each time: the hardware is free, the values are ready, and we know which instruction comes next. Each of them can fail.</p>
+<KeyTerm title="Hazard">A <dfn>hazard</dfn> is a condition that stops the next instruction in a pipeline from going through its next stage in its normal cycle. If it went ahead anyway, it would find the hardware busy or produce a wrong result.</KeyTerm>
+<p>The plain cure is to wait. An instruction held back is <dfn data-ix="Stall">stalled</dfn>, and everything behind it waits too, as in any queue. The empty slot that moves down the pipeline in its place is a <dfn data-ix="Bubble">bubble</dfn>. Each stall cycle makes the whole program one cycle longer.</p>
+
+
+
+### Two stages want the same memory
+
+
+<p>Let the first instruction, I1, be a load. It uses memory twice: in F to be fetched, and in E, cycle 3, to bring in its value. But cycle 3 is also when I3 should be fetched.<br />If the memory can serve only one request at a time, I3 must wait. Follow the cost in <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-structural">the figure</a>.</p>
+
+
+<div id="fig-pp-structural"><SvgFigure src="sem4/csi251/book" id="fig-pp-structural">One memory, two requests in cycle 3. The load goes first, and everything behind it slips by a cycle.</SvgFigure></div>
+
+
+<p>Four instructions should take 4 + 3 = 7 cycles, and they take 8. This is a <dfn>structural hazard</dfn>: two instructions need the same piece of hardware in the same cycle. Slides also call it a resource conflict.</p>
+<p>It is the von Neumann bottleneck again, and the cure is Harvard's: give instructions and data separate paths. That is a main reason why the caches inside a processor are usually split in two.</p>
+<details><summary><p>Now give the machine two memory paths, but let I2 be slow. It is a multiplication that needs E for two cycles. How long do the four instructions take?</p>
+</summary><p>8 cycles. I2 is in E for cycles 4 and 5, so I3 cannot enter E until cycle 6, and I4 enters in cycle 7. Every instruction behind the slow one loses a cycle, as before.</p></details>
+
+
+
+### The answer is not ready
+
+
+<p>The library has 100 books out, in register R2, and 25 of them are overdue, in R3. I1 works out how many are not overdue, and I2 adds the 10 reserved books in R5:</p>
+<pre><code>{"I1:  Subt R1, R2, R3     R1 ← R2 − R3 = 75\nI2:  Add  R4, R1, R5     R4 ← R1 + R5 = 85"}</code></pre>
+<p>Here the first register is the one that receives the answer. Some of your slides put it last, so that <code>Mul R2, R3, R4</code> writes R4. Check which way round a question does it.</p>
+<p>I2 reads its registers in D, in cycle 3. But I1 does not write R1 until W, in cycle 4. If R1 still holds 7 from some earlier work, I2 calculates 7 + 10 = 17, and nothing warns you that it is wrong.</p>
+<p>This is a <dfn>data hazard</dfn>: an instruction needs a value that an earlier one has not delivered yet. It is also called a data dependency. In our machine a register written in one cycle can be read in the next, so I2 must wait until cycle 5. The top half of <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-data">the figure</a> shows the two lost cycles.</p>
+
+
+<div id="fig-pp-data"><SvgFigure src="sem4/csi251/book" id="fig-pp-data">Above, I2 waits for R1 to be written. Below, the 75 goes straight from one E to the next and nothing waits.</SvgFigure></div>
+
+
+<p>Where is the 75 during that wait? The ALU had it at the end of cycle 3. It is in the registers between E and W, on its way to R1.</p>
+<p>So add a path from there back to the ALU's input. I2 goes through D on time, ignores the old 7 it read, and picks up the 75 as it enters E in cycle 4. This is <dfn data-ix="Forwarding (operand forwarding)">forwarding</dfn>, and here it removes both stalls.<br />It cannot always do that. In machines where memory has a stage of its own after E, a loaded value is ready one cycle later, and an instruction that needs it at once still loses a cycle. That case has a chart of its own further on.</p>
+<p>The other cure needs no hardware. Suppose I3 and I4, the next two instructions, have nothing to do with I1 and I2. The compiler can move them into the gap: I1, I3, I4, I2. Now I2 is fetched in cycle 4 and reads R1 in cycle 5, just after it was written, so nothing waits.<br />Where the compiler finds nothing useful to move, it can insert a <dfn data-ix="No-op (NOP)">no-op</dfn>, an instruction that does nothing. The answer is then right, but no time is saved.</p>
+<p>You can now see why we left MARIE behind. Its results all go through the AC, so nearly every instruction depends on the one before. With many registers, neighbours can work on different values.</p>
+
+
+
+### When the value comes from memory
+
+
+<p>Our four stages were a little kind. E used the ALU <em>or</em> visited memory, and one cycle was enough for either. But many loads have to do both, one after the other.<br />Take <code>Load&nbsp;R3,&nbsp;8(R1)</code>, written as MIPS writes its <code>lw</code> in <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a>. The processor adds 8 to the address in R1, and only then can it go to memory.</p>
+<p>So many machines have five stages: F, D, E, <strong>M</strong>, W. A load works out its address in E and reads memory in M. An <code>Add</code> has nothing to do in M and passes through it, so that everybody keeps in step.</p>
+<p>Now R1 points at the number of loans at the first branch, which is 88. These three instructions add it to a running total in R2 and move the pointer on, with 1 kept ready in R6:</p>
+<pre><code>{"Load R3, 0(R1)       R3 ← 88\nAdd  R2, R2, R3      the total grows by 88\nAdd  R1, R1, R6      R1 points at the next branch"}</code></pre>
+<p>The machine has forwarding. Look for the cycle in which the 88 first exists, in the upper half of <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-loaduse">the figure</a>.</p>
+
+
+<div id="fig-pp-loaduse"><SvgFigure src="sem4/csi251/book" id="fig-pp-loaduse">Five stages, with forwarding. Above, the 88 comes out of M at the end of cycle 4, and the Add needed it at the start of that cycle. Below, the Add stands one place further back and loses nothing.</SvgFigure></div>
+
+
+<p>The load brings the 88 in from memory during cycle 4, so it is there at the <em>end</em> of cycle 4. The first Add would like to enter E at the <em>start</em> of cycle 4. A wire can carry a value to another place, but it cannot carry it back in time.<br />So the Add waits one cycle, and what is behind it waits too. The wait now comes after D, not before it, because with forwarding the value is needed only at the start of E. The three take 8 cycles, where three instructions in five stages should take 5 + 2 = 7.</p>
+<p>This is often called a <dfn data-ix="Load-use hazard">load-use hazard</dfn>. Forwarding has still earned its keep. Without it the Add could not read R3 until cycle 6, the cycle after the load's W, and the three would take 10.</p>
+<p>The last lost cycle is one for the compiler. The other Add, the one that moves the pointer, does not care about R3. Put it directly after the load, as in the lower half of the figure, and by the time the total is added the 88 is ready. That is 7 cycles, with the same result in every register.</p>
+<p>The first MIPS processors went further and did not check for this at all. The compiler had to see to it that the instruction after a load never needed the loaded value, with a no-op if there was nothing better.<br />An <em>interlock</em> is hardware that notices the danger and makes an instruction wait. Now you know what the letters in MIPS, "without Interlocked Pipeline Stages", were so proud of. Later versions did add the check for loads.</p>
+<details><summary><p>The same load and the same Add, one behind the other, run on our four-stage pipeline with forwarding. Why is no cycle lost there?</p>
+</summary><p>There the load reads memory in E, so the 88 is ready at the end of cycle 3, when a sum would be. The Add enters E in cycle 4 and picks it up. The price is in the clock: that E has to be long enough for a whole trip to memory.</p></details>
+
+
+
+### A dependency you cannot see
+
+
+<p>So far you could find every data hazard by looking for a register that appears twice. Look at these two pairs from the 8086, and try it:</p>
+<pre><code>{"cmp al, 0            add ax, cx\nje  Done             adc dx, bx"}</code></pre>
+<p>Nothing is shared in either pair. In fact <code>cmp</code> throws its answer away, and <code>je</code> names no register at all. But <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-hidden">the figure</a> shows what passes between them.</p>
+
+
+<div id="fig-pp-hidden"><SvgFigure src="sem4/csi251/book" id="fig-pp-hidden">The flag appears in neither instruction, and still the second needs what the first has put there.</SvgFigure></div>
+
+
+<p>The <code>je</code> reads ZF, the flag that <code>cmp</code> has only just set. In the second pair two 32-bit numbers are added in 16-bit halves, and <code>adc</code>, "add with carry", adds the carry that the lower halves left in CF.<br />If either ran with the old flag, the answer would be wrong, exactly as it was with the old 7 in R1. So these are data hazards too, and the hardware must look for them.</p>
+<p>When an instruction changes something that it does not name as its destination, the change is called a <dfn>side effect</dfn>. The autoincrement addressing of <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a> has one as well: <code>Load&nbsp;R1,&nbsp;(R2)+</code> writes R1, and quietly writes R2.<br />Each side effect is one more thing for a pipeline to check. It is part of the reason why MIPS has no flags at all. Its <code>bne</code> compares two registers itself, and you can see both in the instruction.</p>
+
+
+
+### Three ways to get the order wrong
+
+
+<p>The compiler has been moving instructions about, and it has to know when that is safe. Two instructions can be tied together in three ways. Only the first has troubled us so far:</p>
+<table>
+<thead><tr><th>Name</th><th>First, then second</th><th>If they changed places</th></tr></thead>
+<tbody>
+<tr><td><dfn>read after write</dfn></td><td><code>Subt R1, R2, R3</code><br /><code>Add&nbsp; R4, R1, R5</code></td><td>the Add would read the old R1</td></tr>
+<tr><td><dfn>write after read</dfn></td><td><code>Add&nbsp; R4, R1, R5</code><br /><code>Subt R1, R2, R3</code></td><td>the Add would read the new R1, and it wants the old one</td></tr>
+<tr><td><dfn>write after write</dfn></td><td><code>Add&nbsp; R1, R2, R3</code><br /><code>Subt R1, R5, R6</code></td><td>R1 would end up with the Add's result</td></tr>
+</tbody>
+</table>
+<p>In the first row a value really passes from one instruction to the other. It is a true dependency, and the second must wait for it or have it forwarded.</p>
+<p>In the other two rows nothing is passed on. The instructions only happen to use the same <em>name</em>, R1, for two different values. Let the second one write R8 instead, change the later instructions that read it, and the two are free of each other.</p>
+<p>In our pipeline these two cannot go wrong. Instructions stay in line, all of them read in D and write in W, and so an earlier one always reads and writes first. They matter when somebody changes the order: the compiler, or the cleverer hardware at the end of this chapter.</p>
+
+
+
+
+
+
+
+<h2 id="section-1">Nobody knows what comes next</h2>
+
+
+<p>We have dealt with busy hardware and with values that are late. The third thing a pipeline needs is the address of the next instruction, and usually that is the next one in memory.</p>
+<p>A <dfn data-ix="Branch">branch</dfn> is an instruction that can send the processor somewhere other than the next address. An unconditional branch always jumps. A conditional one depends on a result: "if the count is zero, go to location 40, otherwise carry on".</p>
+<p>Take the conditional kind first. Our pipeline finds out which at the end of E, in cycle 3. By then it has already fetched the two instructions after the branch, because those were next in memory.<br />In <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-branch">the figure</a> the branch goes the other way, so both are wrong.</p>
+
+
+<div id="fig-pp-branch"><SvgFigure src="sem4/csi251/book" id="fig-pp-branch">The two instructions behind the branch should never have run. They have written nothing yet, so they can be dropped.</SvgFigure></div>
+
+
+<p>Throwing away instructions that are partly done is called a <dfn data-ix="Flush">flush</dfn>. It is safe because nothing is stored before E, and neither has got that far. Fetching starts again at the right place in cycle 4.</p>
+<p>This is a <dfn data-ix="Control hazard">control hazard</dfn>, also called a branch hazard or an instruction hazard, and the cycles lost are the <dfn>branch penalty</dfn>. Here it is 2.<br />A branch decided in stage 5 would let in four wrong instructions, so it pays to decide early. A small extra circuit in D would cut our penalty to 1, as in <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-early">the figure</a>. In return, the value that the branch tests must also be ready a cycle sooner.</p>
+
+
+<div id="fig-pp-early"><SvgFigure src="sem4/csi251/book" id="fig-pp-early">The same branch, decided at the end of D. One wrong instruction gets in, not two. All the other charts in this chapter decide at the end of E.</SvgFigure></div>
+
+
+<p>An unconditional branch costs cycles too. There is no doubt that it will jump, but the next fetch begins before the processor has worked out where to.</p>
+
+
+
+### Guessing well
+
+
+<p>In many programs about one instruction in five is a branch. Take 100 instructions, 20 of them branches. If the processor stops at each one until the answer is known, it loses 20 × 2 = 40 cycles.<br />Leave out the few cycles of filling, and 100 instructions take 140: a CPI of 1.4 where the ideal is 1.</p>
+<p>Fetching the instructions after the branch, as we did, is already a guess: "it will not jump". When that is right, nothing is lost. If 12 of the 20 do jump, only those 12 pay.</p>
+<p>Can we guess better? The branch at the bottom of a loop that runs 50 times goes back 49 times and carries on once. So let the processor keep a small table of what each branch did recently, and guess the same again. The table also keeps the address the branch jumped to, so F can go there at once.<br />Guessing which way a branch will go, and fetching from there, is <dfn>branch prediction</dfn>. Suppose it is right 9 times in 10, so 2 of the 20 are wrong:</p>
+<table><tbody><tr><td>stopping at every branch</td><td>CPI = (100 + 20 × 2) ÷ 100 = 1.40</td></tr><tr><td>guessing "no jump", 12 wrong</td><td>CPI = (100 + 12 × 2) ÷ 100 = 1.24</td></tr><tr><td>predicting from the past, 2 wrong</td><td>CPI = (100 + 2 × 2) ÷ 100 = 1.04</td></tr></tbody></table>
+<p>A wrong guess costs no more than stopping would have, and a right one costs nothing.<br />The CPI also gives the real speedup. With four equal stages the old machine took 4 cycles for each instruction, so over a long program the speedup is 4 ÷ CPI: 2.86 with stopping, and 3.85 with prediction.</p>
+
+
+
+### One surprise, or two?
+
+
+<p>"Guess the same as last time" sounds sensible, and it has a weakness. Take a short loop that adds up four numbers. At its foot is a branch instruction that goes back three times and then carries on: jump, jump, jump, stay.<br />The library runs it once a week. What does our guesser do when the second week begins?</p>
+<p>It remembers one thing, the last outcome, and that needs one bit. At the end of week one it expected another jump, and was wrong. Nobody can blame it for that. But now it remembers "stay", so at the first turn of week two it guesses "stay", and is wrong again.<br />One exit from the loop has cost two wrong guesses.</p>
+<p>You would not change your mind about a reliable friend after one late arrival. So give the branch a small counter that runs from 0 to 3. Each jump adds 1 and each "no jump" takes 1 away, and the counter stops at the ends.<br />Guess "jump" while it is 2 or 3. In <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-twobit">the figure</a>, follow the blue arrows from 3.</p>
+
+
+<div id="fig-pp-twobit"><SvgFigure src="sem4/csi251/book" id="fig-pp-twobit">Two bits for each branch. One surprise moves the counter from 3 to 2, and the guess is still "jump".</SvgFigure></div>
+
+
+<p>At the exit the counter drops to 2. The next week starts with 2, which still says "jump", and the first turn takes it back to 3. Here are both schemes over two weeks and one turn more. Both start out expecting a jump:</p>
+<table>
+<thead><tr><th>Turn</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th></tr></thead>
+<tbody>
+<tr><td>Jumps back?</td><td>yes</td><td>yes</td><td>yes</td><td>no</td><td>yes</td><td>yes</td><td>yes</td><td>no</td><td>yes</td></tr>
+<tr><td>One bit is wrong</td><td></td><td></td><td></td><td>×</td><td>×</td><td></td><td></td><td>×</td><td>×</td></tr>
+<tr><td>Counter before</td><td>3</td><td>3</td><td>3</td><td>3</td><td>2</td><td>3</td><td>3</td><td>3</td><td>2</td></tr>
+<tr><td>Two bits are wrong</td><td></td><td></td><td></td><td>×</td><td></td><td></td><td></td><td>×</td><td></td></tr>
+</tbody>
+</table>
+<p>Over ten weeks that is 40 branches. One bit is wrong at the 10 exits and at 9 of the first turns, 19 times in all, and with a penalty of 2 it loses 38 cycles. Two bits are wrong only at the 10 exits and lose 20.</p>
+<p>To be fair, a machine with no table at all that always guessed "jump" would also be wrong just 10 times here. A fixed rule like that is <dfn>static prediction</dfn>, and "branches that go backwards will jump" is a good one, because most of them close a loop.<br />Guessing from what happened is <dfn>dynamic prediction</dfn>. It wins in a whole program, where one branch nearly always jumps and another hardly ever does, and no single rule suits both.</p>
+<p>Whichever way the guess is made, the instructions behind it are started before anyone knows whether they are wanted. That is called <dfn>speculative execution</dfn>. Their results must be held back, or be easy to throw away, until the branch has been decided.</p>
+
+
+
+### The right one, but late
+
+
+<p>You can know exactly which instruction comes next and still not have it. Every chart so far fetched an instruction in one cycle. Usually that works, because the processor keeps copies of recent instructions in a small fast memory, a cache. (<a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a> is about how.)<br />Now and then the one it wants is not there, and the fetch takes longer.</p>
+<p>Go back to our four stages, and let the fetch of I2 take 4 cycles. <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-late">the figure</a> shows the damage.</p>
+
+
+<div id="fig-pp-late"><SvgFigure src="sem4/csi251/book" id="fig-pp-late">One slow fetch. D has nothing to decode in cycles 3, 4 and 5, and the same gap passes through E and W after it.</SvgFigure></div>
+
+
+<p>The three instructions need 9 cycles, not 6. Your slides count this as an instruction hazard too, beside the branches, because in both cases F has nothing useful to hand to D. No cure we have met helps with this. There is nothing to forward and nothing to guess. The only thing that would have helped is to start sooner.</p>
+<p>That thought leads somewhere. F is often stopped for no good reason. When D cannot take an instruction, F has to stand there holding it, though it could be fetching the next.<br />So put a small waiting line between F and D. F drops instructions in at the back and D takes them from the front. The line is called an <dfn>instruction queue</dfn>, and fetching ahead like this is <dfn data-ix="Prefetching instructions">prefetching</dfn>.</p>
+<p>Here are two troubles in one program of six instructions. I2 is a multiplication that needs E for 3 cycles, and the fetch of I5 takes 3 cycles. Find I5 in both halves of <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#fig-pp-queue">the figure</a>.</p>
+
+
+<div id="fig-pp-queue"><SvgFigure src="sem4/csi251/book" id="fig-pp-queue">Four stages, with separate paths for instructions and data. Only I5 and I6 differ between the two charts.</SvgFigure></div>
+
+
+<p>Without a queue, I4 is fetched in cycle 4 and cannot move until D is free in cycle 7. F is stuck with it, so the slow fetch starts only in cycle 7, and everyone pays for the multiplication and then for the fetch. That makes 13 cycles.</p>
+<p>With a queue, I4 steps out of the way. F begins on I5 in cycle 5, while the pipeline is waiting for the multiplication anyway. When D is ready for I5, in cycle 8, it has arrived. That makes 11 cycles, as many as if the fetch had been a normal one.<br />The queue did not make anything faster. It made two delays happen at the same time.</p>
+<p>It can even hide a branch. Suppose F recognises an unconditional jump as soon as it has fetched it, while D still has older instructions to take from the queue. Then F can go on fetching from the target, and the jump never leaves a gap. This is called <dfn>branch folding</dfn>.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Instruction count times average CPI. The average is cycles per instruction.</Callout>
+
+## Summary
+
+<Callout type="key">Instruction count times average CPI. The average is cycles per instruction. 3×. Divide the old time by the new time. 2×. Even removing all other work leaves half the time. 5. It must visit every stage.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which quantity counts cycles for the entire run?"}>Instruction count times average CPI. The average is cycles per instruction.</CheckQuestion>
+<CheckQuestion question={"A run drops from 12 seconds to 4. What is the speedup?"}>3×. Divide the old time by the new time.</CheckQuestion>
+<CheckQuestion question={"Half the old run is untouched. What is the limiting speedup?"}>2×. Even removing all other work leaves half the time.</CheckQuestion>
+<CheckQuestion question={"How many ticks does one instruction need in five single-cycle stages?"}>5. It must visit every stage.</CheckQuestion>
+</CheckQuestions>

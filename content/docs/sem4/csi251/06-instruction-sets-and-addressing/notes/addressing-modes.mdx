@@ -1,0 +1,253 @@
+---
+title: "Addressing modes"
+description: "How many bits per address if two equal fields share that space?"
+---
+
+<LearningObjectives items={["Calculate effective addresses", "Evaluate postfix expressions", "Trace a call on the 8086"]} />
+
+<p>Whichever kind of machine you choose, some instructions must say where a value is in memory. Suppose one says <code>Load 40</code>. You might want the number 40 itself, or whatever is stored in location 40. Or location 40 might only hold a note saying "what you want is over in location 88".</p>
+<p>The 40 is the same pattern of bits each time, so the instruction has to say which you meant. Either the opcode implies it, or a small field spells it out.<br />The rule the instruction picks is called its <dfn>addressing mode</dfn>. It tells the processor how to get from the bits in the instruction to the value you want.</p>
+
+
+
+### Three readings of the same 40
+
+
+<p>Suppose location 40 holds 88, and location 88 holds 7. Follow <code>Load 40</code> under each reading, and count the trips to memory. One trip means reading one location.</p>
+
+
+<div id="fig-am-three"><SvgFigure src="sem4/csi251/book" id="fig-am-three">The instruction and the memory are identical in all three panels. Only the rule for using the 40 changes.</SvgFigure></div>
+
+
+<p>In the first panel the 40 is the value. The accumulator gets 40, and memory is never asked for anything, because the value arrived with the instruction.<br />This is <dfn>immediate addressing</dfn>: the value is available immediately.</p>
+<p>In the second panel the 40 is a place. The processor goes to location 40 and brings back what it finds there, 88. That is one trip to memory.<br />This is <dfn>direct addressing</dfn>, because the instruction points directly at the value.</p>
+<p>In the third panel location 40 does not hold the value either. It holds the address of the value.<br />The processor goes to 40, reads 88, treats that 88 as a new address, goes there, and brings back 7. That is two trips. You met this in <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> as <strong>indirect addressing</strong>.</p>
+<p>It looks as if direct addressing would do for everything, so why would anyone build the other two? Each one exists because some ordinary job goes badly without it.</p>
+
+
+
+### When the value never changes: immediate
+
+
+<p>Our checkout kiosk adds 1 for every book. That 1 is the same today, tomorrow and for every reader.<br />Yet MARIE keeps it in location 041 and fetches it on every scan, because its <code>Add</code> reads its 12 bits as an address and nothing else.</p>
+<p><a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> promised to compare that with an instruction that means "add the number itself". Put the 1 inside the instruction, and fetching the instruction brings the value along with it:</p>
+<table><tbody><tr><td><code>Add 041</code> in MARIE</td><td>1 trip for the instruction + 1 for the number = 2 trips, and a word of memory to keep the 1 in</td></tr><tr><td>add the number itself</td><td>1 trip for the instruction, and no word for the 1</td></tr></tbody></table>
+<p>There are three prices. The machine needs another opcode, or a field that says which kind of <code>Add</code> is meant. MARIE's designers did not want to pay that.<br />The value is fixed when the program is written, so this only suits constants. And it has to fit in the space left after the opcode: with 12 bits, an unsigned value can be at most 4095.</p>
+
+
+
+### When the value changes but its home does not: direct
+
+
+<p>The kiosk's count is different. It changes with every scan, so it needs a home. Give it location 40 and write that address in the instruction. The contents can now change all day while the instruction stays as it is.<br />Every <code>Load X</code> and <code>Store X</code> you wrote for MARIE worked this way.</p>
+<p>Direct addressing is easy to follow and costs one trip. Its weakness is that the address is frozen into the program: this instruction will visit location 40 every time it runs, and nowhere else.</p>
+<p>That is fine for one total. Now suppose the library has four branches, with today's counts in locations 40, 41, 42 and 43, and you want to add them up.<br />You would need four separate instructions, one for each address. For a thousand branches you would need a thousand.</p>
+<p>Programmers on the earliest machines met exactly this problem. Their way out was to make the program <em>rewrite its own instruction</em>: add 1 to the instruction word so that <code>Add 40</code> became <code>Add 41</code>, and go round again.<br />It worked, but such a program was painful to check and could not run twice without being repaired. They needed an instruction that stays the same while the address it uses moves.</p>
+
+
+
+### When the address itself has to change: indirect
+
+
+<p>Pick a spare location, say 30, and store the address of the first branch in it, so location 30 holds 40. The instruction in the loop names location 30 and never changes. The processor looks in 30, finds an address, and goes there for the count.</p>
+<p>To move to the next branch, the program adds 1 to what location 30 holds:</p>
+<table><tbody><tr><td>first turn</td><td>M[30] = 40, so the processor adds M[40] = 88</td></tr><tr><td>add 1 to the pointer</td><td>M[30] = 41</td></tr><tr><td>second turn</td><td>M[30] = 41, so the processor adds M[41] = 12</td></tr></tbody></table>
+<p>Four turns visit all four branches, and a thousand turns would visit a thousand, with the same instruction every time. This is the pointer of <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>, and MARIE's <code>AddI&nbsp;30</code> does exactly this.</p>
+<p>A pointer has a second benefit. A direct address must squeeze into the 12 bits left in the instruction, which can name only 4096 places. A pointer has a whole memory word to itself.<br />On a machine with 16-bit words, that is enough to name 65 536 places. The price is the extra trip: every value now costs two visits to memory, and memory is slow.</p>
+
+
+
+### When memory is too slow: registers
+
+
+<p>Both trips go to memory because that is where we put things. Registers sit inside the processor, so using one needs no trip at all.</p>
+<p>That suggests two improvements, and they are easy to mix up. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/addressing-modes#fig-am-register">the figure</a> shows both.</p>
+
+
+<div id="fig-am-register"><SvgFigure src="sem4/csi251/book" id="fig-am-register">The instruction names register R2 both times. On the left the register holds the value. On the right it holds the address of the value.</SvgFigure></div>
+
+
+<p>If the <em>value</em> is kept in a register, the instruction names the register and the job is done, with no trips. On the left, R2 holds 88, so AC gets 88. This is <dfn>register addressing</dfn>, also called register direct, and it suits a value you use again and again, such as a running total inside a loop.<br />The name is short as well, 4 bits for 16 registers.</p>
+<p>If the <em>address</em> is kept in a register, the processor reads the register, then makes one trip to the location it names. On the right, the 88 is only an address: the processor goes to location 88 and brings back 7.<br />This is <dfn>register indirect addressing</dfn>. You get everything a pointer gives you, with one trip to memory where indirect addressing needed two.</p>
+<p>So why not keep everything in registers? There are only a few of them, perhaps 8 to 32, and a program has thousands of values. They go to whatever is being used most at the moment.</p>
+
+
+
+### When you are walking along a list: indexed
+
+
+<p>Go back to the four branches. Their counts sit side by side, starting at location 40, so every address you need is "40 plus a bit".<br />The 40 never changes. The bit is 0, then 1, then 2, then 3.</p>
+<p>So split the address into those two pieces. Write the fixed start, 40, in the instruction, and keep the changing part in a register. The processor adds them together just before it goes to memory, as <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/addressing-modes#fig-am-indexed">the figure</a> shows for the four branches.</p>
+
+
+<div id="fig-am-indexed"><SvgFigure src="sem4/csi251/book" id="fig-am-indexed">One instruction visits the whole list. Only the index register changes from one turn of the loop to the next.</SvgFigure></div>
+
+
+<p>The register is called an <dfn>index register</dfn>, for the same reason you write <code>count[3]</code> in Java: it says how far along the list you are. This is <dfn>indexed addressing</dfn>.<br />When the register holds 3, the processor works out the address and then makes a single trip:</p>
+<table><tbody><tr><td>start of the list, from the instruction</td><td>40</td></tr><tr><td>add the index register</td><td>40 + 3 = 43</td></tr><tr><td>read that location</td><td>M[43] = 61</td></tr></tbody></table>
+<p>Index registers first appeared in a machine built at Manchester in the late 1940s, to end the business of programs rewriting themselves. An array in Java still relies on the same idea.</p>
+<p>One warning before you use it on a real processor. Here each count fills one numbered location, so the next item is 1 further on.<br />If memory is numbered in bytes and each item takes 4 bytes, the next item is 4 further on, and item 3 is 12 past the start.</p>
+
+
+
+### When the whole block could be anywhere: based
+
+
+<p>Now turn the problem round. Each reader at the library has a record of 50 locations: card number first, then name, and so on, with the number of books on loan always 40 places in.<br />Naledi's record starts at 200. Thabo's starts at 500.</p>
+<p>This time the 40 is the part you know when you write the program. Where the record starts is only known when a reader walks up to the kiosk.<br />So the register holds the start, and the instruction holds the distance from it. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/addressing-modes#fig-am-based">the figure</a> shows the same instruction serving both readers.</p>
+
+
+<div id="fig-am-based"><SvgFigure src="sem4/csi251/book" id="fig-am-based">The instruction says "40 places in" for every reader. Loading a different base register moves it to a different record.</SvgFigure></div>
+
+
+<p>For Naledi the address is 200 + 40 = 240, and for Thabo it is 500 + 40 = 540. The register is called a <dfn>base register</dfn>, because it holds the base that everything else is measured from, and this is <dfn>based addressing</dfn>. The fixed distance in the instruction is called the <dfn>displacement</dfn>.</p>
+<p>The processor does the same sum as before, and many machines use one circuit for both. The difference is in which part stays put. In indexed addressing the instruction holds the start and the register holds the distance. In based addressing they swap.</p>
+
+
+
+### When the program itself moves: relative
+
+
+<p>One more thing can move, and that is the program. Suppose a program is loaded at location 100, and the instruction there must jump ahead to location 107.<br />If it says "jump to 107", all is well. Tomorrow the same program is loaded at 500, and "jump to 107" now lands in somebody else's code.</p>
+<p>The distance did not change, though. So let the instruction hold the distance, and measure it from where the program is now. The PC knows where that is. Look at which location the arrow starts from in <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/addressing-modes#fig-am-relative">the figure</a>.</p>
+
+
+<div id="fig-am-relative"><SvgFigure src="sem4/csi251/book" id="fig-am-relative">The same jump before and after the program moves. The distance is measured from the PC, which has already moved on to the next instruction.</SvgFigure></div>
+
+
+<p>Be careful with that starting point. By the time the jump is carried out, the fetch step has already advanced the PC, so it holds 101 and not 100. The distance stored in the instruction is therefore 6:</p>
+<table><tbody><tr><td>PC after fetching the jump at 100</td><td>101</td></tr><tr><td>add the displacement</td><td>101 + 6 = 107</td></tr><tr><td>after moving the program to 500</td><td>501 + 6 = 507</td></tr></tbody></table>
+<p>This is <dfn data-ix="Relative addressing (PC-relative)">relative addressing</dfn>, short for "relative to the PC". Most branches in real machines use it, because most jumps are short: back to the top of a loop, or over an <code>else</code>.<br />A small signed number is enough, and a backward jump is a negative distance.</p>
+<details><summary><p>The last instruction of a loop is a jump stored at location 210. It must go back to location 201. What displacement does it hold?</p>
+</summary><p>Measure from the PC after the fetch, not from the jump itself:</p>
+<table><tbody><tr><td>PC after fetching the jump at 210</td><td>211</td></tr><tr><td>distance back to the target</td><td>201 − 211 = −10</td></tr></tbody></table>
+<p>The tempting answer is −9, which forgets that the PC has already moved on. It would land on 202 and skip the first instruction of the loop.</p></details>
+
+
+
+### A pointer that moves itself
+
+
+<p>Go back to the register that points at the four branches. A loop does two things with it on every turn: it uses the address in R2, and then it adds 1 to R2. The two always come together, so some machines offer them as one instruction.</p>
+<p>It is written <code>Load R1, (R2)+</code>. The plus comes after the brackets because the moving comes after the using. This is <dfn data-ix="Autoincrement addressing">autoincrement addressing</dfn>.<br />Its partner is written <code>Load R1, −(R2)</code>. The minus is in front, so R2 is moved back <em>first</em> and the new address is the one used. That is <dfn data-ix="Autodecrement addressing">autodecrement addressing</dfn>. Try both on the counts in locations 40 to 43:</p>
+<table>
+<thead><tr><th>Instruction</th><th>R2 before</th><th>Location used</th><th>R1 gets</th><th>R2 after</th></tr></thead>
+<tbody>
+<tr><td><code>Load R1, (R2)+</code></td><td>40</td><td>40</td><td>88</td><td>41</td></tr>
+<tr><td><code>Load R1, −(R2)</code></td><td>44</td><td>43</td><td>61</td><td>43</td></tr>
+</tbody>
+</table>
+<p>Why should one move after and the other before? Because then each undoes the other. Let the register be the stack pointer, with the stack growing towards lower addresses. <code>Store R1, −(SP)</code> makes room and then writes, which is a push. <code>Load R1, (SP)+</code> reads and then gives the room back, which is a pop.<br />So the stack machine's two special instructions are ordinary loads and stores with these modes.</p>
+<p>The step is the size of one item. It is 1 here because every count fills one numbered location. On a machine that numbers bytes, a pointer to 2-byte words must move by 2.</p>
+<p>Modes can also be mixed, to add up more than two pieces. For <code>count[3]</code> in Java, with an array of 2-byte items that starts at 200 hex, the address is start + index × size = 200 + 3 × 2 = 206. Some processors do that whole sum inside one instruction, and others leave the multiplying to the program.</p>
+<details><summary><p>SP holds the address of the item on top of the stack. Why would a mode written <code>+(SP)</code>, which moves first and then reads, be wrong for a pop?</p>
+</summary>It would move past the top item before reading anything, so the value that comes back is the one <em>under</em> the top, and the top one is lost. The address in SP is already the right one, so use it first and move afterwards.</details>
+
+
+### The address you end up with
+
+
+<p>Look back over the modes that go to memory. Each one starts from something different, and each finishes with a single address where the value is waiting. That address has a name.</p>
+<KeyTerm title="Effective address">The <strong>effective address</strong> (EA) is the address the instruction finally uses, after the addressing mode's rule has been applied. It is where the operand is, or where a jump goes.</KeyTerm>
+<p>The word "effective" is there because the address written in the instruction is often not the one that takes effect.<br />For indirect <code>Load 40</code>, the address written is 40, but the effective address is 88.</p>
+<p>Immediate and register addressing have no effective address. The operand is not in memory, so there is no address to find. Some slides write "EA = R" for register addressing, meaning only that the operand is in register R.</p>
+<p>You also know a mode with no address in the instruction. In a stack machine <code>Add</code> names no address at all, because its operands are always the top two items of the stack. That is <dfn>stack addressing</dfn>, and it is why those instructions can be so short.</p>
+<p>Here are all the others in one table. A is the number in the instruction, and the last column counts trips to memory for the operand. Fetching the instruction itself is a separate trip that every mode pays.</p>
+<p>A relative jump counts as 0 because it only needs the address. It puts the effective address in the PC and is finished. A load can be relative too, for a constant kept near the code, and then it makes one trip.</p>
+<table>
+<thead><tr><th>Mode</th><th>Effective address</th><th>Reach for it when</th><th>Trips to memory</th></tr></thead>
+<tbody>
+<tr><td>Immediate</td><td>none, the operand is A</td><td>the value is a constant</td><td>0</td></tr>
+<tr><td>Direct</td><td>A</td><td>one variable has a fixed home</td><td>1</td></tr>
+<tr><td>Indirect</td><td>M[A]</td><td>the address changes as the program runs</td><td>2</td></tr>
+<tr><td>Register</td><td>none, the operand is in R</td><td>the value is used constantly</td><td>0</td></tr>
+<tr><td>Register indirect</td><td>R</td><td>you follow a pointer and want it fast</td><td>1</td></tr>
+<tr><td>Autoincrement</td><td>R, and then R moves on</td><td>you step forward along a list, or pop</td><td>1</td></tr>
+<tr><td>Autodecrement</td><td>R, after R has moved back</td><td>you step backwards, or push</td><td>1</td></tr>
+<tr><td>Indexed</td><td>A + index register</td><td>you walk along an array</td><td>1</td></tr>
+<tr><td>Based</td><td>base register + A</td><td>you want one field of a movable record</td><td>1</td></tr>
+<tr><td>Relative</td><td>PC + A</td><td>you jump a short way in your own code</td><td>1, or 0 for a jump</td></tr>
+</tbody>
+</table>
+
+
+
+### Working a full question
+
+
+<p>Exam questions like to give you one instruction, a piece of memory and a register, and ask what each mode would load. For each mode, write the effective address first, and only then look in memory.</p>
+<div id="ex-am-full">The instruction is <code>Load 600</code>. Register R1 holds 200, and any mode that needs a register uses R1. The instruction is stored at location 99, so after the fetch the PC holds 100. What does each mode load into AC? Memory holds:</div>
+<table>
+<thead><tr><th>Address</th><th>200</th><th>600</th><th>700</th><th>800</th><th>900</th></tr></thead>
+<tbody><tr><td>Contents</td><td>450</td><td>900</td><td>325</td><td>610</td><td>275</td></tr></tbody>
+</table>
+<p>Begin with the modes that need no arithmetic. Immediate loads 600 itself, and register loads 200, the contents of R1. Neither looks at memory.</p>
+<p>Next, the ones where an address is handed to you. Direct goes to 600. Register indirect goes to the address in R1. Indirect goes to 600 only to find out where to go next:</p>
+<table><tbody><tr><td>direct</td><td>EA = 600, so it loads M[600] = 900</td></tr><tr><td>register indirect</td><td>EA = 200, so it loads M[200] = 450</td></tr><tr><td>indirect</td><td>EA = M[600] = 900, so it loads M[900] = 275</td></tr></tbody></table>
+<p>Last, the modes that add. Indexed and based give the same answer here, because both add 600 and the 200 in R1. They differ in what the two numbers mean to the programmer, and the sum does not care.</p>
+<table><tbody><tr><td>indexed or based</td><td>EA = 600 + 200 = 800, so it loads M[800] = 610</td></tr><tr><td>relative</td><td>EA = 100 + 600 = 700, so it loads M[700] = 325</td></tr></tbody></table>
+<Callout type="caution" title="Relative needs the PC">You cannot work out a relative address without knowing the PC. If a question leaves it out, do not guess quietly. Write down the value you are assuming, say whether it is before or after the fetch, and carry on from there.</Callout>
+
+
+
+
+<p>Each mode you add makes programs shorter, and gives the processor one more thing to decode. How many should it offer? Two camps of designers gave opposite answers.</p>
+
+
+
+<h2 id="section-1">How much should one instruction do?</h2>
+
+
+<p>Around 1970 memory was small and expensive, and many programs were written by hand in assembly. So designers made instructions that did a lot, such as copying a whole string. With microprogrammed control that took only more rows in the control store.</p>
+<p>Then people measured what programs really use. In the 1970s John Cocke's group at IBM found that compilers kept to a few simple instructions, and that a machine built for those alone could run them faster.<br />One count on Intel's processors found that ten simple kinds, such as load, store, compare and branch, made up 96% of all the instructions carried out.</p>
+<KeyTerm title="CISC and RISC">A <dfn data-ix="CISC (complex instruction set computer)">CISC</dfn>, or complex instruction set computer, has many instructions of varied length, some doing several steps of work, and many of them can use memory. A <dfn data-ix="RISC (reduced instruction set computer)">RISC</dfn>, or reduced instruction set computer, has simple instructions of one length that work on registers, and only loads and stores use memory.</KeyTerm>
+<p>"Reduced" is about how much each instruction does, more than how many there are. The table gives the two traditions. Real processors blur them: inside, Intel's chips split complex instructions into simple steps, and ARM has gathered hundreds of instructions.</p>
+<table>
+<thead><tr><th></th><th>CISC</th><th>RISC</th></tr></thead>
+<tbody>
+<tr><td>Instructions</td><td>many, some complex and slow</td><td>simple, mostly one cycle</td></tr>
+<tr><td>Length</td><td>varied</td><td>fixed</td></tr>
+<tr><td>Use of memory</td><td>many instructions</td><td>only load and store</td></tr>
+<tr><td>Operands named</td><td>one or two</td><td>three</td></tr>
+<tr><td>Registers</td><td>few</td><td>many</td></tr>
+<tr><td>Addressing modes</td><td>many</td><td>few</td></tr>
+<tr><td>Parameters</td><td>through the stack in memory</td><td>in registers, sometimes with windows</td></tr>
+<tr><td>Control</td><td>microprogrammed</td><td>hardwired</td></tr>
+<tr><td>Saves time with</td><td>fewer instructions</td><td>fewer cycles for each</td></tr>
+<tr><td>Examples</td><td>Intel x86, VAX, System/360</td><td>MIPS, ARM, SPARC</td></tr>
+</tbody>
+</table>
+<p>See how the two save time on a fine of 3 days at P4. The RISC adds 4 three times. Let every instruction take 1 cycle, except a microprogrammed multiply, which takes 30:</p>
+<table><tbody><tr><td>CISC</td><td>2 to fill registers + 1 multiply = 2 + 30 = 32 cycles</td></tr><tr><td>RISC</td><td>3 to fill registers + 3 adds + 3 loop jumps = 9 cycles</td></tr></tbody></table>
+<p>More instructions, in less time. But for 40 days the loop needs 3 + 40 + 40 = 83 cycles, and the multiply wins.<br />What has lasted is the regular shape. Equal, simple instructions are easy to overlap, with the next one fetched while this one is carried out, as <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> shows.</p>
+
+
+### Handing values over without memory
+
+
+<p>The row for parameters in that table needs explaining. Programs call subroutines all the time, and every call hands something over. With two parameters on a stack in memory, the caller writes two words and the subroutine reads them back. That is four trips before any work is done.</p>
+<p>A RISC has registers to spare, so why not leave the parameters in registers? The trouble is that the caller is using those registers itself. The designers of one early RISC, at Berkeley, found a way round this that needs no copying at all.</p>
+<p>Give the processor many registers, perhaps more than 100, but let a program see only some of them at a time, as if through a window. A call slides the window along, so the subroutine gets fresh registers to work in. But it slides by less than its own width. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/addressing-modes#fig-is-windows">the figure</a> shows what that does.</p>
+
+
+<div id="fig-is-windows"><SvgFigure src="sem4/csi251/book" id="fig-is-windows">One row of registers, seen through two windows. Nothing was copied: the caller's "out" registers and the subroutine's "in" registers are the same two boxes.</SvgFigure></div>
+
+
+<p>The caller puts the 3 days and the P4 in the registers it calls "out". After the call the window has moved, and the very same registers are the ones the subroutine calls "in". The parameters have arrived without being sent.<br />This is a <dfn>register window</dfn>. The return slides the window back, and the subroutine can leave its result where its parameters were.</p>
+<p>The price appears when calls go deep. Each open call takes another piece of the row, and when the row is full the oldest window has to be saved in memory after all.<br />SPARC processors work this way. MIPS and ARM do not: they agree on a few ordinary registers for parameters, and save what they must. So a RISC need not have windows, but it passes parameters in registers when it can.</p>
+
+## Common mistakes
+
+<Callout type="mistake">6. Split the remaining twelve in half.</Callout>
+
+## Summary
+
+<Callout type="key">6. Split the remaining twelve in half. Push. The stack grows by one item. Pop. The next item becomes visible.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"How many bits per address if two equal fields share that space?"}>6. Split the remaining twelve in half.</CheckQuestion>
+<CheckQuestion question={"Which stack operation puts a new operand on top?"}>Push. The stack grows by one item.</CheckQuestion>
+<CheckQuestion question={"Which removes the top operand?"}>Pop. The next item becomes visible.</CheckQuestion>
+</CheckQuestions>

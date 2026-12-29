@@ -1,0 +1,254 @@
+---
+title: "Making a big memory out of small chips"
+description: "How many four-bit chips supply a sixteen-bit word together?"
+---
+
+<LearningObjectives items={["Count address bits", "Build banks from smaller chips", "Locate a word in an interleaved memory"]} />
+
+<p>RAM is bought as chips, and a chip is described like a memory: length × width. A "4 × 8" chip has 4 locations of 8 bits. Real ones are millions of times longer, but with 4 we can draw every location.</p>
+<p>Our machine needs sixteen 16-bit words. The chips are too narrow for that, and each has too few locations. Take one problem at a time.</p>
+
+
+
+### Too narrow: put chips side by side
+
+
+<p>No location in the chip can hold a 16-bit word. So split each word into two bytes, and keep the left byte in one chip and the right byte in another. Give both chips the same address and they answer together, as in <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#fig-mm-twochips">the figure</a>.</p>
+
+
+<div id="fig-mm-twochips"><SvgFigure src="sem4/csi251/book" id="fig-mm-twochips">Both chips receive the same two address bits. Each supplies half of the word, at the same moment.</SvgFigure></div>
+
+
+<p>The address 01 goes to both. The left chip puts <code>12</code> on the first eight data lines, the right chip puts <code>D6</code> on the other eight, and the processor sees one word, <code>12D6</code>.<br />The pair behaves exactly like a single 4 × 16 chip. Making a memory wider costs no extra address bits, because there are still only four rows to choose from.</p>
+<p>A group of chips like this, which answers together and supplies one whole word, is called a <dfn>bank</dfn>. You will also see it called a row of chips.</p>
+
+
+
+### Too short: add banks
+
+
+<p>One bank gives us 4 words and we need 16, so use four banks. That makes eight chips. The word addresses run from 0 to 15, which takes four bits.</p>
+<p>Each chip has only two address pins, though, enough to pick one of its 4 locations. Suppose we wire the last two bits of the address to every chip and ask for word 9, which is 1001. Every bank sees 01 and every bank answers.<br />Four different words arrive on the same data lines at once, and what the processor receives is nonsense.</p>
+<p>Only one bank may answer. So every RAM chip has one more input, the <dfn>chip select</dfn>. While it is off, the chip ignores the request and keeps off the data lines.<br />The two address bits we have not used must switch it on for exactly one bank, as <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#fig-mm-banks">the figure</a> shows.</p>
+
+
+<div id="fig-mm-banks"><SvgFigure src="sem4/csi251/book" id="fig-mm-banks">Reading word 9, which is 1001. All four banks receive the 01, but only bank 2 is switched on.</SvgFigure></div>
+
+
+<p>The first two bits are 10, which is 2, so bank 2 is switched on. Inside it, the other two bits are 01, so both chips give their location 1.<br />Check it by counting. Banks 0 and 1 hold words 0 to 7, so bank 2 starts at word 8 and its location 1 is word 9.</p>
+<KeyTerm title="Decoder">A <dfn>decoder</dfn> is a circuit that takes a few bits and turns on one of its output wires, the one whose number the bits spell. With <em>n</em> bits in, it has 2<sup><em>n</em></sup> wires out.</KeyTerm>
+<p>That is also the circuit we met at the start of the chapter. Inside each chip a decoder picks the location, and outside the chips another picks the bank.</p>
+
+
+
+### Counting the chips
+
+
+<p>For real sizes, ask the same two questions without drawing: how many chips wide is the memory, and how many banks deep?</p>
+<div id="ex-mm-count">A word-addressable 16M × 32 memory is built from 1M × 8 RAM chips. Find the chips needed for each word, the number of banks, the total number of chips, the address bits for each chip, and the address bits for the whole memory.</div>
+<p>Compare the widths with the widths, and the lengths with the lengths:</p>
+<table><tbody><tr><td>chips for each word</td><td>32 ÷ 8 = 4</td></tr><tr><td>banks</td><td>16M ÷ 1M = 16</td></tr><tr><td>chips in total</td><td>16 banks × 4 chips = 64</td></tr></tbody></table>
+<p>You multiply at the end because each of the 16 banks needs its own 4 chips. For the address bits, count what each address chooses between. Width plays no part:</p>
+<table><tbody><tr><td>each chip has 1M locations</td><td>2<sup>20</sup>, so 20 bits</td></tr><tr><td>the whole memory has 16M words</td><td>2<sup>4</sup> × 2<sup>20</sup> = 2<sup>24</sup>, so 24 bits</td></tr></tbody></table>
+<p>The two must fit together. Choosing one of 16 banks takes 4 bits, and 4 + 20 = 24. Make that your check every time: bank bits plus chip bits equals all the bits of the word address.</p>
+<p>If a question does not say what an address names, give the word address and write down that you have assumed it. With byte addresses, the 4 bytes in a word add 2 more bits, which makes 26.</p>
+
+
+
+### Deciding what each address bit does
+
+
+<p>Questions sometimes ask you to draw the address itself and mark what its bits are for. Take a byte-addressable memory of 4096 bytes, built from 128 × 8 chips. Each chip is one byte wide, so a single chip is a whole bank.</p>
+<table><tbody><tr><td>the whole memory</td><td>4096 = 2<sup>12</sup>, so 12 address bits</td></tr><tr><td>inside one chip</td><td>128 = 2<sup>7</sup>, so 7 bits</td></tr><tr><td>chips to choose between</td><td>4096 ÷ 128 = 32 = 2<sup>5</sup>, so 5 bits</td></tr></tbody></table>
+<p>The 5 bits go to the decoder, which switches on one chip. The 7 bits go to every chip. The position inside a chip or bank is called the <dfn>offset</dfn>, because it counts how far in you are from its start. <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#fig-mm-split">the figure</a> divides up the address 1000, which is 0011 1110 1000.</p>
+
+
+<div id="fig-mm-split"><SvgFigure src="sem4/csi251/book" id="fig-mm-split">The twelve bits of address 1000. Cut after the fifth bit, each piece is read as a number of its own.</SvgFigure></div>
+
+
+<p>The first five bits, 00111, are 7, and the other seven, 110 1000, are 104. So address 1000 is location 104 of chip 7. The seven chips before it hold 7 × 128 = 896 bytes, and 896 + 104 = 1000.</p>
+
+
+
+### Putting something in
+
+
+<p>Every request so far has been a read: an address goes in and a word comes out. How does anything get <em>into</em> a chip?</p>
+<p>The chip has one more wire for that, called <dfn>write enable</dfn>. With the address, the data lines and the chip select, that makes four kinds of connection. Chip select says "you", and write enable says "take this". <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#fig-mm-readwrite">the figure</a> shows the same chip with that wire off and on.</p>
+
+
+<div id="fig-mm-readwrite"><SvgFigure src="sem4/csi251/book" id="fig-mm-readwrite">The address and the chip select are the same both times. One wire decides which way the data goes.</SvgFigure></div>
+
+
+<p>While write enable is off, the chip sends out a copy of the location that the address picks. While it is on, the chip stores whatever is on the data lines there, and the old contents are gone.<br />This is where the "write" on the bus of <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> ends up.</p>
+
+
+
+### One letter, three undisturbed neighbours
+
+
+<p>A byte-addressed machine moves whole words, 4 bytes at a time. Suppose one letter of a name is wrong. How can the correct one be written without disturbing the three letters that share its word?</p>
+<p>The answer is in how the bank is built. The four bytes of a word are in four separate chips, and each chip can have a write enable wire of its own. Switch on one of the four, and the other three keep what they had.</p>
+<p>So the address has three jobs to do. Take the 16M × 32 memory from <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#ex-mm-count">the example</a>, with 16 banks of four 1M × 8 chips. We found that a byte address for it has 26 bits. Change the byte at <code>0x2400016</code>:</p>
+<table><tbody><tr><td>the address</td><td>1001 | 0000 0000 0000 0000 0101 | 10</td></tr><tr><td>first 4 bits</td><td>1001 = 9, the bank</td></tr><tr><td>next 20 bits</td><td>101 = 5, the location inside each chip</td></tr><tr><td>last 2 bits</td><td>10 = 2, which byte of the word</td></tr><tr><td>check</td><td>9 × 2<sup>22</sup> + 5 × 4 + 2 = 37 748 758 = <code>0x2400016</code></td></tr></tbody></table>
+<p>The 2<sup>22</sup> in the check is the number of bytes in one bank, 1M words of 4 bytes. <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#fig-mm-threefields">the figure</a> shows where each part of the address goes.</p>
+
+
+<div id="fig-mm-threefields"><SvgFigure src="sem4/csi251/book" id="fig-mm-threefields">Writing one byte. The whole of bank 9 is listening, but only chip 2 is told to take anything.</SvgFigure></div>
+
+
+<p>The first part reaches the decoder, which wakes bank 9. The middle part goes to all four chips. The last part goes to neither, and only decides whose write enable comes on. Chip 2 is the third from the left, because the bytes of a word are numbered 0, 1, 2 and 3.</p>
+<p>On a read those last two bits are less important. The whole word may come out, and the processor keeps the byte it asked for.</p>
+
+
+
+
+
+
+
+<h2 id="section-1">Where does the next word live?</h2>
+
+
+<p>In our 16-word memory we gave the first two address bits to the decoder. These are the high-order bits, the ones worth most. Nothing forced us to use them.<br />The last two, the low-order bits, can choose between four banks just as well, and the first two can then pick the location inside. <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#fig-mm-interleave">the figure</a> shows where the sixteen words go under each choice. Find word 9 in both halves.</p>
+
+
+<div id="fig-mm-interleave"><SvgFigure src="sem4/csi251/book" id="fig-mm-interleave">The numbers in the boxes are word addresses. Read down the banks at the top, and across them at the bottom.</SvgFigure></div>
+
+
+<p>Word 9 is 1001. If the first two bits pick the bank, it is 10 | 01: bank 2, location 1, as before. If the last two bits pick it, the same cut is read the other way: location 10, which is 2, in bank 01, which is 1.</p>
+<p>When the high-order bits choose the bank, the arrangement is called <dfn>high-order interleaving</dfn>. Each bank is filled with consecutive words before the next one starts.<br />When the low-order bits choose it, it is <dfn>low-order interleaving</dfn>. Consecutive words are dealt out like cards, one to each bank in turn.</p>
+
+
+
+### Why anyone would deal words out like cards
+
+
+<p>It looks like extra trouble until you time it. Remember that a DRAM chip has to recover after each read. Suppose the processor can send one request in each turn, and a bank is busy for four turns with each, with the word arriving in the fourth.<br />The program wants words 4, 5, 6 and 7, one after another. Follow them in <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#fig-mm-timing">the figure</a>.</p>
+
+
+<div id="fig-mm-timing"><SvgFigure src="sem4/csi251/book" id="fig-mm-timing">Each bar is one bank at work for four turns. The banks are equally slow in both halves.</SvgFigure></div>
+
+
+<p>In the high-order memory all four words are in bank 1. The request for word 5 has to wait until bank 1 has finished with word 4, and the others queue behind it, while three banks stand idle. That takes 4 × 4 = 16 turns.</p>
+<p>In the low-order memory each word is in a different bank, so word 5 can be requested in turn 2 while word 4 is still on its way. Word 7 is requested in turn 4 and its bank is busy for turns 4, 5, 6 and 7, so everything is finished after 7 turns.</p>
+<p>No bank became any faster. The waiting times now overlap.</p>
+<p>And consecutive words are what programs mostly ask for. Instructions are stored one after another, and so are the letters of a name and the items of an array.<br />The CDC 6600 of 1964, the fastest computer of its time, already spread its memory over as many as 32 banks.</p>
+<details><summary><p>On the low-order memory, a program reads words 1, 5, 9 and 13. How many turns does that take? And on the high-order one?</p>
+</summary><p>In binary these are 0001, 0101, 1001 and 1101. The last two bits are always 01, so on the low-order memory they are all in bank 1 and take 16 turns. The first two bits are all different, so on the high-order memory they overlap and take 7.</p>
+<p>Low-order interleaving helps when the words follow one another. A program that jumps ahead by exactly the number of banks gets nothing from it.</p></details>
+
+
+
+### How many banks are enough?
+
+
+<p>In that example there were four words, four banks and four turns, so you cannot tell which four did the work. Change one of them at a time. Read eight words in a row, from word 0, with a bank still busy for four turns:</p>
+<table>
+<thead><tr><th>Banks, low-order</th><th>1</th><th>2</th><th>4</th><th>8</th></tr></thead>
+<tbody>
+<tr><td>Turns for words 0, 1, 2, 3, 4, 5, 6, 7</td><td>32</td><td>17</td><td>11</td><td>11</td></tr>
+<tr><td>Turns for words 0, 2, 4, 6, 8, 10, 12, 14</td><td>32</td><td>32</td><td>17</td><td>11</td></tr>
+</tbody>
+</table>
+<p>Start with the first row. One bank does everything itself, 8 × 4 = 32 turns. With two banks, word 2 belongs to bank 0, which is still busy with word 0, so the processor keeps having to wait.<br />Each pair of words starts four turns after the pair before. The last pair starts in turns 13 and 14, and word 7 is finished in turn 17.</p>
+<p>With four banks the waiting stops. By the time word 4 comes round to bank 0, its four turns are over. Four more banks change nothing, because nobody was waiting any longer.</p>
+<p>So what counts is how long a bank stays busy. If that is <em>b</em> turns, then <em>b</em> banks are enough to start one read in every turn. The first word takes all its <em>b</em> turns, and after that one more arrives in each:</p>
+<table><tbody><tr><td><em>n</em> words from one bank</td><td><em>n</em> × <em>b</em> turns</td></tr><tr><td><em>n</em> words in a row, low-order, <em>b</em> banks or more</td><td><em>b</em> + (<em>n</em> − 1) turns</td></tr><tr><td>eight words, four turns</td><td>4 + 7 = 11</td></tr></tbody></table>
+<p>Then are extra banks a waste? Look at the second row, where the program takes every second word. With four banks it only ever reaches banks 0 and 2, so it is back to having two. With eight banks it reaches four of them, and that is enough.<br />Extra banks are insurance against programs that jump.</p>
+<p>Keep the formula <em>b</em> + (<em>n</em> − 1) in mind. In <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> it comes back with different letters, when instructions are overlapped in the same way.</p>
+
+
+
+### Then why keep high-order at all?
+
+
+<p>Because it keeps each block of addresses in one place. Add a fifth bank, and words 16 to 19 go into it without moving anything that was there before.<br />In a low-order memory every bank holds a share of everything, so a fifth bank would change where nearly every word lives. And if one bank of four fails, every fourth word is gone.</p>
+
+
+
+### Finding any address
+
+
+<p>For large memories you need not write out all the bits. Cutting off the last four bits of a binary number is the same as dividing by 16: what remains is the quotient, and what you cut off is the remainder. Decimal does the same with tens, where 739 ÷ 10 is 73 remainder 9.</p>
+<div id="ex-mm-where">In the 16M × 32 memory of <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#ex-mm-count">the example</a>, with 16 banks of 1M words each, where is word address 75 under each kind of interleaving?</div>
+<p>With high-order interleaving each bank holds 1M consecutive words. So ask how many full banks come before word 75, and how far into the next one it is:</p>
+<table><tbody><tr><td>divide by the words in a bank</td><td>75 ÷ 1 048 576 = 0 remainder 75</td></tr><tr><td>high-order</td><td>bank 0, offset 75</td></tr></tbody></table>
+<p>With low-order interleaving the words are dealt out in rounds of 16, one to each bank. So ask how many full rounds came before, and which bank this round has reached:</p>
+<table><tbody><tr><td>divide by the number of banks</td><td>75 ÷ 16 = 4 remainder 11</td></tr><tr><td>low-order</td><td>bank 11, offset 4</td></tr><tr><td>check</td><td>4 rounds × 16 + 11 = 75</td></tr></tbody></table>
+<p>In bits, 75 is 100 1011. The last four bits, 1011, are the bank, and 100 is the offset. In hex it is <code>0x4B</code>, so with 16 banks the last hex digit <em>is</em> the bank number, B.</p>
+<p>In the high-order case a small address lands in bank 0, because its top bits are all 0. It looks too easy to be the answer, but it is right.</p>
+<p>Keep the two divisions apart by asking what fills up first. High-order fills a bank before moving on, so divide by the size of a bank, and the quotient is the bank. Low-order completes a round of the banks, so divide by the number of banks, and the <em>remainder</em> is the bank.</p>
+
+
+
+### Drawing banks that are too long to draw
+
+
+<p>Exams like to say "draw the memory banks", and they do not mean sixteen words. How do you draw half a million rows? You write the first two, some dots, and the last. The skill is in getting the last one right.</p>
+<div id="ex-mm-draw">A word-addressable 4M × 16 memory is built from 512K × 8 chips. Draw its banks for both kinds of interleaving. Then find word address 29 in each.</div>
+<p>Count first, as before. This time add a check on the chips that takes one line and catches most mistakes: the chips together must hold as many bytes as the memory does.</p>
+<table><tbody><tr><td>chips for each word</td><td>16 ÷ 8 = 2</td></tr><tr><td>banks</td><td>4M ÷ 512K = 2<sup>22</sup> ÷ 2<sup>19</sup> = 2<sup>3</sup> = 8</td></tr><tr><td>chips</td><td>8 × 2 = 16</td></tr><tr><td>check the capacity</td><td>16 chips × 512 KB and 4M words × 2 bytes are both 8 MB</td></tr></tbody></table>
+<p>Each bank holds 512K = 524 288 words, at offsets 0 to 524 287. Now fill in the boxes of <a href="/docs/sem4/csi251/03-main-memory/notes/making-a-big-memory-out-of-small-chips#fig-mm-bigbanks">the figure</a>.</p>
+
+
+<div id="fig-mm-bigbanks"><SvgFigure src="sem4/csi251/book" id="fig-mm-bigbanks">Eight banks of 524 288 words, with the first rows, the last row and word 29. The missing banks follow the same pattern.</SvgFigure></div>
+
+
+<p>With high-order interleaving, bank <em>k</em> starts at <em>k</em> × 524 288 and ends one before the next bank begins. So go down a bank and the addresses rise by 1.<br />With low-order interleaving, bank <em>k</em> starts at <em>k</em> itself, because the first round hands out words 0 to 7. After that each row is one more round, so going down adds 8, the number of banks, and going across adds 1.</p>
+<p>Two checks cost nothing. The last row of the last bank must hold the highest address of the memory, here 2<sup>22</sup> − 1 = 4 194 303, in both drawings. And the last row of the low-order drawing must be eight addresses in a row, 4 194 296 to 4 194 303.</p>
+<p>Word 29 comes from the two divisions you know:</p>
+<table><tbody><tr><td>high-order</td><td>29 ÷ 524 288 = 0 remainder 29, so bank 0, offset 29</td></tr><tr><td>low-order</td><td>29 ÷ 8 = 3 remainder 5, so bank 5, offset 3</td></tr></tbody></table>
+<p>Try one that is not so small, word <code>0x2C0006</code>, which is 2 883 590. Its 22 bits are 10 1100 0000 0000 0000 0110. High-order interleaving takes the first three, 101, so it is in bank 5, and the other nineteen are offset <code>0x40006</code>.<br />Low-order takes the last three, 110, so it is in bank 6, and the other nineteen are offset <code>0x58000</code>.</p>
+<table><tbody><tr><td>check high-order</td><td>5 × 524 288 + 262 150 = 2 883 590</td></tr><tr><td>check low-order</td><td>360 448 × 8 + 6 = 2 883 590</td></tr></tbody></table>
+<p>One thing to watch for in answers: we count banks from 0, so the eight banks are 0 to 7. Some answer sheets count from 1, and what we call bank 5 is their bank 6. Write "counting from 0" beside your answer and nobody can mark it wrong for that.</p>
+
+
+
+
+
+
+
+
+<h2 id="section-2">One memory from start to finish</h2>
+
+
+<div id="ex-mm-long">The library's main computer has 64 MB of byte-addressable memory, 32-bit words and 4M × 8 chips. (a) Give the number of chips and banks, and the length of a byte address, a word address and a chip address. (b) A 32-bit number starts at byte address <code>0x240001C</code>. Which bank and offset is it in, under each kind of interleaving? (c) Its bytes, from the lowest address up, are <code>D4 FE FF FF</code>. What number is it, if the machine is little-endian? (d) How long does it take to read this word and the seven after it, if each bank is busy for four turns?</div>
+<p>We are given bytes, so turn them into words before comparing with the chips:</p>
+<table><tbody><tr><td>bytes in a word</td><td>32 ÷ 8 = 4 = 2<sup>2</sup></td></tr><tr><td>words</td><td>2<sup>26</sup> ÷ 2<sup>2</sup> = 2<sup>24</sup> = 16M, so the memory is 16M × 32</td></tr><tr><td>chips for each word</td><td>32 ÷ 8 = 4</td></tr><tr><td>banks</td><td>16M ÷ 4M = 4</td></tr><tr><td>chips</td><td>4 × 4 = 16</td></tr></tbody></table>
+<p>Each address length comes from how many things it has to name:</p>
+<table><tbody><tr><td>byte address</td><td>2<sup>26</sup> bytes, so 26 bits</td></tr><tr><td>word address</td><td>2<sup>24</sup> words, so 24 bits</td></tr><tr><td>chip address</td><td>4M = 2<sup>22</sup> locations, so 22 bits</td></tr><tr><td>check</td><td>2 bank bits + 22 = 24, and 2 to pick a byte makes 26</td></tr></tbody></table>
+<p>For part (b), the address given is a <em>byte</em> address, but banks hold words. Divide it by 4 first. In binary that means dropping the last two bits, which only say where in the word to look:</p>
+<table><tbody><tr><td><code>0x240001C</code> as 26 bits</td><td>10 0100 0000 0000 0000 0001 1100</td></tr><tr><td>drop the last two</td><td>10 0100 0000 0000 0000 0001 11</td></tr><tr><td>group again from the right</td><td>1001 0000 0000 0000 0000 0111 = <code>0x900007</code></td></tr></tbody></table>
+<p>For high-order interleaving, cut off the first two bits. They are 10, so it is bank 2. The other 22 bits are 01 0000 0000 0000 0000 0111, which is <code>0x100007</code>, or 1 048 583.</p>
+<p>For low-order interleaving, cut off the last two bits. They are 11, so it is bank 3. The other 22 are 10 0100 0000 0000 0000 0001, which is <code>0x240001</code>, or 2 359 297. Rebuild the word address from each as a check:</p>
+<table><tbody><tr><td>high-order</td><td>2 × 4 194 304 + 1 048 583 = 9 437 191 = <code>0x900007</code></td></tr><tr><td>low-order</td><td>2 359 297 × 4 + 3 = 9 437 191</td></tr></tbody></table>
+<p>For part (c), little-endian means that the first byte is the least significant, so it goes on the right and the rest follow to its left: <code>FFFFFED4</code>. The sign bit is 1, so the number is negative. Change its sign to see its size, by flipping the bits and adding 1:</p>
+<table><tbody><tr><td>flip every bit of FFFFFED4</td><td>0000012B</td></tr><tr><td>add 1</td><td>0000012C</td></tr><tr><td>size</td><td>1 × 256 + 2 × 16 + 12 = 300, so it is −300</td></tr></tbody></table>
+<p>For part (d), the eight words have consecutive word addresses. With high-order interleaving they are all in bank 2, so they queue: 8 × 4 = 32 turns.<br />With low-order interleaving they go to banks 3, 0, 1, 2, 3, 0, 1, 2. Each bank gets its four turns before it is needed again, so one request goes out in every turn. The last starts in turn 8 and finishes in turn 11, which makes 11 turns.</p>
+
+## Common mistakes
+
+<Callout type="mistake">4. Four parallel outputs of four bits give sixteen.</Callout>
+
+## Summary
+
+<Callout type="key"><ul>
+<li>An address says where, and the contents are what is there. A decoder leads straight to any address, so in RAM all of them take about the same time.</li>
+<li>One more address bit doubles the locations you can name. Write their number as a power of two, rounding up, and the exponent is the number of bits. The highest address is one less than the number of locations.</li>
+<li>Decide first whether an address names a byte or a word. "4M × 16" is 4M words, which is 8 MB: 22 bits for a word address, 23 for a byte address.</li>
+<li>Big-endian puts the most significant byte at the lowest address, little-endian the least significant. A value is aligned when its address is a multiple of its size, and then it can be fetched in one trip.</li>
+<li>Chips side by side make a word, and banks add more words. Bank bits + chip bits = word address bits. A byte address adds the bits that pick a byte inside the word.</li>
+<li>Chip select says which chips answer, and write enable says whether they give a value or take one.</li>
+<li>High-order interleaving: divide by the words in a bank, and the quotient is the bank. Low-order: divide by the number of banks, and the remainder is the bank, so consecutive reads can overlap. If a bank is busy for <em>b</em> turns, <em>b</em> banks are enough, and <em>n</em> consecutive reads take <em>b</em> + (<em>n</em> − 1) turns.</li>
+<li>DRAM is dense, cheap and leaky, and makes main memory. SRAM is fast, large and expensive. Both forget when the power goes off, so the program that starts the machine is in ROM.</li>
+</ul>
+<p>We can now find any word among millions and bring it back. <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> goes inside the processor, and follows one instruction from the moment its address is sent until its work is done.</p></Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"How many four-bit chips supply a sixteen-bit word together?"}>4. Four parallel outputs of four bits give sixteen.</CheckQuestion>
+<CheckQuestion question={"How many banks of depth 2K cover 16K words?"}>8. Each bank adds another 2048 locations.</CheckQuestion>
+<CheckQuestion question={"Which interleaving uses the last address bits for the bank?"}>Low order. Successive words rotate through banks.</CheckQuestion>
+<CheckQuestion question={"Which puts consecutive ranges in separate banks?"}>High order. The leading bits change only at range boundaries.</CheckQuestion>
+</CheckQuestions>

@@ -40,11 +40,11 @@ const semesters = [
   },
   {
     label: 'Semester IV',
-    eyebrow: 'Linear algebra',
+    eyebrow: 'Computer systems, databases and linear algebra',
     status: null,
     href: '/docs/sem4',
-    description: 'Systems of equations, vector spaces and linear transformations.',
-    courses: ['MAT212'],
+    description: 'How a processor works, how data is organised, and how matrices describe change.',
+    courses: ['CSI251', 'MAT212'],
   },
   {
     label: 'Semester V',

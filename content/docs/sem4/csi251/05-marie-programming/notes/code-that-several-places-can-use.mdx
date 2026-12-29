@@ -1,0 +1,253 @@
+---
+title: "Code that several places can use"
+description: "P holds 300 and location 300 holds 9. Which operation loads 9?"
+---
+
+<LearningObjectives items={["Trace a MARIE branch", "Assemble a symbolic address", "Follow an indirect load through a loop"]} />
+
+<p>Two readers, Naledi with 2 books and Thabo with 7, want to know how many more they can take. The lines that work out "5 − loans, but never below 0" would have to be written twice. Find a mistake in them later and you must correct both copies.</p>
+<p>So write them once and jump there from both places. Going there is easy, but coming back is not. After Naledi the program must return to one address, and after Thabo to another, and a <code>Jump</code> at the end can hold only one.</p>
+
+
+
+### Saving the way back
+
+
+<p><a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> met this problem with interrupts. The PC knows where to return to, so save it before overwriting it. <code>JnS&nbsp;X</code>, "jump and store", opcode 0, saves the PC in location X and then jumps to X + 1.<br />By the time it does so, the fetch has already moved the PC on, so the address it saves is that of the line after the call.</p>
+<p>The return is made by <code>JumpI&nbsp;X</code>, opcode C: go to X, read the address there, and put it in the PC. It is a jump through a pointer.</p>
+<pre><code>{"           ORG 100\n100        Load Naledi   1111\n101        Store Loans   2110\n102        JnS Left      0107  / first call\n103        Load Thabo    1112\n104        Store Loans   2110\n105        JnS Left      0107  / second call\n106        Halt          7000\n107  Left, HEX 0         0000  / the return address goes here\n108        Load Limit    110F\n109        Subt Loans    4110\n10A        Skipcond 000  8000  │ data\n10B        Jump Show     910D  │ 10F  Limit,  DEC 5    0005\n10C        Clear         A000  │ 110  Loans,  DEC 0    0000\n10D  Show, Output        6000  │ 111  Naledi, DEC 2    0002\n10E        JumpI Left    C107  │ 112  Thabo,  DEC 7    0007"}</code></pre>
+<p>The line <code>Left,&nbsp;HEX&nbsp;0</code> is a space kept free for the saved address. The first instruction of the shared part is the line after it, at 108. <a href="/docs/sem4/csi251/05-marie-programming/notes/code-that-several-places-can-use#fig-mp-call">the figure</a> follows both calls: look at what location 107 holds in each.</p>
+<KeyTerm title="Subroutine">A <dfn>subroutine</dfn> is a piece of code that can be called from several places and returns to whichever one called it. The address it goes back to is the <dfn>return address</dfn>.</KeyTerm>
+
+
+<div id="fig-mp-call"><SvgFigure src="sem4/csi251/book" id="fig-mp-call">Two calls, one subroutine. Location 107 holds a different return address each time.</SvgFigure></div>
+
+
+<p>The calls and returns of <a href="/docs/sem4/csi251/05-marie-programming/notes/code-that-several-places-can-use#fig-mp-call">the figure</a>, taken from the trace:</p>
+<table>
+<thead><tr><th>What has just finished</th><th>PC</th><th>AC</th><th>Loans</th><th>M[107]</th></tr></thead>
+<tbody>
+<tr><td>102: <code>JnS Left</code></td><td>108</td><td><strong>0108</strong></td><td>0002</td><td><strong>0103</strong></td></tr>
+<tr><td>10D: <code>Output</code></td><td>10E</td><td>0003</td><td>0002</td><td>0103</td></tr>
+<tr><td>10E: <code>JumpI Left</code></td><td>103</td><td>0003</td><td>0002</td><td>0103</td></tr>
+<tr><td>105: <code>JnS Left</code></td><td>108</td><td><strong>0108</strong></td><td>0007</td><td><strong>0106</strong></td></tr>
+<tr><td>10D: <code>Output</code></td><td>10E</td><td>0000</td><td>0007</td><td>0106</td></tr>
+<tr><td>10E: <code>JumpI Left</code></td><td>106</td><td>0000</td><td>0007</td><td>0106</td></tr>
+</tbody>
+</table>
+<p>The kiosk shows 3 and then 0. <code>JumpI&nbsp;Left</code> is the same word both times, C107, and it goes to two different places, because the word in location 107 has changed.</p>
+
+
+
+### Do not leave anything in the AC
+
+
+<p>Look at the AC after <code>JnS</code>: it holds 0108. We did not put that there. <code>JnS</code> has to work out X + 1, and MARIE does it in the AC:</p>
+<table><tbody><tr><td>save the PC in X</td><td><code>MBR ← PC</code>, <code>MAR ← X</code>, <code>M[MAR] ← MBR</code></td></tr><tr><td>work out X + 1</td><td><code>MBR ← X</code>, <code>AC ← 1</code>, <code>AC ← AC + MBR</code></td></tr><tr><td>go there</td><td><code>PC ← AC</code></td></tr></tbody></table>
+<p>So the old AC is lost, and that is why the program hands the number over in Loans. A value passed to a subroutine is a <dfn>parameter</dfn>, and on MARIE it should go in a named location. A result can come back in the AC, because <code>JumpI</code> leaves it alone.<br />If your slides end these steps with <code>AC&nbsp;←&nbsp;PC</code>, it is a misprint. That would never change the PC, and there would be no jump.</p>
+
+
+### A multiply that anybody can call
+
+
+<p>The first loop of this chapter multiplied days by a rate, but it did so once, with its own two variables, and wore Days down to 0 on the way.<br />Now a reader brings back a book 3 days late at P4 a day and a film 2 days late at P10 a day. The bill is 3 × 4 + 2 × 10, so the program must multiply twice, with different numbers.</p>
+<p>Multiplying is therefore the thing to put in a subroutine. Before writing it, settle what the caller and the subroutine promise each other. The AC cannot carry anything in, so let the two numbers go in locations called X and Y. The answer can come back in the AC.</p>
+<p>There is one condition. X counts the turns, so it must not be negative: with −2 in X the loop would leave at once and return 0. Y may be any number.<br />The caller must also know what it will find afterwards: X will have been counted down to 0, and Y will be as it was. An agreement like this is the subroutine's <dfn>contract</dfn>. Whoever obeys it can use the subroutine without reading it.</p>
+<p>Inside, it is the fines loop again: add Y to a product, X times. The main program fills X and Y, calls, keeps the first answer somewhere safe, and does it all again.</p>
+<pre><code>{"           ORG 100\n100        Load DaysA    111D  / book: 3 days at P4\n101        Store X       2122\n102        Load RateA    111E\n103        Store Y       2123\n104        JnS Mul       010E  / first call\n105        Store Part    2121  / keep the 12\n106        Load DaysB    111F  / film: 2 days at P10\n107        Store X       2122\n108        Load RateB    1120\n109        Store Y       2123\n10A        JnS Mul       010E  / second call\n10B        Add Part      3121  / 20 + 12\n10C        Output        6000\n10D        Halt          7000\n10E  Mul,  HEX 0         0000  / return address\n10F        Clear         A000\n110        Store Prod    2124\n111  Turn, Load X        1122\n112        Skipcond 800  8800  / any turns left?\n113        Jump Back     911B\n114        Load Prod     1124           │ 11D  DaysA, DEC 3   0003\n115        Add Y         3123           │ 11E  RateA, DEC 4   0004\n116        Store Prod    2124           │ 11F  DaysB, DEC 2   0002\n117        Load X        1122           │ 120  RateB, DEC 10  000A\n118        Subt One      4125           │ 121  Part,  DEC 0   0000\n119        Store X       2122           │ 122  X,     DEC 0   0000\n11A        Jump Turn     9111           │ 123  Y,     DEC 0   0000\n11B  Back, Load Prod     1124  / result │ 124  Prod,  DEC 0   0000\n11C        JumpI Mul     C10E           │ 125  One,   DEC 1   0001"}</code></pre>
+<p>Here is the program at the calls, the returns and the final addition. X, Y and Prod are in decimal:</p>
+<table>
+<thead><tr><th>What has just finished</th><th>PC</th><th>AC</th><th>X</th><th>Y</th><th>Prod</th><th>M[10E]</th></tr></thead>
+<tbody>
+<tr><td>104: <code>JnS Mul</code></td><td>10F</td><td>010F</td><td>3</td><td>4</td><td>0</td><td><strong>0105</strong></td></tr>
+<tr><td>11C: <code>JumpI Mul</code></td><td>105</td><td><strong>000C</strong></td><td>0</td><td>4</td><td>12</td><td>0105</td></tr>
+<tr><td>10A: <code>JnS Mul</code></td><td>10F</td><td>010F</td><td>2</td><td>10</td><td>12</td><td><strong>010B</strong></td></tr>
+<tr><td>11C: <code>JumpI Mul</code></td><td>10B</td><td><strong>0014</strong></td><td>0</td><td>10</td><td>20</td><td>010B</td></tr>
+<tr><td>10B: <code>Add Part</code></td><td>10C</td><td><strong>0020</strong></td><td>0</td><td>10</td><td>20</td><td>010B</td></tr>
+</tbody>
+</table>
+<p>The bill is 0020, or P32. In the third row Prod still holds the 12 of the first call, and that is why the subroutine opens with <code>Clear</code> and <code>Store&nbsp;Prod</code>.<br />Leave those two lines out and the second product is 12 + 20 = 32, so the bill becomes P44. The first call would be right, which is what makes the mistake hard to notice. A program that is used again must set its own starting values, and a subroutine is always meant to be used again.</p>
+<p>Line 105 is there for the opposite reason. The 12 comes back in the AC, and the next <code>JnS</code> will destroy it, so the main program has to look after its own results.</p>
+<p>Does it matter which number goes in X? The answer is the same, but the loop runs X times. With 3 in X and 4 in Y the whole program carries out 73 instructions, and with those two exchanged it carries out 82.<br />For 2 × 500 the difference would be 2 turns against 500. Put the smaller number in X.</p>
+
+
+
+### What if it calls itself?
+
+
+<p>A subroutine may call a different one, because each has its own space for a return address. In Java a method may also call itself, which is <dfn>recursion</dfn>. Try it on MARIE, with a subroutine that counts N down to 0:</p>
+<pre><code>{"           ORG 100\n100        JnS Down      0102\n101        Halt          7000\n102  Down, HEX 0         0000\n103        Load N        110A\n104        Skipcond 800  8800  / still above zero?\n105        JumpI Down    C102  / no: go back\n106        Subt One      410B\n107        Store N       210A  │ data\n108        JnS Down      0102  │ 10A  N,   DEC 1    0001\n109        JumpI Down    C102  │ 10B  One, DEC 1    0001"}</code></pre>
+<p>With N starting at 1, the calls and returns go like this:</p>
+<table>
+<thead><tr><th>What has just finished</th><th>PC</th><th>N</th><th>M[102]</th></tr></thead>
+<tbody>
+<tr><td>100: <code>JnS Down</code></td><td>103</td><td>0001</td><td><strong>0101</strong></td></tr>
+<tr><td>108: <code>JnS Down</code></td><td>103</td><td>0000</td><td><strong>0109</strong></td></tr>
+<tr><td>105: <code>JumpI Down</code></td><td>109</td><td>0000</td><td>0109</td></tr>
+<tr><td>109: <code>JumpI Down</code></td><td>109</td><td>0000</td><td>0109</td></tr>
+<tr><td>109: <code>JumpI Down</code></td><td>109</td><td>0000</td><td>0109</td></tr>
+</tbody>
+</table>
+<p>The second call saved its return address in location 102, on top of 0101, the only record of the way back to the main program. The inner call returns correctly, to 109. Then the outer one tries to return, finds the same 0109, and jumps to itself for ever.</p>
+<p>One word can remember one caller. Machines that allow recursion keep the return addresses in a pile, with the newest on top, so that each return takes off its own. Such a pile is called a stack, and <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a> shows how it works.</p>
+
+
+
+
+
+<h2 id="section-1">Every late book on one bill</h2>
+
+
+<p>A reader puts three books on the desk. They are 3, 0 and 2 days late, at P4 a day, so the bill is 12 + 0 + 8 = P20.<br />We could call Mul once for each book. But there is a more direct way, and it meets something that exams like and beginners get wrong: a loop inside a loop.</p>
+<p>Say the job in words first. For each book, and for each day that the book is late, add P4. There are two "for each"s, so there are two things to count, and one sits inside the other. This is called a <dfn data-ix="Nested loop">nested loop</dfn>.</p>
+
+
+
+### Which values start again?
+
+
+<p>Make a list of what must be remembered: a pointer to the next book, the number of books left, the days left on <em>this</em> book, and the total. Now ask one question of each. When a new book is picked up, does this value start again?</p>
+<p>Only Days does. Every book brings its own number of days, so Days must be filled in again each time round the outer loop. The pointer and the number of books carry on from where they were, and so does the total, or the bill would show only the last book.<br />That one question decides where every line goes. <a href="/docs/sem4/csi251/05-marie-programming/notes/code-that-several-places-can-use#fig-mp-nested">the figure</a> shows the result.</p>
+
+
+<div id="fig-mp-nested"><SvgFigure src="sem4/csi251/book" id="fig-mp-nested">The inner loop is one step of the outer one. The blue route is the second book, which is 0 days late: the adding is passed over, but the moving on is not.</SvgFigure></div>
+
+
+<p>Then each loop needs a way to stop. A book can be 0 days late, so the inner loop must test before it adds, as the fines did. There is at least one book on the desk, so the outer loop may test at the bottom.</p>
+<pre><code>{"           ORG 100\n100  Book, LoadI Next    D117  / this book's days late\n101        Store Days    2119\n102  Day,  Load Days     1119\n103        Skipcond 800  8800  / any days left?\n104        Jump Move     910C  / no: next book\n105        Load Total    111A\n106        Add Rate      311B\n107        Store Total   211A\n108        Load Days     1119\n109        Subt One      411C\n10A        Store Days    2119\n10B        Jump Day      9102  / inner\n10C  Move, Load Next     1117\n10D        Add One       311C\n10E        Store Next    2117          │ 117  Next,  HEX 11D  011D\n10F        Load Books    1118          │ 118  Books, DEC 3    0003\n110        Subt One      411C          │ 119  Days,  DEC 0    0000\n111        Store Books   2118          │ 11A  Total, DEC 0    0000\n112        Skipcond 400  8400  / done? │ 11B  Rate,  DEC 4    0004\n113        Jump Book     9100  / outer │ 11C  One,   DEC 1    0001\n114        Load Total    111A          │ 11D  Late,  DEC 3    0003\n115        Output        6000          │ 11E         DEC 0    0000\n116        Halt          7000          │ 11F         DEC 2    0002"}</code></pre>
+<p>You have met both halves. Lines 102 to 10B are the fines loop, and the lines around them are the loop that walked along the week. What is new is how they are joined. The way <em>out</em> of the inner loop, <code>Jump&nbsp;Move</code>, does not end the program: it leads to the last part of the outer one.</p>
+
+
+
+### Checking it without writing 86 rows
+
+
+<p>This short program carries out 86 instructions, far too many to trace by hand. Choose one point that is passed once per book and look only there. At Move, the inner loop has just finished:</p>
+<table>
+<thead><tr><th>Book</th><th>Days late</th><th>Turns of the inner loop</th><th>Total at Move</th><th>Books at Move</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>3</td><td>3</td><td>000C (12)</td><td>3</td></tr>
+<tr><td>2</td><td>0</td><td>0</td><td>000C (12)</td><td>2</td></tr>
+<tr><td>3</td><td>2</td><td>2</td><td>0014 (20)</td><td>1</td></tr>
+</tbody>
+</table>
+<p>For the second book the inner loop leaves at its first test, and the program still moves on to the third. The kiosk shows 0014, which is P20.</p>
+<p>How often does the test at 103 run? Once for each of the 3 + 0 + 2 = 5 days, and once more for each book to say stop, so 5 + 3 = 8 times. That is how the work in nested loops grows: the inner part is repeated for every turn of the outer one.</p>
+<details><summary><p>Three books are each 10 days late. How many times does <code>Add&nbsp;Rate</code> run? And if there were 100 such books?</p>
+</summary>3 × 10 = 30 times, and 100 × 10 = 1000 times. The inner loop runs in full for every book, so the two counts multiply.</details>
+
+
+
+
+
+
+
+<h2 id="section-2">Reading somebody else's program</h2>
+
+
+<p>You have now met every instruction, each when it was needed. Here they are together. You may read that MARIE has thirteen, but these are fourteen.</p>
+<table>
+<thead><tr><th></th><th>Name</th><th>Effect</th><th></th><th>Name</th><th>Effect</th></tr></thead>
+<tbody>
+<tr><td>0</td><td><code>JnS X</code></td><td>save PC in X, go to X + 1</td><td>7</td><td><code>Halt</code></td><td>stop</td></tr>
+<tr><td>1</td><td><code>Load X</code></td><td>AC becomes M[X]</td><td>8</td><td><code>Skipcond</code></td><td>skip a line if true</td></tr>
+<tr><td>2</td><td><code>Store X</code></td><td>M[X] becomes the AC</td><td>9</td><td><code>Jump X</code></td><td>go to X</td></tr>
+<tr><td>3</td><td><code>Add X</code></td><td>add M[X] to the AC</td><td>A</td><td><code>Clear</code></td><td>AC becomes 0</td></tr>
+<tr><td>4</td><td><code>Subt X</code></td><td>take M[X] from the AC</td><td>B</td><td><code>AddI X</code></td><td>add the word whose address is in X</td></tr>
+<tr><td>5</td><td><code>Input</code></td><td>AC becomes the input</td><td>C</td><td><code>JumpI X</code></td><td>go to the address in X</td></tr>
+<tr><td>6</td><td><code>Output</code></td><td>show the AC</td><td>D</td><td><code>LoadI X</code></td><td>AC becomes the word whose address is in X</td></tr>
+</tbody>
+</table>
+
+
+### Hex back into assembly
+
+
+<p>Suppose all you have is memory, and you know that the program starts at 180. Split each word after the first digit and look it up. <code>Input</code>, <code>Output</code>, <code>Halt</code> and <code>Clear</code> ignore the other three.</p>
+<pre><code>{"180   5000   5 000   Input\n181   2187   2 187   Store 187\n182   D186   D 186   LoadI 186\n183   4187   4 187   Subt 187\n184   6000   6 000   Output\n185   7000   7 000   Halt\n186   0188   0 188   the address 188\n187   0000   0 000   0\n188   0032   0 032   50"}</code></pre>
+<p>The last three words decode just as well as the others: 0188 could be <code>JnS&nbsp;188</code>. So how do we know they are data?<br />Follow the PC. It goes from 180 to the <code>Halt</code> at 185 and never reaches 186. And other instructions <em>use</em> those three locations: 2187 stores in 187, and D186 goes through 186, so 186 is a pointer to 188.</p>
+<p>The program reads a number and shows 50 minus that number. Decoding the words was the easy part. Only the path of the PC tells you which words are instructions.</p>
+
+
+
+### The same instructions as register transfers
+
+
+<p>The next listing is worth tracing register by register, and exams also ask for “the RTN of <code>AddI&nbsp;X</code>” on its own. You have met these transfers over two chapters. Here they are in one place, each starting after the fetch, with X standing for the address part of the instruction. First, the eight that use memory:</p>
+<table>
+<thead><tr><th>Instruction</th><th>RTN</th></tr></thead>
+<tbody>
+<tr><td><code>Load X</code></td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>AC ← MBR</code></td></tr>
+<tr><td><code>Store X</code></td><td><code>MAR ← X</code>, <code>MBR ← AC</code>, <code>M[MAR] ← MBR</code></td></tr>
+<tr><td><code>Add X</code></td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>AC ← AC + MBR</code></td></tr>
+<tr><td><code>Subt X</code></td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>AC ← AC − MBR</code></td></tr>
+<tr><td><code>LoadI X</code></td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>MAR ← MBR[11–0]</code>, <code>MBR ← M[MAR]</code>, <code>AC ← MBR</code></td></tr>
+<tr><td><code>AddI X</code></td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>MAR ← MBR[11–0]</code>, <code>MBR ← M[MAR]</code>, <code>AC ← AC + MBR</code></td></tr>
+<tr><td><code>JumpI X</code></td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>PC ← MBR[11–0]</code></td></tr>
+<tr><td><code>JnS X</code></td><td><code>MBR ← PC</code>, <code>MAR ← X</code>, <code>M[MAR] ← MBR</code>, <code>MBR ← X</code>, <code>AC ← 1</code>, <code>AC ← AC + MBR</code>, <code>PC ← AC</code></td></tr>
+</tbody>
+</table>
+<p>Do not learn this as eight separate lines. Each one puts an address in the MAR, because memory listens to nothing else, and every value to or from memory passes through the MBR.<br />An I at the end of the name means that the first word to arrive is another address. It goes to the MAR and a second trip begins, or, for <code>JumpI</code>, it goes straight to the PC. What is left is the step that says what the instruction is for.</p>
+<p>The other six work inside the processor, and most are a single step:</p>
+<table>
+<thead><tr><th>Instruction</th><th>RTN</th></tr></thead>
+<tbody>
+<tr><td><code>Jump X</code></td><td><code>PC ← X</code></td></tr>
+<tr><td><code>Skipcond</code></td><td>if IR[11–10] = 00 and AC &lt; 0 then <code>PC ← PC + 1</code><br />if IR[11–10] = 01 and AC = 0 then <code>PC ← PC + 1</code><br />if IR[11–10] = 10 and AC &gt; 0 then <code>PC ← PC + 1</code></td></tr>
+<tr><td><code>Input</code></td><td><code>AC ← InREG</code></td></tr>
+<tr><td><code>Output</code></td><td><code>OutREG ← AC</code></td></tr>
+<tr><td><code>Clear</code></td><td><code>AC ← 0</code></td></tr>
+<tr><td><code>Halt</code></td><td>the cycle stops</td></tr>
+</tbody>
+</table>
+<p>Look at the widths in two of these. InREG and OutREG have 8 bits and the AC has 16, so a typed number can be at most 255, and <code>Output</code> passes on only the last two hex digits of the AC.<br />The answers in this chapter fit, such as the 0098 of the week. A total of 300 would not: it is 012C, and only 2C, which is 44, would reach the display. A −2 goes out as FE, and the display has to know that it should read that as a signed number.</p>
+
+
+
+### A listing with traps in it
+
+
+<div id="ex-mp-traps">This program starts at location 000. Give the hex word for every line, the AC when it stops, and the contents of location 300 at the end. Which lines never run, although they look as if they should?</div>
+<pre><code>{"            ORG 000\n000         JnS 300\n            ORG 300\n300         CLEAR\n301  START, LOAD A\n302         ADD B\n303         STORE P\n304         ADD I P             │ data\n305         SUBT 30A            │ 30A  A, HEX 0300\n306         SKIPCOND 800        │ 30B  B, DEC 14\n307         CLEAR               │ 30C  P, HEX 0000\n308         OUTPUT              │ 30D  C, HEX 7000\n309         HALT                │ 30E  D, DEC 20"}</code></pre>
+<p>Instructions may be written in capital letters or not. Labels are stricter: the simulator treats <code>Loop</code> and <code>LOOP</code> as two different names. Assemble first, and the second pass gives:</p>
+<pre><code>{"000 0300   300 A000   301 130A   302 330B   303 230C   304 B30C\n305 430A   306 8800   307 A000   308 6000   309 7000   30A 0300\n30B 000E   30C 0000   30D 7000   30E 0014"}</code></pre>
+<p>The symbol table is START 301, A 30A, B 30B, P 30C, C 30D and D 30E. START is never used, and that is allowed.</p>
+<p>Two of the words catch people. <code>DEC&nbsp;14</code> is 000E and not 0014. And <code>SUBT&nbsp;30A</code> does not take away the number 30A: it takes away what is <em>in</em> location 30A.</p>
+<p>Now run it, one line at a time, keeping all five registers:</p>
+<table>
+<thead><tr><th>What has just finished</th><th>PC</th><th>IR</th><th>MAR</th><th>MBR</th><th>AC</th></tr></thead>
+<tbody>
+<tr><td>000: <code>JnS 300</code></td><td>301</td><td>0300</td><td>300</td><td>0300</td><td>0301</td></tr>
+<tr><td>301: <code>LOAD A</code></td><td>302</td><td>130A</td><td>30A</td><td>0300</td><td><strong>0300</strong></td></tr>
+<tr><td>302: <code>ADD B</code></td><td>303</td><td>330B</td><td>30B</td><td><strong>000E</strong></td><td><strong>030E</strong></td></tr>
+<tr><td>303: <code>STORE P</code></td><td>304</td><td>230C</td><td>30C</td><td><strong>030E</strong></td><td>030E</td></tr>
+<tr><td>304: <code>ADD I P</code></td><td>305</td><td>B30C</td><td>30E</td><td><strong>0014</strong></td><td><strong>0322</strong></td></tr>
+<tr><td>305: <code>SUBT 30A</code></td><td>306</td><td>430A</td><td>30A</td><td><strong>0300</strong></td><td><strong>0022</strong></td></tr>
+<tr><td>306: <code>SKIPCOND 800</code></td><td>308</td><td>8800</td><td>800</td><td>0300</td><td>0022</td></tr>
+<tr><td>308: <code>OUTPUT</code></td><td>309</td><td>6000</td><td>000</td><td>0300</td><td>0022</td></tr>
+<tr><td>309: <code>HALT</code></td><td>30A</td><td>7000</td><td>000</td><td>0300</td><td>0022</td></tr>
+</tbody>
+</table>
+<p>The first row hides the biggest trap. <code>JnS&nbsp;300</code> saves the PC, 0001, <em>in</em> location 300 and goes on at 301. The <code>CLEAR</code> that was at 300 is gone before it could run.<br />Whoever wrote this forgot to keep a free word for the return address. (The 0300 and 0301 in the MBR and AC are left over from working out X + 1.)</p>
+<p>Next, 0300 + 000E = 030E, and <code>STORE&nbsp;P</code> makes P a pointer to D. <code>ADD&nbsp;I&nbsp;P</code> then adds 0014 to the AC. It adds to the 030E that is still there, since storing a value does not remove it.</p>
+<p>A pointer can lead to anything, even to an instruction. Had P held 0306, the AC would have gained 8800, which is the <code>SKIPCOND</code> itself.</p>
+<p>After the subtraction the AC holds 0022. That is above zero, so <code>SKIPCOND&nbsp;800</code> skips, and the second <code>CLEAR</code> is not run either. Read the condition the wrong way round and you would answer 0.</p>
+<p>So the AC ends as <strong>0022</strong>, which is 34, and location 300 holds <strong>0001</strong>. Neither <code>CLEAR</code> ever runs. The 7000 in 30D, which decodes as <code>Halt</code>, is only a number that nobody uses.</p>
+<p>Printed questions sometimes lead you to a location whose contents are never given. Say which address you need and carry the gap as a symbol: "the AC ends as M[10A]". Then state a value and finish the trace with it.<br />Sometimes a sentence in the question gives one value for a location and the listing gives another. Follow the sentence, and say that you have.</p>
+
+## Common mistakes
+
+<Callout type="mistake">LoadI P. The first read finds the address of the second.</Callout>
+
+## Summary
+
+<Callout type="key">LoadI P. The first read finds the address of the second. Load P. The direct read takes the pointer itself. Add One. Word addresses differ by one when One holds 1. Store P. A direct store changes the pointer cell.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"P holds 300 and location 300 holds 9. Which operation loads 9?"}>LoadI P. The first read finds the address of the second.</CheckQuestion>
+<CheckQuestion question={"Which operation loads 300 from that same P?"}>Load P. The direct read takes the pointer itself.</CheckQuestion>
+<CheckQuestion question={"What advances a pointer to the next MARIE word in AC?"}>Add One. Word addresses differ by one when One holds 1.</CheckQuestion>
+<CheckQuestion question={"What writes that new pointer back to P?"}>Store P. A direct store changes the pointer cell.</CheckQuestion>
+</CheckQuestions>

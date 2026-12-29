@@ -1,0 +1,191 @@
+---
+title: "One instruction from start to finish"
+description: "Which part of a MARIE word selects the operation?"
+---
+
+<LearningObjectives items={["Trace a fetch through the registers", "Explain how control signals sequence a sum", "Resume a program after an interrupt"]} />
+
+<p>Everything is ready for the 18 to become 19. <code>Load&nbsp;040</code> has finished, so the registers hold what <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#fig-pw-datapath">the figure</a> showed. The AC has the 18, and the PC points at <code>Add&nbsp;041</code> in location 011.<br />The IR, MAR and MBR still hold leftovers from the <code>Load</code>. That is normal: no one wipes a register clean, and it keeps its old value until something is copied over it.</p>
+
+
+
+### Getting the instruction
+
+
+<p>The processor does not know yet that an <code>Add</code> is coming. All it has is an address in the PC, so the first steps must be the same for every instruction. They are called the <dfn>fetch</dfn>. Start from the first panel of <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/one-instruction-from-start-to-finish#fig-pw-fetch">the figure</a>, and in each of the other three find the one value that has changed.</p>
+
+
+<div id="fig-pw-fetch"><SvgFigure src="sem4/csi251/book" id="fig-pw-fetch">Fetching <code>Add&nbsp;041</code>. Each step changes one register and leaves the others as they were.</SvgFigure></div>
+
+
+<p>Step 1 is <code>MAR&nbsp;←&nbsp;PC</code>, because memory listens only to the MAR. Step 2 is <code>IR&nbsp;←&nbsp;M[MAR]</code>, and the word 3041 arrives. These two cannot change places. If step 2 went first, the MAR would still hold 040, and the IR would receive 0012, the count.</p>
+<p>Step 3 is <code>PC&nbsp;←&nbsp;PC&nbsp;+&nbsp;1</code>, which makes it 012. Why move the bookmark now, before the instruction has been carried out?<br />Some instructions change the PC themselves. <code>Jump&nbsp;010</code> puts 010 in it. If the +1 came at the very end, it would turn that 010 into 011 and the jump would land in the wrong place. So the PC is moved on early, and a jump can overwrite it safely.</p>
+<p>In many machines the PC steps forward during the memory read, since it does not need the bus. We keep one move per step so that nothing is hidden.<br />Some books also send the instruction through the MBR on its way to the IR. In this book it goes straight there.</p>
+
+
+
+### Finding out what it says
+
+
+<p>Until now 3041 was a pattern to be carried. In the next step, the <dfn>decode</dfn>, the control unit looks at IR[15–12], finds 0011, and knows that this is an <code>Add</code>.<br />In the same step the address part goes to the MAR, <code>MAR&nbsp;←&nbsp;IR[11–0]</code>, so the MAR now holds 041.</p>
+<p>For an instruction that needs no address, such as <code>Output</code>, this copy achieves nothing and does no harm. Doing it every time is simpler for the circuits than first asking whether it is needed.</p>
+
+
+
+### Doing it
+
+
+<p>Now the processor carries out the operation, the <dfn>execute</dfn> stage. The value an instruction works on is its <dfn data-ix="Operand">operand</dfn>, and for <code>Add&nbsp;041</code> it is still in memory. Step 5, <code>MBR&nbsp;←&nbsp;M[MAR]</code>, brings in the 0001.<br />Only then are both numbers where the ALU can see them, and step 6 is <code>AC&nbsp;←&nbsp;AC&nbsp;+&nbsp;MBR</code>. <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/one-instruction-from-start-to-finish#fig-pw-add">the figure</a> shows these last three steps on the datapath.</p>
+
+
+<div id="fig-pw-add"><SvgFigure src="sem4/csi251/book" id="fig-pw-add">Decode, fetch the operand, add. The address goes out, the 1 comes in, and the AC becomes 0013, which is 19.</SvgFigure></div>
+
+
+<p>Here is the whole instruction in one table, called a <dfn data-ix="Trace">trace</dfn>. Each row shows every register <em>after</em> that step, with the changed value in bold.</p>
+<table>
+<thead><tr><th>Stage</th><th>Step</th><th>PC</th><th>IR</th><th>MAR</th><th>MBR</th><th>AC</th></tr></thead>
+<tbody>
+<tr><td>before</td><td></td><td>011</td><td>1040</td><td>040</td><td>0012</td><td>0012</td></tr>
+<tr><td>fetch</td><td>1. <code>MAR ← PC</code></td><td>011</td><td>1040</td><td><strong>011</strong></td><td>0012</td><td>0012</td></tr>
+<tr><td></td><td>2. <code>IR ← M[MAR]</code></td><td>011</td><td><strong>3041</strong></td><td>011</td><td>0012</td><td>0012</td></tr>
+<tr><td></td><td>3. <code>PC ← PC + 1</code></td><td><strong>012</strong></td><td>3041</td><td>011</td><td>0012</td><td>0012</td></tr>
+<tr><td>decode</td><td>4. <code>MAR ← IR[11–0]</code></td><td>012</td><td>3041</td><td><strong>041</strong></td><td>0012</td><td>0012</td></tr>
+<tr><td>execute</td><td>5. <code>MBR ← M[MAR]</code></td><td>012</td><td>3041</td><td>041</td><td><strong>0001</strong></td><td>0012</td></tr>
+<tr><td></td><td>6. <code>AC ← AC + MBR</code></td><td>012</td><td>3041</td><td>041</td><td>0001</td><td><strong>0013</strong></td></tr>
+</tbody>
+</table>
+<p>Memory was read twice, in steps 2 and 5, for two different reasons: the first read brought an instruction, the second a number. Each time the address had to reach the MAR in the step before.<br />Location 040 still holds 0012. The 19 will not be safe until <code>Store&nbsp;040</code> has run.</p>
+<p>After step 6 nothing is left to do, and the PC already points at 012. So the processor goes back to step 1, and it goes round like this until it meets <code>Halt</code> or the power fails.</p>
+<KeyTerm title="Fetch-decode-execute cycle">The <dfn>fetch-decode-execute cycle</dfn> is the loop a processor repeats for every instruction: <strong>fetch</strong> the word whose address is in the PC and move the PC on, <strong>decode</strong> its opcode to find out what is wanted, and <strong>execute</strong> it, bringing in any operand it needs.</KeyTerm>
+<p><a href="/docs/sem4/csi251/04-the-processor-at-work/notes/one-instruction-from-start-to-finish#fig-pw-cycle">the figure</a> draws the loop. Put your finger on "fetch" and take an <code>Add</code> round it, and then an <code>Output</code>. They part company at the diamond.</p>
+
+
+<div id="fig-pw-cycle"><SvgFigure src="sem4/csi251/book" id="fig-pw-cycle">One turn for each instruction. The only question on the way is whether a value has to come from memory first.</SvgFigure></div>
+
+
+<p><code>Add</code> takes the "yes" road, because its operand is in memory. <code>Output</code> needs nothing from memory, so it goes straight to its one step. <code>Store</code> takes the "no" road too: it uses memory, but to put something there, not to bring something in.</p>
+<p>Some books make "get the operand" a stage of its own, between decode and execute, and count four stages. Here it is the first part of execute. Either answer is right in an exam, as long as the steps themselves are there.</p>
+<details><summary><p>Suppose a fault makes steps 4 and 5 change places. What ends up in the AC?</p>
+</summary><p>The MAR still holds 011 when memory is read, so the MBR receives the instruction itself, 3041, where the 1 should be. Then the AC becomes 0012 + 3041 = 3053. Nothing reports an error. The kiosk is wrong by more than twelve thousand books.</p></details>
+
+
+
+### Now take one away
+
+
+<p>The returns kiosk keeps its number in location 052, which holds 001F, or 31. Its <code>Load&nbsp;052</code> at location 020 has finished, and the instruction at 021 is 4041, <code>Subt&nbsp;041</code>. Which of the six steps must change?</p>
+<p>The fetch cannot, because the processor has not seen the opcode yet. The operand still has to come from location 041. Only the last step is different: <code>AC&nbsp;←&nbsp;AC&nbsp;−&nbsp;MBR</code>.</p>
+<div id="ex-pw-subt">Complete the trace of <code>Subt&nbsp;041</code>. Two rows are left for you. Cover the answer and write down all five registers for each.</div>
+<table>
+<thead><tr><th>Stage</th><th>Step</th><th>PC</th><th>IR</th><th>MAR</th><th>MBR</th><th>AC</th></tr></thead>
+<tbody>
+<tr><td>before</td><td></td><td>021</td><td>1052</td><td>052</td><td>001F</td><td>001F</td></tr>
+<tr><td>fetch</td><td>1. <code>MAR ← PC</code></td><td>021</td><td>1052</td><td><strong>021</strong></td><td>001F</td><td>001F</td></tr>
+<tr><td></td><td>2. <code>IR ← M[MAR]</code></td><td>021</td><td><strong>4041</strong></td><td>021</td><td>001F</td><td>001F</td></tr>
+<tr><td></td><td>3. <code>PC ← PC + 1</code></td><td><strong>022</strong></td><td>4041</td><td>021</td><td>001F</td><td>001F</td></tr>
+<tr><td>decode</td><td>4. <code>MAR ← IR[11–0]</code></td><td>022</td><td>4041</td><td><strong>041</strong></td><td>001F</td><td>001F</td></tr>
+<tr><td>execute</td><td>5. <code>MBR ← M[MAR]</code></td><td>?</td><td>?</td><td>?</td><td>?</td><td>?</td></tr>
+<tr><td></td><td>6. <code>AC ← AC − MBR</code></td><td>?</td><td>?</td><td>?</td><td>?</td><td>?</td></tr>
+</tbody>
+</table>
+<p>Step 5 changes only the MBR and step 6 only the AC:</p>
+<table>
+<thead><tr><th>Stage</th><th>Step</th><th>PC</th><th>IR</th><th>MAR</th><th>MBR</th><th>AC</th></tr></thead>
+<tbody>
+<tr><td>execute</td><td>5. <code>MBR ← M[MAR]</code></td><td>022</td><td>4041</td><td>041</td><td><strong>0001</strong></td><td>001F</td></tr>
+<tr><td></td><td>6. <code>AC ← AC − MBR</code></td><td>022</td><td>4041</td><td>041</td><td>0001</td><td><strong>001E</strong></td></tr>
+</tbody>
+</table>
+<p>The answer, 001E, is 30, as it should be.<br />Inside that last step the ALU used the method of <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a>. It flipped the bits of 0001 to get FFFE, and added with an extra 1: 001F + FFFE + 1 = 1 001E. The carry is dropped, leaving 001E.</p>
+
+
+
+### What the others do
+
+
+<p>Steps 1 to 4 never change, so an instruction is described by what follows them:</p>
+<table>
+<thead><tr><th>Opcode</th><th>Instruction</th><th>After steps 1 to 4</th></tr></thead>
+<tbody>
+<tr><td>1</td><td><code>Load X</code></td><td><code>MBR ← M[MAR]</code>, then <code>AC ← MBR</code></td></tr>
+<tr><td>2</td><td><code>Store X</code></td><td><code>MBR ← AC</code>, then <code>M[MAR] ← MBR</code></td></tr>
+<tr><td>3</td><td><code>Add X</code></td><td><code>MBR ← M[MAR]</code>, then <code>AC ← AC + MBR</code></td></tr>
+<tr><td>4</td><td><code>Subt X</code></td><td><code>MBR ← M[MAR]</code>, then <code>AC ← AC − MBR</code></td></tr>
+<tr><td>5</td><td><code>Input</code></td><td><code>AC ← InREG</code></td></tr>
+<tr><td>6</td><td><code>Output</code></td><td><code>OutREG ← AC</code></td></tr>
+<tr><td>7</td><td><code>Halt</code></td><td>the cycle stops</td></tr>
+<tr><td>9</td><td><code>Jump X</code></td><td><code>PC ← IR[11–0]</code></td></tr>
+</tbody>
+</table>
+<p>The opcodes missing from this list, 0, 8 and A to D, belong to the instructions of <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>.</p>
+<p>Compare <code>Load</code> with <code>Store</code>. In both, the value waits in the MBR, but it crosses in opposite directions, so the steps run in opposite orders. <code>Store</code> must fill the MBR <em>before</em> it uses memory.</p>
+<p>Exams often ask for “the RTN of <code>Load&nbsp;X</code>”. They usually want only the steps that belong to the instruction, with X standing for the address part, IR[11–0]: <code>MAR&nbsp;←&nbsp;X</code>, then <code>MBR&nbsp;←&nbsp;M[MAR]</code>, then <code>AC&nbsp;←&nbsp;MBR</code>.<br />The first of these is our step 4 under another name. If the question says "fetch, decode and execute", write the fetch as well.</p>
+
+
+
+### Four times round
+
+
+<p>One instruction is not a program. Let the whole checkout run, from the moment the PC is given 010. What the other registers hold is left over from some earlier program, so we write a question mark for it. First comes the <code>Load</code> that we skipped:</p>
+<table>
+<thead><tr><th>Step</th><th>PC</th><th>IR</th><th>MAR</th><th>MBR</th><th>AC</th></tr></thead>
+<tbody>
+<tr><td>before</td><td>010</td><td>?</td><td>?</td><td>?</td><td>?</td></tr>
+<tr><td>1. <code>MAR ← PC</code></td><td>010</td><td>?</td><td><strong>010</strong></td><td>?</td><td>?</td></tr>
+<tr><td>2. <code>IR ← M[MAR]</code></td><td>010</td><td><strong>1040</strong></td><td>010</td><td>?</td><td>?</td></tr>
+<tr><td>3. <code>PC ← PC + 1</code></td><td><strong>011</strong></td><td>1040</td><td>010</td><td>?</td><td>?</td></tr>
+<tr><td>4. <code>MAR ← IR[11–0]</code></td><td>011</td><td>1040</td><td><strong>040</strong></td><td>?</td><td>?</td></tr>
+<tr><td>5. <code>MBR ← M[MAR]</code></td><td>011</td><td>1040</td><td>040</td><td><strong>0012</strong></td><td>?</td></tr>
+<tr><td>6. <code>AC ← MBR</code></td><td>011</td><td>1040</td><td>040</td><td>0012</td><td><strong>0012</strong></td></tr>
+</tbody>
+</table>
+<p>The last row is where <code>Add&nbsp;041</code> came in. Its six steps are the ones you have followed already, so they are steps 7 to 12 of the program. After them come the six steps of <code>Store&nbsp;040</code> and the five of <code>Output</code>:</p>
+<table>
+<thead><tr><th>Step</th><th>PC</th><th>IR</th><th>MAR</th><th>MBR</th><th>AC</th></tr></thead>
+<tbody>
+<tr><td>after step 12</td><td>012</td><td>3041</td><td>041</td><td>0001</td><td>0013</td></tr>
+<tr><td>13. <code>MAR ← PC</code></td><td>012</td><td>3041</td><td><strong>012</strong></td><td>0001</td><td>0013</td></tr>
+<tr><td>14. <code>IR ← M[MAR]</code></td><td>012</td><td><strong>2040</strong></td><td>012</td><td>0001</td><td>0013</td></tr>
+<tr><td>15. <code>PC ← PC + 1</code></td><td><strong>013</strong></td><td>2040</td><td>012</td><td>0001</td><td>0013</td></tr>
+<tr><td>16. <code>MAR ← IR[11–0]</code></td><td>013</td><td>2040</td><td><strong>040</strong></td><td>0001</td><td>0013</td></tr>
+<tr><td>17. <code>MBR ← AC</code></td><td>013</td><td>2040</td><td>040</td><td><strong>0013</strong></td><td>0013</td></tr>
+<tr><td>18. <code>M[MAR] ← MBR</code></td><td>013</td><td>2040</td><td>040</td><td>0013</td><td>0013</td></tr>
+<tr><td>19. <code>MAR ← PC</code></td><td>013</td><td>2040</td><td><strong>013</strong></td><td>0013</td><td>0013</td></tr>
+<tr><td>20. <code>IR ← M[MAR]</code></td><td>013</td><td><strong>6000</strong></td><td>013</td><td>0013</td><td>0013</td></tr>
+<tr><td>21. <code>PC ← PC + 1</code></td><td><strong>014</strong></td><td>6000</td><td>013</td><td>0013</td><td>0013</td></tr>
+<tr><td>22. <code>MAR ← IR[11–0]</code></td><td>014</td><td>6000</td><td><strong>000</strong></td><td>0013</td><td>0013</td></tr>
+<tr><td>23. <code>OutREG ← AC</code></td><td>014</td><td>6000</td><td>000</td><td>0013</td><td>0013</td></tr>
+</tbody>
+</table>
+<p>Three rows deserve a second look. In step 17 the MBR is filled from inside the processor and not from memory. In step 18 no register changes, because what changes is location 040, from 0012 to 0013.<br />In step 22 the address part of 6000 goes to the MAR. It is 000, nobody asked for it, and nothing uses it.</p>
+<p>Step 23 changes OutREG, which has no column here. It receives the 13, hex for 19, and the reader sees the new count.</p>
+<table><tbody><tr><td>steps</td><td>6 + 6 + 6 + 5 = 23, one tick each</td></tr><tr><td>of these, steps that use memory</td><td>2, 5, 8, 11, 14, 18 and 20, which makes 7</td></tr></tbody></table>
+<p>Seven again? <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> also counted seven trips for one checkout, but they were not quite the same seven. There the 1 was inside the instruction, and the display was reached over the bus.<br />Here the 1 costs a trip of its own, to location 041, and sending a value to OutREG does not go to memory at all. One was added and one was taken away.</p>
+
+
+
+### Two moves in one tick
+
+
+<p>Does every step really need a tick to itself? Each tick moves one value, and most of the machine stands still. If two moves could share a tick, the program would finish sooner.</p>
+<p>They can, on two conditions: they must not use the same wires, and neither may need the other's result. While <code>IR&nbsp;←&nbsp;M[MAR]</code> is using the bus, the PC can add 1 to itself with its own circuit. Both are ready at the same tick.<br /><code>Store</code> has another pair. <code>MAR&nbsp;←&nbsp;IR[11–0]</code> goes over the bus, and <code>MBR&nbsp;←&nbsp;AC</code> has a private wire.</p>
+<table><tbody><tr><td>each fetch saves one tick</td><td>23 − 4 = 19</td></tr><tr><td><code>Store</code> saves one more</td><td>19 − 1 = 18</td></tr></tbody></table>
+<p>Now try <code>MBR&nbsp;←&nbsp;M[MAR]</code> together with <code>AC&nbsp;←&nbsp;MBR</code>, the two halves of a <code>Load</code>. At the tick the AC copies what stands at the MBR's output, and that is still the old value, because all registers copy at the same instant. The new one has only just been let in.<br />A value can make one move for each tick and no more.</p>
+<p>Slides and textbooks often print two transfers on one line, and this is what they mean by it. We will go on counting one move for each step, here and in <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a>, because it is easier to follow. The control wires of the next section are also built for one move at a time.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Upper four bits. The opcode identifies the instruction.</Callout>
+
+## Summary
+
+<Callout type="key">Upper four bits. The opcode identifies the instruction. Lower twelve bits. Twelve address bits give 4096 choices. 012. Each instruction occupies one word. 040. The jump replaces the sequential address.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which part of a MARIE word selects the operation?"}>Upper four bits. The opcode identifies the instruction.</CheckQuestion>
+<CheckQuestion question={"Which part can name one of 4096 locations?"}>Lower twelve bits. Twelve address bits give 4096 choices.</CheckQuestion>
+<CheckQuestion question={"What follows the PC value 011 hex after a sequential fetch?"}>012. Each instruction occupies one word.</CheckQuestion>
+<CheckQuestion question={"What PC follows execution of Jump 040?"}>040. The jump replaces the sequential address.</CheckQuestion>
+</CheckQuestions>
