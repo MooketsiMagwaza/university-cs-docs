@@ -107,13 +107,10 @@ const tones = ['ui-ci-b', 'ui-ci-p', 'ui-ci-g', 'ui-ci-a', 'ui-ci-t', 'ui-ci-r']
 /** The course's topics as a grid of cards, each opening the topic's notes. */
 export function CourseChapterIndex({ course, base }: { course: string; base: string }) {
   const topics = courseTopics[course] ?? [];
-  return <section className="course-chapter-index" aria-labelledby={`${course.toLowerCase()}-chapter-index`}>
-    <h2 id={`${course.toLowerCase()}-chapter-index`}>Topics</h2>
+  return <section className="course-chapter-index" aria-labelledby={`${course.toLowerCase()}-chapter-index`}> <h2 id={`${course.toLowerCase()}-chapter-index`}>Topics</h2>
     <div className="ui-cards">
       {topics.map((topic, index) => {
-        const [, label] = /^\d+\.\s*(.*)$/.exec(topic.title) ?? [null, topic.title];
-        return <Link key={topic.slug} className="ui-card" href={`${base}/${topic.slug}/notes`}>
-          <div className={`ui-ci ${tones[index % tones.length]}`}>{String(index + 1).padStart(2, '0')}</div>
+        const [, label] = /^\d+\.\s*(.*)$/.exec(topic.title) ?? [null, topic.title]; return <Link key={topic.slug} className="ui-card" href={`${base}/${topic.slug}/notes`}> <div className={`ui-ci ${tones[index % tones.length]}`}>{String(index + 1).padStart(2, '0')}</div>
           <h3>{label}</h3>
           <p>{topic.description}</p>
           <span className="ui-more">Open notes <ArrowRight size={15} /></span>
