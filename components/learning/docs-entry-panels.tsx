@@ -40,11 +40,11 @@ const semesters = [
   },
   {
     label: 'Semester IV',
-    eyebrow: 'Computer systems and databases',
+    eyebrow: 'Computer systems, databases and linear algebra',
     status: null,
     href: '/docs/sem4',
-    description: 'How a processor works, and how to design a database and ask it questions.',
-    courses: ['CSI251', 'CSI262'],
+    description: 'How a processor works, how data is organised, and how matrices describe change.',
+    courses: ['CSI251', 'CSI262', 'MAT212'],
   },
   {
     label: 'Semester V',

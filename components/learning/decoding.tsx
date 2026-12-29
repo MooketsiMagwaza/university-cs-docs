@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { Step, Steps } from '@/components/interactive/step-by-step';
+import { MathText } from '@/components/interactive/math-text';
 import general from '@/content/decoding/command-words.json';
 
 /**
@@ -10,6 +11,8 @@ import general from '@/content/decoding/command-words.json';
  * course dictionary from content/decoding/<course>.json (CSI243 has one for Haskell). `DecodeQuestion` works
  * through one real question: as written, in plain English, and how to answer. Both are server components.
  */
+
+const isFormula = (part: string) => part.length > 2 && part.startsWith('$') && part.endsWith('$');
 
 type Method = { title: string; text: string }[];
 type CourseData = {
@@ -34,15 +37,16 @@ async function loadCourse(course?: string): Promise<CourseData | null> {
   }
 }
 
-/** `code` spans and [text](url) links, nothing else. */
+/** `code` spans, [text](url) links and $formulas$, nothing else. */
 function Inline({ text }: { text: string }) {
-  const parts = text.split(/(\[[^\]]+\]\([^)]+\)|`[^`]+`)/g);
+  const parts = text.split(/(\[[^\]]+\]\([^)]+\)|`[^`]+`|\$[^$\n]+\$)/g);
   return (
     <>
       {parts.map((part, index) => {
         const link = /^\[([^\]]+)\]\(([^)]+)\)$/.exec(part);
         if (link) return <Link key={index} href={link[2]}>{link[1]}</Link>;
         if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>;
+        if (isFormula(part)) return <MathText key={index} text={part} />;
         return <span key={index}>{part}</span>;
       })}
     </>
@@ -53,11 +57,12 @@ function Inline({ text }: { text: string }) {
 function Highlighted({ text, words }: { text: string; words: string[] }) {
   const escaped = [...new Set(words)].sort((a, b) => b.length - a.length).map((word) => word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const pattern = escaped.length ? new RegExp(`\\b(${escaped.join('|')})\\b`, 'gi') : null;
-  const parts = text.split(/(`[^`]+`)/g);
+  const parts = text.split(/(`[^`]+`|\$[^$\n]+\$)/g);
   return (
     <>
       {parts.map((part, index) => {
         if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) return <code key={index}>{part.slice(1, -1)}</code>;
+        if (isFormula(part)) return <MathText key={index} text={part} />;
         if (!pattern) return <span key={index}>{part}</span>;
         return (
           <span key={index}>

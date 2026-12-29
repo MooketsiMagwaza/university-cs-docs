@@ -36,6 +36,7 @@ import { PredictReveal } from './interactive/predict-reveal';
 import { ConceptFrame, FrameBox } from './learning/concept-frame';
 import { TraceTable } from './learning/trace-table';
 import { SvgFigure } from './visuals/svg-figure';
+import { MathClip } from './visuals/math-clip';
 
 
 import { Callout } from './callouts/callout';
@@ -144,6 +145,7 @@ export function getMDXComponents(components?: MDXComponents) {
     FrameBox,
     TraceTable,
     SvgFigure,
+    MathClip,
     ExamQuestion,
     SubQuestion,
     FlashcardDeck,
