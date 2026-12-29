@@ -16,7 +16,15 @@ def save(path,data):
     path.parent.mkdir(parents=True,exist_ok=True)
     path.write_text(data.strip()+'\n' if isinstance(data,str) else json.dumps(data,ensure_ascii=False,indent=2)+'\n')
 
+def tidy(body):
+    # A matrix inside a sentence stays on one line: a line break there stood for the end of a row, and MDX would read the rows as a list. det and adj are upright.
+    def fix(m):
+        tex=re.sub(r'(?<![\\A-Za-z])(?<!text\{)det (?=[A-Z(])',r'\\det ',m[2]).replace('\\text{adj}','\\operatorname{adj}')
+        return m[1]+(re.sub(r'\s*\n\s*',lambda _:' \\\\ ',tex) if m[1]=='$' else tex)+m[1]
+    return re.sub(r'(\$\$?)([^$]+?)\1',fix,body)
+
 def page(path,title,desc,body):
+    body=tidy(body)
     save(path.with_suffix('.mdx'),f'---\ntitle: {dumps(title)}\ndescription: {dumps(desc)}\n---\n\n'+body.strip())
 
 def meta(path,title,pages):
