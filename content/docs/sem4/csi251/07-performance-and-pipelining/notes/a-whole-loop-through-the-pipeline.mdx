@@ -1,0 +1,188 @@
+---
+title: "A whole loop through the pipeline"
+description: "Which hazard arises when two stages need the same single port? Structural. One physical resource cannot serve both."
+---
+
+<LearningObjectives items={["Calculate time from cycles and clock rate", "Draw a pipeline schedule", "Compare speedup with cost"]} />
+
+<p>Each hazard so far came alone, in two or three instructions chosen to show it. In a real program they arrive together. How much is lost then, and which cure is worth its price?</p>
+<p>Let us run the loop that adds up the four branches' loans, 88 + 12 + 25 + 61 = 186. You met this job on three machines in <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a>. Here R1 points at the list, R2 holds the total, R4 counts down from 4, and R6 and R7 both hold 1:</p>
+<pre><code>{"Next:  Load R3, 0(R1)       R3 ← the next branch's loans\n       Add  R2, R2, R3      add them to the total\n       Add  R1, R1, R6      move the pointer on\n       Subt R4, R4, R7      one number fewer to add\n       Bnz  R4, Next        back to the top if R4 is not 0"}</code></pre>
+<p><code>Bnz</code> stands for "branch if not zero". The machine is our four-stage one: F D E W, with separate paths for instructions and data, and with branches decided at the end of E. It guesses "no jump", and to begin with it has no forwarding.<br />One more rule holds in all our charts: F can fetch an instruction only when the one ahead has moved on into D. Try the chart yourself on paper before you look at <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#fig-pp-loop">the figure</a>. For each instruction ask two things: which earlier instruction writes what it reads, and has that W already happened?</p>
+
+
+<div id="fig-pp-loop"><SvgFigure src="sem4/csi251/book" id="fig-pp-loop">One turn as written, without forwarding. Read down the left, and each time the staircase breaks, ask why.</SvgFigure></div>
+
+
+<p>The first Add needs R3, which the load writes in cycle 4, so it reads in cycle 5. The second Add and the Subt need nothing that is late. But the <code>Bnz</code> needs the R4 that the Subt writes in cycle 9, so it reads in cycle 10 and is decided at the end of 11.<br />It jumps. The two instructions fetched behind it are dropped, and the next turn begins in cycle 12.</p>
+<table><tbody><tr><td>instructions</td><td>5 cycles</td></tr><tr><td>waiting for R3 and for R4</td><td>2 + 2 = 4 cycles</td></tr><tr><td>two wrong instructions</td><td>2 cycles</td></tr><tr><td>one turn</td><td>5 + 4 + 2 = 11 cycles, a CPI of 11 ÷ 5 = 2.2</td></tr></tbody></table>
+<p>More than half of the time is waste, in a program with nothing strange in it. Without a pipeline a turn would take 5 × 4 = 20 cycles, so the speedup is 1.82, where four stages had promised 4.</p>
+
+
+
+### Move the instructions, or move the values
+
+
+<p>Start with the cure that needs no new hardware. Two other instructions must stand between the one that writes a register and the one that reads it, and then the reader never waits. Can the compiler arrange that for both pairs?</p>
+<p>Subt does not use anything the loop has just worked out, so it can go up to second place. The Add that moves the pointer can come next. It must stay behind the load, though, because the load still wants the old R1. That is a write after read.<br />The order becomes Load, Subt, Add R1, Add R2, Bnz. The upper half of <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#fig-pp-loopfix">the figure</a> shows it running.</p>
+
+
+<div id="fig-pp-loopfix"><SvgFigure src="sem4/csi251/book" id="fig-pp-loopfix">The same five instructions and the same four stages. Above, the compiler has changed the order. Below, the hardware passes values on and guesses the jump.</SvgFigure></div>
+
+
+<p>Nothing waits any more. The load writes R3 in cycle 4 and the Add reads it in 5. Subt writes R4 in cycle 5 and the <code>Bnz</code> reads it in 6. A turn now takes 7 cycles, and the total is still 186.</p>
+<p>Now put the instructions back in their first order and give the machine forwarding. The same four cycles disappear, and a turn takes 7 again. What if you do both? Still 7. The two cures attack the same waste, so the second one finds nothing left to save.</p>
+<p>Two wasted cycles have survived everything, the ones behind the branch. No forwarding and no new order of the sums can touch them, because the trouble is not a value. It needs a good guess.<br />With forwarding <em>and</em> a right guess, the lower half of the figure, the next load is fetched straight after the <code>Bnz</code>, and a turn takes 5 cycles for its 5 instructions.</p>
+<table>
+<thead><tr><th>Version</th><th>Cycles a turn</th><th>CPI</th><th>Speedup</th><th>Four turns in all</th></tr></thead>
+<tbody>
+<tr><td>as written, no forwarding</td><td>11</td><td>2.2</td><td>1.82</td><td>45</td></tr>
+<tr><td>new order, no forwarding</td><td>7</td><td>1.4</td><td>2.86</td><td>29</td></tr>
+<tr><td>as written, forwarding</td><td>7</td><td>1.4</td><td>2.86</td><td>29</td></tr>
+<tr><td>forwarding, every guess right</td><td>5</td><td>1.0</td><td>4</td><td>23</td></tr>
+</tbody>
+</table>
+<p>The middle columns are for a long loop. The last one counts all four turns up to the W of the last <code>Bnz</code>. (It writes nothing, so the charts leave that W out, but the instruction still passes through.)<br />As written that is three turns of 11 cycles and then 12 for the last one, 33 + 12 = 45. In the best case it is 3 × 5 + 8 = 23, which is our old formula: 20 instructions in 4 stages need 4 + 19.</p>
+<p>When you draw a chart of your own, write down the rules of your machine first: which stages, forwarding or not, and where a branch is decided. The same five lines gave 11, 7 and 5. An answer without its rules cannot be checked.</p>
+
+
+
+### Work that has to be done anyway
+
+
+<p>There is a third way to deal with the two cycles behind a branch, and it is the cheekiest. The instructions there are thrown away because they are the wrong ones. What if they were <em>right</em>, whichever way the branch went?</p>
+<p>Some RISC designers made that a rule of the instruction set: the instructions just behind a branch are always carried out, jump or no jump. This is a <dfn>delayed branch</dfn>, and the places behind it are its <dfn data-ix="Delay slot">delay slots</dfn>. Our pipeline would have two.<br />The compiler's job is to find work for them. Both Adds must be done on every turn, so move the <code>Bnz</code> in front of them, as in <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#fig-pp-slots">the figure</a>.</p>
+
+
+<div id="fig-pp-slots"><SvgFigure src="sem4/csi251/book" id="fig-pp-slots">Four stages, with forwarding, and two delay slots. The branch is decided at the end of cycle 5, and by then the two Adds are the instructions that should be there.</SvgFigure></div>
+
+
+<p>The next turn starts in cycle 6. That is 5 cycles a turn, as good as perfect prediction, and nobody guessed anything.</p>
+<p>So why is it not done everywhere? Often the compiler finds nothing that fits, and a no-op fills the slot and wastes the cycle after all.<br />And the number of slots is a promise to every program ever written for the machine. MIPS decides its branches early and has one slot. Later processors with longer pipelines needed far more than one, but they had to go on obeying it.</p>
+<details><summary><p>Could the compiler put the Subt behind the branch too, in place of one of the Adds?</p>
+</summary><p>No. The <code>Bnz</code> tests R4, and Subt is what changes it. The test would see R4 one turn out of date: 4, 3, 2, 1 and only then 0. The loop would go round five times and add whatever stands in memory after the fourth number.</p></details>
+
+
+
+
+
+
+
+<h2 id="section-1">More than one per cycle</h2>
+
+
+<p>A perfect pipeline finishes one instruction per cycle. To go faster, either make the cycles shorter or do more in each one. <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#fig-pp-wide">the figure</a> shows four ways.</p>
+
+
+<div id="fig-pp-wide"><SvgFigure src="sem4/csi251/book" id="fig-pp-wide">Thinner stages, more pipelines, longer instructions, or more data for each instruction.</SvgFigure></div>
+
+
+<p>A <dfn data-ix="Superpipelining">superpipelined</dfn> processor cuts the stages again. Turn four stages of 2 ns into eight of 1 ns and the clock can tick twice as often, so over a long program instructions finish twice as fast.<br />The gain runs out. With 0.2 ns for the registers, 2.2 ns becomes 1.2 ns, which is 1.83 times as fast and not 2. And a branch that was decided in stage 3 is now decided in stage 6, so a wrong guess throws away five instructions, not two.</p>
+
+
+
+### How thin can the slices get?
+
+
+<p>If eight stages are better than four, why not sixteen, or sixty-four? The time for the registers does not shrink with the slices, and the wrong guesses cost more and more. At some point the two losses win.</p>
+<p>Put numbers on it. There are 8 ns of work to divide, and the registers add 0.2 ns to every cycle. Branches are decided three quarters of the way down the pipeline, and 5% of all instructions are wrongly guessed branches:</p>
+<table>
+<thead><tr><th>Stages</th><th>Clock cycle</th><th>Clock rate</th><th>Lost for each wrong guess</th><th>CPI</th><th>Time for an average instruction</th></tr></thead>
+<tbody>
+<tr><td>4</td><td>2.2 ns</td><td>0.45 GHz</td><td>2 cycles</td><td>1.10</td><td>2.42 ns</td></tr>
+<tr><td>8</td><td>1.2 ns</td><td>0.83 GHz</td><td>5 cycles</td><td>1.25</td><td>1.50 ns</td></tr>
+<tr><td>16</td><td>0.7 ns</td><td>1.43 GHz</td><td>11 cycles</td><td>1.55</td><td>1.09 ns</td></tr>
+<tr><td>32</td><td>0.45 ns</td><td>2.22 GHz</td><td>23 cycles</td><td>2.15</td><td><strong>0.97 ns</strong></td></tr>
+<tr><td>64</td><td>0.325 ns</td><td>3.08 GHz</td><td>47 cycles</td><td>3.35</td><td>1.09 ns</td></tr>
+</tbody>
+</table>
+<p>Follow one row across. With 16 stages the cycle is 8 ÷ 16 + 0.2 = 0.7 ns. A branch is decided in stage 12, so 11 wrong instructions are behind it. The CPI is 1 + 0.05 × 11 = 1.55, and 1.55 × 0.7 ns = 1.09 ns.<br /><a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#fig-pp-deep">the figure</a> splits each time into the cycle itself and what the wrong guesses add.</p>
+
+
+<div id="fig-pp-deep"><SvgFigure src="sem4/csi251/book" id="fig-pp-deep">Time for an average instruction. The grey part keeps shrinking, but ever more slowly. The red part keeps growing.</SvgFigure></div>
+
+
+<p>The machine with 64 stages has by far the fastest clock, and it is no quicker than the one with 16. Even the step from 16 to 32 gains only a tenth, for twice as many stages to build and keep powered.</p>
+<p>This has happened outside a table. The first Pentium, in 1993, had pipelines of five stages. The first Pentium 4, in 2000, had about 20, and a version from 2004 had 31. (Your slides give 24 for the Pentium 4.)<br />Buyers had learned to look at the gigahertz, and deep pipelines supplied them.</p>
+<p>Intel had hoped for 10 GHz from that design. Heat stopped it at 3.8, and the line that replaced it in 2006 went back to a much shorter pipeline, with a slower clock and better results. It was the kiosk at the start of this chapter, sold by the million.</p>
+
+
+
+### Several instructions at once
+
+
+<p>If one pipeline finishes one instruction per cycle, build two. A <dfn>superscalar</dfn> processor has several functional units, such as ALUs and memory units, and can start more than one instruction in the same cycle. The first Pentium, in 1993, could start two.<br />But which two? <code>Subt R1, R2, R3</code> and <code>Add R4, R1, R5</code> cannot start together, however many ALUs stand idle. So while the program runs, the hardware looks at the next few instructions and picks ones that do not depend on each other.</p>
+<p>How much a program offers of this is its <dfn data-ix="Instruction-level parallelism (ILP)">instruction-level parallelism</dfn>, or ILP, and that is the limit. A processor with six functional units starts six only if it can find six independent instructions that suit them. Your slides use the same letters for "instruction-level pipelining", so check which one is meant.</p>
+<p>See what two pipelines can give at best. Take 12 instructions that do not depend on each other, so that they go through our four stages as 6 pairs:</p>
+<table><tbody><tr><td>one pipeline</td><td>4 + 12 − 1 = 15 cycles</td></tr><tr><td>two pipelines</td><td>4 + 6 − 1 = 9 cycles</td></tr><tr><td>speedup</td><td>15 ÷ 9 = 1.67</td></tr><tr><td>for 1000 instructions</td><td>1003 ÷ 503 = 1.99</td></tr></tbody></table>
+<p>Over a long program it comes close to 2, the number of pipelines. But if every instruction needed the one before it, no two could ever start together, and the second pipeline would stay empty from beginning to end. Real programs lie between the two.</p>
+<p>Checking for dependence at every tick takes a lot of hardware. Could the compiler do it instead? It has far more time, and it sees the whole program. In a <dfn data-ix="VLIW (very long instruction word)">VLIW</dfn> machine, for "very long instruction word", it packs several independent operations into one wide instruction, and the hardware carries them out together without checking.</p>
+<p>The processor becomes simpler. In return, slots the compiler cannot fill hold no-ops, and a program often has to be compiled again for a newer machine with more units.</p>
+<p>Be the compiler for a moment. Your machine has two slots in each wide instruction, and you have the loop of the last section to pack. The operations in one wide instruction run together, so none of them may need another's result. <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#fig-pp-pack">the figure</a> shows one way to do it.</p>
+
+
+<div id="fig-pp-pack"><SvgFigure src="sem4/csi251/book" id="fig-pp-pack">The loop in wide instructions of two slots, with forwarding. The arrows are values that must be ready first, and every arrow points to a later row.</SvgFigure></div>
+
+
+<p>Five operations have become 3 wide instructions. Two wide ones have only four slots, so 3 is the best you can do, and one slot is left empty.<br />Look at what you were not free to choose. The load and the Add that uses R3 could never share a row, and neither could Subt and <code>Bnz</code>.</p>
+
+
+
+### One instruction, many values
+
+
+<p>Sometimes the work is the same for every item, such as adding this month's loans to last month's for 64 different books. A <dfn data-ix="Vector processor">vector processor</dfn> has registers that hold a whole row of numbers, and one instruction adds all 64 pairs. It fetches one instruction, not 64, and needs no loop.</p>
+<p>An ordinary processor needs about seven instructions for each book: two loads, an add, a store, two to move on and count, and a branch. For 64 books that is 64 × 7 = 448 instructions fetched and decoded. The vector machine needs two loads, one add and one store, 4 in all. There is also no branch to guess, and the pairs cannot depend on each other.<br />It helps only where the same operation is wanted on many items, as in pictures, sound and scientific work.</p>
+
+
+
+
+
+
+
+
+<h2 id="section-2">Is the new processor worth buying?</h2>
+
+
+<div id="ex-pp-long">The library's yearly report carries out 500 million instructions. Its present processor has no pipeline and takes 14 ns for each. A new one divides the same work into five stages of 3.0, 2.0, 3.6, 3.4 and 2.0 ns: fetch, decode, execute, memory, write. The registers between stages add 0.4 ns. One instruction in five is a branch, 15% of them are predicted wrongly, and each wrong guess costs 2 cycles. Also, 6% of instructions stall for 1 cycle waiting for a loaded value. The report spends another 3 s on the disk, with either processor. How much faster does it get?</div>
+<p>Begin with the clock. The slowest stage, not the average one, decides it:</p>
+<table><tbody><tr><td>clock cycle</td><td>3.6 + 0.4 = 4.0 ns</td></tr><tr><td>speedup with no stalls</td><td>14 ÷ 4.0 = 3.5, where five equal stages promised 5</td></tr></tbody></table>
+<p>Next come the hazards. Work out the cycles an average instruction loses, and add them to the ideal 1:</p>
+<table><tbody><tr><td>branches</td><td>0.20 × 0.15 × 2 = 0.06 cycles</td></tr><tr><td>waiting for loads</td><td>0.06 × 1 = 0.06 cycles</td></tr><tr><td>CPI</td><td>1 + 0.06 + 0.06 = 1.12</td></tr></tbody></table>
+<p>The CPU time equation gives the real times. Filling the pipeline takes four cycles, or 16 ns, so leave it out.</p>
+<table><tbody><tr><td>old CPU time</td><td>500 million × 14 ns = 7.0 s</td></tr><tr><td>new CPU time</td><td>500 million × 1.12 × 4.0 ns = 2.24 s</td></tr><tr><td>speedup of the processor</td><td>7.0 ÷ 2.24 = 3.125</td></tr></tbody></table>
+<p>But the person at the desk waits for the disk as well, so the elapsed time falls from 10 s to 5.24 s. Amdahl's law must agree, with <em>f</em> = 0.7 and <em>k</em> = 3.125:</p>
+<table><tbody><tr><td>from the times</td><td>10 ÷ 5.24 = 1.91</td></tr><tr><td>from Amdahl's law</td><td>1 ÷ (0.3 + 0.7 ÷ 3.125) = 1 ÷ 0.524 = 1.91</td></tr></tbody></table>
+<p>So "five stages" made the report less than twice as fast. It may still be worth buying, but the next improvement should go on the disk, which now takes 3 of the 5.24 seconds.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Which hazard arises when two stages need the same single port? Structural. One physical resource cannot serve both.</Callout>
+
+## Summary
+
+<Callout type="key">
+
+<ul>
+<li>CPU time = instructions × CPI × cycle time. Clock rate, CPI and MIPS each leave something out, so compare machines by their time on a realistic benchmark.</li>
+<li>Speedup = old time ÷ new time. By Amdahl's law it is 1 ÷ ((1 − <em>f</em>) + <em>f</em> ÷ <em>k</em>), and the part you did not improve sets the limit.</li>
+<li>A pipeline overlaps instructions. Each one takes as long as before or longer, but <em>n</em> of them need <em>k</em> + <em>n</em> − 1 cycles in place of <em>nk</em>. The speedup never passes <em>k</em>, and the slowest stage sets the clock.</li>
+<li>CPI is an average over the program's instruction mix, each kind's share times its cycles. The <em>f</em> in Amdahl's law is a share of the time, not of the instructions.</li>
+<li>Hazards cost stall cycles. Add hardware for structural ones, forward or reorder for data ones, and predict for control ones.</li>
+<li>Where there is a memory stage, a loaded value is one cycle too late even for forwarding, so let another instruction stand behind the load. Flags can tie two instructions together without any shared register.</li>
+<li>A one-bit predictor is wrong twice for each run of a loop, and a two-bit counter once. A delayed branch fills the places behind it with work that is needed either way. An instruction queue lets F run ahead, so that a late fetch is hidden by some other delay.</li>
+<li>Deeper pipelines have a faster clock, but each wrong guess costs more and the registers between stages take their share, so there is a best depth.</li>
+<li>To pass one instruction per cycle, a superscalar processor lets the hardware find independent instructions at run time, a VLIW lets the compiler pack them together beforehand, and a vector processor applies one instruction to many values.</li>
+</ul>
+<p>One assumption has been hiding in nearly every chart. Apart from a late instruction or two, we let F fetch in a single cycle, yet <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> said a trip to main memory takes as long as hundreds of additions. <a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a> explains how that wait is avoided, most of the time.</p>
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which hazard arises when two stages need the same single port?"}>Structural. One physical resource cannot serve both.</CheckQuestion>
+<CheckQuestion question={"Which hazard arises when an add needs an unfinished load result?"}>Data. The consumer needs a value still in flight.</CheckQuestion>
+<CheckQuestion question={"Which technique routes a ready result straight to a consumer?"}>Forwarding. It bypasses register writeback.</CheckQuestion>
+<CheckQuestion question={"Which inserts an idle slot if the result is still missing?"}>Stalling. The dependent instruction waits.</CheckQuestion>
+</CheckQuestions>

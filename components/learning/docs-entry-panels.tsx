@@ -39,6 +39,14 @@ const semesters = [
     courses: ['CSI247', 'CSI243', 'CSI213', 'MAT221', 'MGT202'],
   },
   {
+    label: 'Semester IV',
+    eyebrow: 'Computer architecture',
+    status: null,
+    href: '/docs/sem4',
+    description: 'Processors, memory, instruction sets and parallel computing.',
+    courses: ['CSI251'],
+  },
+  {
     label: 'Semester V',
     eyebrow: 'Advanced study',
     status: 'In progress',

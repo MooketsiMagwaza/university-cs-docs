@@ -1,0 +1,484 @@
+# CSI251 migration
+
+Converted from the student’s own chapters and study materials.
+
+- Inside the Computer → [/docs/sem4/csi251/01-inside-the-computer](/docs/sem4/csi251/01-inside-the-computer) · converted
+- The parts behind one beep → [01-inside-the-computer/notes/the-parts-behind-one-beep](01-inside-the-computer/notes/the-parts-behind-one-beep) · converted
+- A new job without new wires → [01-inside-the-computer/notes/the-parts-behind-one-beep#section-1](01-inside-the-computer/notes/the-parts-behind-one-beep#section-1) · converted
+- One checkout, from 18 to 19 → [01-inside-the-computer/notes/the-parts-behind-one-beep#section-2](01-inside-the-computer/notes/the-parts-behind-one-beep#section-2) · converted
+- How a number crosses the bus → [01-inside-the-computer/notes/the-parts-behind-one-beep#section-3](01-inside-the-computer/notes/the-parts-behind-one-beep#section-3) · converted
+- Waiting for the one road → [01-inside-the-computer/notes/the-parts-behind-one-beep#section-4](01-inside-the-computer/notes/the-parts-behind-one-beep#section-4) · converted
+- What a program can count on → [01-inside-the-computer/notes/the-parts-behind-one-beep#section-5](01-inside-the-computer/notes/the-parts-behind-one-beep#section-5) · converted
+- From a room of cabinets to one chip → [01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip](01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip) · converted
+- The whole chapter in one return → [01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#section-1](01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#section-1) · converted
+- Practice → [01-inside-the-computer/questions](01-inside-the-computer/questions) · converted
+- Summary → [01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#summary](01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#summary) · converted
+- Data Representation → [/docs/sem4/csi251/02-data-representation](/docs/sem4/csi251/02-data-representation) · converted
+- Two states are safer than ten → [02-data-representation/notes/two-states-are-safer-than-ten](02-data-representation/notes/two-states-are-safer-than-ten) · converted
+- Giving each bit a value → [02-data-representation/notes/two-states-are-safer-than-ten#section-1](02-data-representation/notes/two-states-are-safer-than-ten#section-1) · converted
+- Hexadecimal: binary that people can read → [02-data-representation/notes/two-states-are-safer-than-ten#section-2](02-data-representation/notes/two-states-are-safer-than-ten#section-2) · converted
+- A register runs out of places → [02-data-representation/notes/two-states-are-safer-than-ten#section-3](02-data-representation/notes/two-states-are-safer-than-ten#section-3) · converted
+- An adder made of switches → [02-data-representation/notes/two-states-are-safer-than-ten#section-4](02-data-representation/notes/two-states-are-safer-than-ten#section-4) · converted
+- Numbers below zero → [02-data-representation/notes/numbers-below-zero](02-data-representation/notes/numbers-below-zero) · converted
+- When the answer does not fit → [02-data-representation/notes/numbers-below-zero#section-1](02-data-representation/notes/numbers-below-zero#section-1) · converted
+- Moving bits sideways → [02-data-representation/notes/numbers-below-zero#section-2](02-data-representation/notes/numbers-below-zero#section-2) · converted
+- Letters and very large numbers → [02-data-representation/notes/numbers-below-zero#section-3](02-data-representation/notes/numbers-below-zero#section-3) · converted
+- Two bad days at the library → [02-data-representation/notes/two-bad-days-at-the-library](02-data-representation/notes/two-bad-days-at-the-library) · converted
+- Practice → [02-data-representation/questions](02-data-representation/questions) · converted
+- Summary → [02-data-representation/notes/two-bad-days-at-the-library#summary](02-data-representation/notes/two-bad-days-at-the-library#summary) · converted
+- Main Memory → [/docs/sem4/csi251/03-main-memory](/docs/sem4/csi251/03-main-memory) · converted
+- The number on the box and the number inside → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside](03-main-memory/notes/the-number-on-the-box-and-the-number-inside) · converted
+- How long must an address be? → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#section-1](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#section-1) · converted
+- What does one address point at? → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#section-2](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#section-2) · converted
+- Which byte goes first? → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#section-3](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#section-3) · converted
+- What actually holds a bit → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#section-4](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#section-4) · converted
+- Making a big memory out of small chips → [03-main-memory/notes/making-a-big-memory-out-of-small-chips](03-main-memory/notes/making-a-big-memory-out-of-small-chips) · converted
+- Where does the next word live? → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#section-1](03-main-memory/notes/making-a-big-memory-out-of-small-chips#section-1) · converted
+- One memory from start to finish → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#section-2](03-main-memory/notes/making-a-big-memory-out-of-small-chips#section-2) · converted
+- Practice → [03-main-memory/questions](03-main-memory/questions) · converted
+- Summary → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#summary](03-main-memory/notes/making-a-big-memory-out-of-small-chips#summary) · converted
+- The Processor at Work → [/docs/sem4/csi251/04-the-processor-at-work](/docs/sem4/csi251/04-the-processor-at-work) · converted
+- The program as the machine sees it → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it) · converted
+- What the processor must not forget → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#section-1](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#section-1) · converted
+- One small move at a time → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#section-2](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#section-2) · converted
+- One instruction from start to finish → [04-the-processor-at-work/notes/one-instruction-from-start-to-finish](04-the-processor-at-work/notes/one-instruction-from-start-to-finish) · converted
+- Who decides what happens on each tick → [04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick](04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick) · converted
+- Noticing a scan → [04-the-processor-at-work/notes/noticing-a-scan](04-the-processor-at-work/notes/noticing-a-scan) · converted
+- A scan in the middle of a sum → [04-the-processor-at-work/notes/noticing-a-scan#section-1](04-the-processor-at-work/notes/noticing-a-scan#section-1) · converted
+- Practice → [04-the-processor-at-work/questions](04-the-processor-at-work/questions) · converted
+- Summary → [04-the-processor-at-work/notes/noticing-a-scan#summary](04-the-processor-at-work/notes/noticing-a-scan#summary) · converted
+- MARIE Programming → [/docs/sem4/csi251/05-marie-programming](/docs/sem4/csi251/05-marie-programming) · converted
+- A number needs somewhere to live → [05-marie-programming/notes/a-number-needs-somewhere-to-live](05-marie-programming/notes/a-number-needs-somewhere-to-live) · converted
+- Choosing between two actions → [05-marie-programming/notes/a-number-needs-somewhere-to-live#section-1](05-marie-programming/notes/a-number-needs-somewhere-to-live#section-1) · converted
+- Going round again → [05-marie-programming/notes/a-number-needs-somewhere-to-live#section-2](05-marie-programming/notes/a-number-needs-somewhere-to-live#section-2) · converted
+- From names to hex → [05-marie-programming/notes/from-names-to-hex](05-marie-programming/notes/from-names-to-hex) · converted
+- One instruction, many addresses → [05-marie-programming/notes/from-names-to-hex#section-1](05-marie-programming/notes/from-names-to-hex#section-1) · converted
+- Code that several places can use → [05-marie-programming/notes/code-that-several-places-can-use](05-marie-programming/notes/code-that-several-places-can-use) · converted
+- Every late book on one bill → [05-marie-programming/notes/code-that-several-places-can-use#section-1](05-marie-programming/notes/code-that-several-places-can-use#section-1) · converted
+- Reading somebody else's program → [05-marie-programming/notes/code-that-several-places-can-use#section-2](05-marie-programming/notes/code-that-several-places-can-use#section-2) · converted
+- How many busy days? → [05-marie-programming/notes/how-many-busy-days](05-marie-programming/notes/how-many-busy-days) · converted
+- Starting from an empty page → [05-marie-programming/notes/how-many-busy-days#section-1](05-marie-programming/notes/how-many-busy-days#section-1) · converted
+- Practice → [05-marie-programming/questions](05-marie-programming/questions) · converted
+- Summary → [05-marie-programming/notes/how-many-busy-days#summary](05-marie-programming/notes/how-many-busy-days#summary) · converted
+- Instruction Sets and Addressing → [/docs/sem4/csi251/06-instruction-sets-and-addressing](/docs/sem4/csi251/06-instruction-sets-and-addressing) · converted
+- What a processor promises → [06-instruction-sets-and-addressing/notes/what-a-processor-promises](06-instruction-sets-and-addressing/notes/what-a-processor-promises) · converted
+- Sixteen bits to say it all → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#section-1](06-instruction-sets-and-addressing/notes/what-a-processor-promises#section-1) · converted
+- How many places can one instruction name? → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#section-2](06-instruction-sets-and-addressing/notes/what-a-processor-promises#section-2) · converted
+- A pile of numbers → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#section-3](06-instruction-sets-and-addressing/notes/what-a-processor-promises#section-3) · converted
+- May an Add visit memory? → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#section-4](06-instruction-sets-and-addressing/notes/what-a-processor-promises#section-4) · converted
+- Addressing modes → [06-instruction-sets-and-addressing/notes/addressing-modes](06-instruction-sets-and-addressing/notes/addressing-modes) · converted
+- How much should one instruction do? → [06-instruction-sets-and-addressing/notes/addressing-modes#section-1](06-instruction-sets-and-addressing/notes/addressing-modes#section-1) · converted
+- Four real instruction sets → [06-instruction-sets-and-addressing/notes/four-real-instruction-sets](06-instruction-sets-and-addressing/notes/four-real-instruction-sets) · converted
+- Programs for the 8086 → [06-instruction-sets-and-addressing/notes/four-real-instruction-sets#section-1](06-instruction-sets-and-addressing/notes/four-real-instruction-sets#section-1) · converted
+- Text, keys and the screen → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen) · converted
+- A name across the screen → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#section-1](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#section-1) · converted
+- Numbers in and out → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#section-2](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#section-2) · converted
+- Calling and coming back → [06-instruction-sets-and-addressing/notes/calling-and-coming-back](06-instruction-sets-and-addressing/notes/calling-and-coming-back) · converted
+- From a sentence to a program → [06-instruction-sets-and-addressing/notes/calling-and-coming-back#section-1](06-instruction-sets-and-addressing/notes/calling-and-coming-back#section-1) · converted
+- Practice → [06-instruction-sets-and-addressing/questions](06-instruction-sets-and-addressing/questions) · converted
+- Summary → [06-instruction-sets-and-addressing/notes/calling-and-coming-back#summary](06-instruction-sets-and-addressing/notes/calling-and-coming-back#summary) · converted
+- Performance and Pipelining → [/docs/sem4/csi251/07-performance-and-pipelining](/docs/sem4/csi251/07-performance-and-pipelining) · converted
+- How long did it take? → [07-performance-and-pipelining/notes/how-long-did-it-take](07-performance-and-pipelining/notes/how-long-did-it-take) · converted
+- The number on the box → [07-performance-and-pipelining/notes/how-long-did-it-take#section-1](07-performance-and-pipelining/notes/how-long-did-it-take#section-1) · converted
+- Speeding up one part → [07-performance-and-pipelining/notes/how-long-did-it-take#section-2](07-performance-and-pipelining/notes/how-long-did-it-take#section-2) · converted
+- Starting the next one early → [07-performance-and-pipelining/notes/how-long-did-it-take#section-3](07-performance-and-pipelining/notes/how-long-did-it-take#section-3) · converted
+- When the next one has to wait → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait) · converted
+- Nobody knows what comes next → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#section-1](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#section-1) · converted
+- A whole loop through the pipeline → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline) · converted
+- More than one per cycle → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#section-1](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#section-1) · converted
+- Is the new processor worth buying? → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#section-2](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#section-2) · converted
+- Practice → [07-performance-and-pipelining/questions](07-performance-and-pipelining/questions) · converted
+- Summary → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#summary](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#summary) · converted
+- Cache and Virtual Memory → [/docs/sem4/csi251/08-cache-and-virtual-memory](/docs/sem4/csi251/08-cache-and-virtual-memory) · converted
+- Why a little can be enough → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough) · converted
+- Where do I put it? → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#section-1](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#section-1) · converted
+- Two blocks, one slot → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#section-2](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#section-2) · converted
+- From a program to its hit rate → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#section-3](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#section-3) · converted
+- Who has to leave? → [08-cache-and-virtual-memory/notes/who-has-to-leave](08-cache-and-virtual-memory/notes/who-has-to-leave) · converted
+- When the processor writes → [08-cache-and-virtual-memory/notes/who-has-to-leave#section-1](08-cache-and-virtual-memory/notes/who-has-to-leave#section-1) · converted
+- What a miss costs → [08-cache-and-virtual-memory/notes/who-has-to-leave#section-2](08-cache-and-virtual-memory/notes/who-has-to-leave#section-2) · converted
+- A cache for the cache → [08-cache-and-virtual-memory/notes/who-has-to-leave#section-3](08-cache-and-virtual-memory/notes/who-has-to-leave#section-3) · converted
+- A program bigger than the memory → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory) · converted
+- Two trips for every one → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#section-1](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#section-1) · converted
+- Pieces of the right size → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#section-2](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#section-2) · converted
+- All of it in one processor → [08-cache-and-virtual-memory/notes/all-of-it-in-one-processor](08-cache-and-virtual-memory/notes/all-of-it-in-one-processor) · converted
+- One address, all the way down → [08-cache-and-virtual-memory/notes/all-of-it-in-one-processor#section-1](08-cache-and-virtual-memory/notes/all-of-it-in-one-processor#section-1) · converted
+- Practice → [08-cache-and-virtual-memory/questions](08-cache-and-virtual-memory/questions) · converted
+- Summary → [08-cache-and-virtual-memory/notes/all-of-it-in-one-processor#summary](08-cache-and-virtual-memory/notes/all-of-it-in-one-processor#summary) · converted
+- Input, Output and Storage → [/docs/sem4/csi251/09-input-output-and-storage](/docs/sem4/csi251/09-input-output-and-storage) · converted
+- A few registers in front of every device → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device) · converted
+- Four ways to fetch a list → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#section-1](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#section-1) · converted
+- Two want the bus → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#section-2](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#section-2) · converted
+- When is the value on the wires? → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#section-3](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#section-3) · converted
+- A van full of drives → [09-input-output-and-storage/notes/a-van-full-of-drives](09-input-output-and-storage/notes/a-van-full-of-drives) · converted
+- Waiting for metal to move → [09-input-output-and-storage/notes/a-van-full-of-drives#section-1](09-input-output-and-storage/notes/a-van-full-of-drives#section-1) · converted
+- Storage with nothing that moves → [09-input-output-and-storage/notes/a-van-full-of-drives#section-2](09-input-output-and-storage/notes/a-van-full-of-drives#section-2) · converted
+- The day a drive breaks → [09-input-output-and-storage/notes/a-van-full-of-drives#section-3](09-input-output-and-storage/notes/a-van-full-of-drives#section-3) · converted
+- From level 0 to level 6 → [09-input-output-and-storage/notes/from-level-0-to-level-6](09-input-output-and-storage/notes/from-level-0-to-level-6) · converted
+- Storage for years → [09-input-output-and-storage/notes/from-level-0-to-level-6#section-1](09-input-output-and-storage/notes/from-level-0-to-level-6#section-1) · converted
+- Will the server keep up? → [09-input-output-and-storage/notes/from-level-0-to-level-6#section-2](09-input-output-and-storage/notes/from-level-0-to-level-6#section-2) · converted
+- Practice → [09-input-output-and-storage/questions](09-input-output-and-storage/questions) · converted
+- Summary → [09-input-output-and-storage/notes/from-level-0-to-level-6#summary](09-input-output-and-storage/notes/from-level-0-to-level-6#summary) · converted
+- Multiprocessors → [/docs/sem4/csi251/10-multiprocessors](/docs/sem4/csi251/10-multiprocessors) · converted
+- When one processor stopped growing → [10-multiprocessors/notes/when-one-processor-stopped-growing](10-multiprocessors/notes/when-one-processor-stopped-growing) · converted
+- One order for everyone, or an order each → [10-multiprocessors/notes/when-one-processor-stopped-growing#section-1](10-multiprocessors/notes/when-one-processor-stopped-growing#section-1) · converted
+- Several processors around one memory → [10-multiprocessors/notes/when-one-processor-stopped-growing#section-2](10-multiprocessors/notes/when-one-processor-stopped-growing#section-2) · converted
+- Two caches and a wrong count → [10-multiprocessors/notes/when-one-processor-stopped-growing#section-3](10-multiprocessors/notes/when-one-processor-stopped-growing#section-3) · converted
+- Fresh copies, and still wrong → [10-multiprocessors/notes/when-one-processor-stopped-growing#section-4](10-multiprocessors/notes/when-one-processor-stopped-growing#section-4) · converted
+- More roads to memory → [10-multiprocessors/notes/when-one-processor-stopped-growing#section-5](10-multiprocessors/notes/when-one-processor-stopped-growing#section-5) · converted
+- A memory for each processor → [10-multiprocessors/notes/a-memory-for-each-processor](10-multiprocessors/notes/a-memory-for-each-processor) · converted
+- Sending, not sharing → [10-multiprocessors/notes/a-memory-for-each-processor#section-1](10-multiprocessors/notes/a-memory-for-each-processor#section-1) · converted
+- Fifteen processors, not even five times as fast → [10-multiprocessors/notes/a-memory-for-each-processor#section-2](10-multiprocessors/notes/a-memory-for-each-processor#section-2) · converted
+- The smallest of nine numbers → [10-multiprocessors/notes/the-smallest-of-nine-numbers](10-multiprocessors/notes/the-smallest-of-nine-numbers) · converted
+- Fitting the machine to the work → [10-multiprocessors/notes/the-smallest-of-nine-numbers#section-1](10-multiprocessors/notes/the-smallest-of-nine-numbers#section-1) · converted
+- One report on sixteen processors → [10-multiprocessors/notes/the-smallest-of-nine-numbers#section-2](10-multiprocessors/notes/the-smallest-of-nine-numbers#section-2) · converted
+- One more scan → [10-multiprocessors/notes/the-smallest-of-nine-numbers#section-3](10-multiprocessors/notes/the-smallest-of-nine-numbers#section-3) · converted
+- Practice → [10-multiprocessors/questions](10-multiprocessors/questions) · converted
+- Summary → [10-multiprocessors/notes/the-smallest-of-nine-numbers#summary](10-multiprocessors/notes/the-smallest-of-nine-numbers#summary) · converted
+
+## Section details
+
+- Somewhere to keep the 18 → [01-inside-the-computer/notes/the-parts-behind-one-beep#somewhere-to-keep-the-18](01-inside-the-computer/notes/the-parts-behind-one-beep#somewhere-to-keep-the-18) · converted
+- Something that can change it → [01-inside-the-computer/notes/the-parts-behind-one-beep#something-that-can-change-it](01-inside-the-computer/notes/the-parts-behind-one-beep#something-that-can-change-it) · converted
+- Something to give the orders → [01-inside-the-computer/notes/the-parts-behind-one-beep#something-to-give-the-orders](01-inside-the-computer/notes/the-parts-behind-one-beep#something-to-give-the-orders) · converted
+- Reaching the world outside → [01-inside-the-computer/notes/the-parts-behind-one-beep#reaching-the-world-outside](01-inside-the-computer/notes/the-parts-behind-one-beep#reaching-the-world-outside) · converted
+- Joining them up → [01-inside-the-computer/notes/the-parts-behind-one-beep#joining-them-up](01-inside-the-computer/notes/the-parts-behind-one-beep#joining-them-up) · converted
+- Open a real one → [01-inside-the-computer/notes/the-parts-behind-one-beep#open-a-real-one](01-inside-the-computer/notes/the-parts-behind-one-beep#open-a-real-one) · converted
+- Reading the price tag → [01-inside-the-computer/notes/the-parts-behind-one-beep#reading-the-price-tag](01-inside-the-computer/notes/the-parts-behind-one-beep#reading-the-price-tag) · converted
+- Orders that can be stored like numbers → [01-inside-the-computer/notes/the-parts-behind-one-beep#orders-that-can-be-stored-like-numbers](01-inside-the-computer/notes/the-parts-behind-one-beep#orders-that-can-be-stored-like-numbers) · converted
+- Instructions travel this way too → [01-inside-the-computer/notes/the-parts-behind-one-beep#instructions-travel-this-way-too](01-inside-the-computer/notes/the-parts-behind-one-beep#instructions-travel-this-way-too) · converted
+- A wider road, or a quieter one → [01-inside-the-computer/notes/the-parts-behind-one-beep#a-wider-road-or-a-quieter-one](01-inside-the-computer/notes/the-parts-behind-one-beep#a-wider-road-or-a-quieter-one) · converted
+- Building a second road → [01-inside-the-computer/notes/the-parts-behind-one-beep#building-a-second-road](01-inside-the-computer/notes/the-parts-behind-one-beep#building-a-second-road) · converted
+- Try this → [01-inside-the-computer/questions#exercise-1](01-inside-the-computer/questions#exercise-1) · converted
+- Where you have been standing → [01-inside-the-computer/notes/the-parts-behind-one-beep#where-you-have-been-standing](01-inside-the-computer/notes/the-parts-behind-one-beep#where-you-have-been-standing) · converted
+- Try this → [01-inside-the-computer/questions#exercise-2](01-inside-the-computer/questions#exercise-2) · converted
+- Glass, then crystal → [01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#glass-then-crystal](01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#glass-then-crystal) · converted
+- Stop joining things together → [01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#stop-joining-things-together](01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#stop-joining-things-together) · converted
+- Twice as many, again and again → [01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#twice-as-many-again-and-again](01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#twice-as-many-again-and-again) · converted
+- What the extra switches bought → [01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#what-the-extra-switches-bought](01-inside-the-computer/notes/from-a-room-of-cabinets-to-one-chip#what-the-extra-switches-bought) · converted
+- Try this → [01-inside-the-computer/questions#exercise-3](01-inside-the-computer/questions#exercise-3) · converted
+- How much one switch can say → [02-data-representation/notes/two-states-are-safer-than-ten#how-much-one-switch-can-say](02-data-representation/notes/two-states-are-safer-than-ten#how-much-one-switch-can-say) · converted
+- From binary to decimal → [02-data-representation/notes/two-states-are-safer-than-ten#from-binary-to-decimal](02-data-representation/notes/two-states-are-safer-than-ten#from-binary-to-decimal) · converted
+- From decimal to binary → [02-data-representation/notes/two-states-are-safer-than-ten#from-decimal-to-binary](02-data-representation/notes/two-states-are-safer-than-ten#from-decimal-to-binary) · converted
+- Places to the right of the point → [02-data-representation/notes/two-states-are-safer-than-ten#places-to-the-right-of-the-point](02-data-representation/notes/two-states-are-safer-than-ten#places-to-the-right-of-the-point) · converted
+- Try these → [02-data-representation/questions#exercise-1](02-data-representation/questions#exercise-1) · converted
+- Between binary and hex → [02-data-representation/notes/two-states-are-safer-than-ten#between-binary-and-hex](02-data-representation/notes/two-states-are-safer-than-ten#between-binary-and-hex) · converted
+- Between hex and decimal → [02-data-representation/notes/two-states-are-safer-than-ten#between-hex-and-decimal](02-data-representation/notes/two-states-are-safer-than-ten#between-hex-and-decimal) · converted
+- Try these → [02-data-representation/questions#exercise-2](02-data-representation/questions#exercise-2) · converted
+- Names for the big powers → [02-data-representation/notes/two-states-are-safer-than-ten#names-for-the-big-powers](02-data-representation/notes/two-states-are-safer-than-ten#names-for-the-big-powers) · converted
+- And names for the very small → [02-data-representation/notes/two-states-are-safer-than-ten#and-names-for-the-very-small](02-data-representation/notes/two-states-are-safer-than-ten#and-names-for-the-very-small) · converted
+- Two switches in one wire → [02-data-representation/notes/two-states-are-safer-than-ten#two-switches-in-one-wire](02-data-representation/notes/two-states-are-safer-than-ten#two-switches-in-one-wire) · converted
+- The two questions a column asks → [02-data-representation/notes/two-states-are-safer-than-ten#the-two-questions-a-column-asks](02-data-representation/notes/two-states-are-safer-than-ten#the-two-questions-a-column-asks) · converted
+- Eight of them in a row → [02-data-representation/notes/two-states-are-safer-than-ten#eight-of-them-in-a-row](02-data-representation/notes/two-states-are-safer-than-ten#eight-of-them-in-a-row) · converted
+- Choosing some of the bits → [02-data-representation/notes/two-states-are-safer-than-ten#choosing-some-of-the-bits](02-data-representation/notes/two-states-are-safer-than-ten#choosing-some-of-the-bits) · converted
+- Try these → [02-data-representation/questions#exercise-3](02-data-representation/questions#exercise-3) · converted
+- First try: one bit for the sign → [02-data-representation/notes/numbers-below-zero#first-try-one-bit-for-the-sign](02-data-representation/notes/numbers-below-zero#first-try-one-bit-for-the-sign) · converted
+- Second try: flip every bit → [02-data-representation/notes/numbers-below-zero#second-try-flip-every-bit](02-data-representation/notes/numbers-below-zero#second-try-flip-every-bit) · converted
+- Third try: ask the adder → [02-data-representation/notes/numbers-below-zero#third-try-ask-the-adder](02-data-representation/notes/numbers-below-zero#third-try-ask-the-adder) · converted
+- Flip the bits and add one → [02-data-representation/notes/numbers-below-zero#flip-the-bits-and-add-one](02-data-representation/notes/numbers-below-zero#flip-the-bits-and-add-one) · converted
+- What the winner saved → [02-data-representation/notes/numbers-below-zero#what-the-winner-saved](02-data-representation/notes/numbers-below-zero#what-the-winner-saved) · converted
+- Moving a number into a wider register → [02-data-representation/notes/numbers-below-zero#moving-a-number-into-a-wider-register](02-data-representation/notes/numbers-below-zero#moving-a-number-into-a-wider-register) · converted
+- Negative numbers straight from hex → [02-data-representation/notes/numbers-below-zero#negative-numbers-straight-from-hex](02-data-representation/notes/numbers-below-zero#negative-numbers-straight-from-hex) · converted
+- Try these → [02-data-representation/questions#exercise-4](02-data-representation/questions#exercise-4) · converted
+- How to spot it → [02-data-representation/notes/numbers-below-zero#how-to-spot-it](02-data-representation/notes/numbers-below-zero#how-to-spot-it) · converted
+- Taking away can go wrong too → [02-data-representation/notes/numbers-below-zero#taking-away-can-go-wrong-too](02-data-representation/notes/numbers-below-zero#taking-away-can-go-wrong-too) · converted
+- Try these → [02-data-representation/questions#exercise-5](02-data-representation/questions#exercise-5) · converted
+- Halving, and the sign again → [02-data-representation/notes/numbers-below-zero#halving-and-the-sign-again](02-data-representation/notes/numbers-below-zero#halving-and-the-sign-again) · converted
+- Multiplying with nothing but shifts and sums → [02-data-representation/notes/numbers-below-zero#multiplying-with-nothing-but-shifts-and-sums](02-data-representation/notes/numbers-below-zero#multiplying-with-nothing-but-shifts-and-sums) · converted
+- Try this → [02-data-representation/questions#exercise-6](02-data-representation/questions#exercise-6) · converted
+- A number for every character → [02-data-representation/notes/numbers-below-zero#a-number-for-every-character](02-data-representation/notes/numbers-below-zero#a-number-for-every-character) · converted
+- The character 7 is not the number 7 → [02-data-representation/notes/numbers-below-zero#the-character-7-is-not-the-number-7](02-data-representation/notes/numbers-below-zero#the-character-7-is-not-the-number-7) · converted
+- Beyond English → [02-data-representation/notes/numbers-below-zero#beyond-english](02-data-representation/notes/numbers-below-zero#beyond-english) · converted
+- Letting the point float → [02-data-representation/notes/numbers-below-zero#letting-the-point-float](02-data-representation/notes/numbers-below-zero#letting-the-point-float) · converted
+- The 32 bits of 22.375 → [02-data-representation/notes/numbers-below-zero#the-32-bits-of-22375](02-data-representation/notes/numbers-below-zero#the-32-bits-of-22375) · converted
+- Far, but not finely → [02-data-representation/notes/numbers-below-zero#far-but-not-finely](02-data-representation/notes/numbers-below-zero#far-but-not-finely) · converted
+- Try these → [02-data-representation/questions#exercise-7](02-data-representation/questions#exercise-7) · converted
+- Large memories without large numbers → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#large-memories-without-large-numbers](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#large-memories-without-large-numbers) · converted
+- When the number is not a power of two → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#when-the-number-is-not-a-power-of-two](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#when-the-number-is-not-a-power-of-two) · converted
+- The last address → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#the-last-address](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#the-last-address) · converted
+- The price of each choice → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#the-price-of-each-choice](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#the-price-of-each-choice) · converted
+- Reading "4M × 16" → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#reading-4m--16](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#reading-4m--16) · converted
+- When you are given bytes and not rows → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#when-you-are-given-bytes-and-not-rows](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#when-you-are-given-bytes-and-not-rows) · converted
+- Try these → [03-main-memory/questions#exercise-1](03-main-memory/questions#exercise-1) · converted
+- Is either one better? → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#is-either-one-better](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#is-either-one-better) · converted
+- Reading a number back → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#reading-a-number-back](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#reading-a-number-back) · converted
+- A whole record in memory → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#a-whole-record-in-memory](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#a-whole-record-in-memory) · converted
+- Try these → [03-main-memory/questions#exercise-2](03-main-memory/questions#exercise-2) · converted
+- A bucket with a leak → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#a-bucket-with-a-leak](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#a-bucket-with-a-leak) · converted
+- The program that nobody loaded → [03-main-memory/notes/the-number-on-the-box-and-the-number-inside#the-program-that-nobody-loaded](03-main-memory/notes/the-number-on-the-box-and-the-number-inside#the-program-that-nobody-loaded) · converted
+- Too narrow: put chips side by side → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#too-narrow-put-chips-side-by-side](03-main-memory/notes/making-a-big-memory-out-of-small-chips#too-narrow-put-chips-side-by-side) · converted
+- Too short: add banks → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#too-short-add-banks](03-main-memory/notes/making-a-big-memory-out-of-small-chips#too-short-add-banks) · converted
+- Counting the chips → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#counting-the-chips](03-main-memory/notes/making-a-big-memory-out-of-small-chips#counting-the-chips) · converted
+- Deciding what each address bit does → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#deciding-what-each-address-bit-does](03-main-memory/notes/making-a-big-memory-out-of-small-chips#deciding-what-each-address-bit-does) · converted
+- Putting something in → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#putting-something-in](03-main-memory/notes/making-a-big-memory-out-of-small-chips#putting-something-in) · converted
+- One letter, three undisturbed neighbours → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#one-letter-three-undisturbed-neighbours](03-main-memory/notes/making-a-big-memory-out-of-small-chips#one-letter-three-undisturbed-neighbours) · converted
+- Try these → [03-main-memory/questions#exercise-3](03-main-memory/questions#exercise-3) · converted
+- Why anyone would deal words out like cards → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#why-anyone-would-deal-words-out-like-cards](03-main-memory/notes/making-a-big-memory-out-of-small-chips#why-anyone-would-deal-words-out-like-cards) · converted
+- How many banks are enough? → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#how-many-banks-are-enough](03-main-memory/notes/making-a-big-memory-out-of-small-chips#how-many-banks-are-enough) · converted
+- Then why keep high-order at all? → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#then-why-keep-high-order-at-all](03-main-memory/notes/making-a-big-memory-out-of-small-chips#then-why-keep-high-order-at-all) · converted
+- Finding any address → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#finding-any-address](03-main-memory/notes/making-a-big-memory-out-of-small-chips#finding-any-address) · converted
+- Drawing banks that are too long to draw → [03-main-memory/notes/making-a-big-memory-out-of-small-chips#drawing-banks-that-are-too-long-to-draw](03-main-memory/notes/making-a-big-memory-out-of-small-chips#drawing-banks-that-are-too-long-to-draw) · converted
+- Try these → [03-main-memory/questions#exercise-4](03-main-memory/questions#exercise-4) · converted
+- Taking 3041 apart → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#taking-3041-apart](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#taking-3041-apart) · converted
+- Your place, and your orders → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#your-place-and-your-orders](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#your-place-and-your-orders) · converted
+- One register to ask, another to catch the answer → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#one-register-to-ask-another-to-catch-the-answer](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#one-register-to-ask-another-to-catch-the-answer) · converted
+- The running total → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#the-running-total](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#the-running-total) · converted
+- The way in and the way out → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#the-way-in-and-the-way-out](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#the-way-in-and-the-way-out) · converted
+- The wires between them → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#the-wires-between-them](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#the-wires-between-them) · converted
+- Waiting for the answer to settle → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#waiting-for-the-answer-to-settle](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#waiting-for-the-answer-to-settle) · converted
+- A door that opens for an instant → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#a-door-that-opens-for-an-instant](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#a-door-that-opens-for-an-instant) · converted
+- Writing a move down → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#writing-a-move-down](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#writing-a-move-down) · converted
+- Moves this machine cannot make → [04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#moves-this-machine-cannot-make](04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#moves-this-machine-cannot-make) · converted
+- Getting the instruction → [04-the-processor-at-work/notes/one-instruction-from-start-to-finish#getting-the-instruction](04-the-processor-at-work/notes/one-instruction-from-start-to-finish#getting-the-instruction) · converted
+- Finding out what it says → [04-the-processor-at-work/notes/one-instruction-from-start-to-finish#finding-out-what-it-says](04-the-processor-at-work/notes/one-instruction-from-start-to-finish#finding-out-what-it-says) · converted
+- Doing it → [04-the-processor-at-work/notes/one-instruction-from-start-to-finish#doing-it](04-the-processor-at-work/notes/one-instruction-from-start-to-finish#doing-it) · converted
+- Now take one away → [04-the-processor-at-work/notes/one-instruction-from-start-to-finish#now-take-one-away](04-the-processor-at-work/notes/one-instruction-from-start-to-finish#now-take-one-away) · converted
+- What the others do → [04-the-processor-at-work/notes/one-instruction-from-start-to-finish#what-the-others-do](04-the-processor-at-work/notes/one-instruction-from-start-to-finish#what-the-others-do) · converted
+- Four times round → [04-the-processor-at-work/notes/one-instruction-from-start-to-finish#four-times-round](04-the-processor-at-work/notes/one-instruction-from-start-to-finish#four-times-round) · converted
+- Two moves in one tick → [04-the-processor-at-work/notes/one-instruction-from-start-to-finish#two-moves-in-one-tick](04-the-processor-at-work/notes/one-instruction-from-start-to-finish#two-moves-in-one-tick) · converted
+- Try these → [04-the-processor-at-work/questions#exercise-1](04-the-processor-at-work/questions#exercise-1) · converted
+- A transfer is a handful of wires switched on → [04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#a-transfer-is-a-handful-of-wires-switched-on](04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#a-transfer-is-a-handful-of-wires-switched-on) · converted
+- Two ways to produce the pattern → [04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#two-ways-to-produce-the-pattern](04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#two-ways-to-produce-the-pattern) · converted
+- A sentence made of gates → [04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#a-sentence-made-of-gates](04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#a-sentence-made-of-gates) · converted
+- Or write the pattern down → [04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#or-write-the-pattern-down](04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#or-write-the-pattern-down) · converted
+- One row under the glass → [04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#one-row-under-the-glass](04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#one-row-under-the-glass) · converted
+- From 1964 to your laptop → [04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#from-1964-to-your-laptop](04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#from-1964-to-your-laptop) · converted
+- Try these → [04-the-processor-at-work/questions#exercise-2](04-the-processor-at-work/questions#exercise-2) · converted
+- Asking again and again → [04-the-processor-at-work/notes/noticing-a-scan#asking-again-and-again](04-the-processor-at-work/notes/noticing-a-scan#asking-again-and-again) · converted
+- Being told → [04-the-processor-at-work/notes/noticing-a-scan#being-told](04-the-processor-at-work/notes/noticing-a-scan#being-told) · converted
+- Leaving a way back → [04-the-processor-at-work/notes/noticing-a-scan#leaving-a-way-back](04-the-processor-at-work/notes/noticing-a-scan#leaving-a-way-back) · converted
+- Putting everything back → [04-the-processor-at-work/notes/noticing-a-scan#putting-everything-back](04-the-processor-at-work/notes/noticing-a-scan#putting-everything-back) · converted
+- Not now, please → [04-the-processor-at-work/notes/noticing-a-scan#not-now-please](04-the-processor-at-work/notes/noticing-a-scan#not-now-please) · converted
+- When two call at once → [04-the-processor-at-work/notes/noticing-a-scan#when-two-call-at-once](04-the-processor-at-work/notes/noticing-a-scan#when-two-call-at-once) · converted
+- Trouble from inside the program → [04-the-processor-at-work/notes/noticing-a-scan#trouble-from-inside-the-program](04-the-processor-at-work/notes/noticing-a-scan#trouble-from-inside-the-program) · converted
+- Taking the machine back → [04-the-processor-at-work/notes/noticing-a-scan#taking-the-machine-back](04-the-processor-at-work/notes/noticing-a-scan#taking-the-machine-back) · converted
+- So is polling always wrong? → [04-the-processor-at-work/notes/noticing-a-scan#so-is-polling-always-wrong](04-the-processor-at-work/notes/noticing-a-scan#so-is-polling-always-wrong) · converted
+- Try these → [04-the-processor-at-work/questions#exercise-3](04-the-processor-at-work/questions#exercise-3) · converted
+- A program with names in it → [05-marie-programming/notes/a-number-needs-somewhere-to-live#a-program-with-names-in-it](05-marie-programming/notes/a-number-needs-somewhere-to-live#a-program-with-names-in-it) · converted
+- Leaving out the last line → [05-marie-programming/notes/a-number-needs-somewhere-to-live#leaving-out-the-last-line](05-marie-programming/notes/a-number-needs-somewhere-to-live#leaving-out-the-last-line) · converted
+- Skip one, or do not → [05-marie-programming/notes/a-number-needs-somewhere-to-live#skip-one-or-do-not](05-marie-programming/notes/a-number-needs-somewhere-to-live#skip-one-or-do-not) · converted
+- Showing 0 in place of −2 → [05-marie-programming/notes/a-number-needs-somewhere-to-live#showing-0-in-place-of-2](05-marie-programming/notes/a-number-needs-somewhere-to-live#showing-0-in-place-of-2) · converted
+- Something for each answer → [05-marie-programming/notes/a-number-needs-somewhere-to-live#something-for-each-answer](05-marie-programming/notes/a-number-needs-somewhere-to-live#something-for-each-answer) · converted
+- Six questions from three → [05-marie-programming/notes/a-number-needs-somewhere-to-live#six-questions-from-three](05-marie-programming/notes/a-number-needs-somewhere-to-live#six-questions-from-three) · converted
+- Two conditions at once → [05-marie-programming/notes/a-number-needs-somewhere-to-live#two-conditions-at-once](05-marie-programming/notes/a-number-needs-somewhere-to-live#two-conditions-at-once) · converted
+- Try these → [05-marie-programming/questions#exercise-1](05-marie-programming/questions#exercise-1) · converted
+- A loop that counts up → [05-marie-programming/notes/a-number-needs-somewhere-to-live#a-loop-that-counts-up](05-marie-programming/notes/a-number-needs-somewhere-to-live#a-loop-that-counts-up) · converted
+- Going on until somebody says stop → [05-marie-programming/notes/a-number-needs-somewhere-to-live#going-on-until-somebody-says-stop](05-marie-programming/notes/a-number-needs-somewhere-to-live#going-on-until-somebody-says-stop) · converted
+- Try these → [05-marie-programming/questions#exercise-2](05-marie-programming/questions#exercise-2) · converted
+- The word that cannot be finished → [05-marie-programming/notes/from-names-to-hex#the-word-that-cannot-be-finished](05-marie-programming/notes/from-names-to-hex#the-word-that-cannot-be-finished) · converted
+- Lines that are orders to the assembler → [05-marie-programming/notes/from-names-to-hex#lines-that-are-orders-to-the-assembler](05-marie-programming/notes/from-names-to-hex#lines-that-are-orders-to-the-assembler) · converted
+- Letting a machine do it, and finding out why it is wrong → [05-marie-programming/notes/from-names-to-hex#letting-a-machine-do-it-and-finding-out-why-it-is-wrong](05-marie-programming/notes/from-names-to-hex#letting-a-machine-do-it-and-finding-out-why-it-is-wrong) · converted
+- Put the address where it can change → [05-marie-programming/notes/from-names-to-hex#put-the-address-where-it-can-change](05-marie-programming/notes/from-names-to-hex#put-the-address-where-it-can-change) · converted
+- Adding up the week → [05-marie-programming/notes/from-names-to-hex#adding-up-the-week](05-marie-programming/notes/from-names-to-hex#adding-up-the-week) · converted
+- Getting a value, or changing one → [05-marie-programming/notes/from-names-to-hex#getting-a-value-or-changing-one](05-marie-programming/notes/from-names-to-hex#getting-a-value-or-changing-one) · converted
+- Filling a list → [05-marie-programming/notes/from-names-to-hex#filling-a-list](05-marie-programming/notes/from-names-to-hex#filling-a-list) · converted
+- The largest of the week → [05-marie-programming/notes/from-names-to-hex#the-largest-of-the-week](05-marie-programming/notes/from-names-to-hex#the-largest-of-the-week) · converted
+- A word on the screen → [05-marie-programming/notes/from-names-to-hex#a-word-on-the-screen](05-marie-programming/notes/from-names-to-hex#a-word-on-the-screen) · converted
+- Try these → [05-marie-programming/questions#exercise-3](05-marie-programming/questions#exercise-3) · converted
+- Saving the way back → [05-marie-programming/notes/code-that-several-places-can-use#saving-the-way-back](05-marie-programming/notes/code-that-several-places-can-use#saving-the-way-back) · converted
+- Do not leave anything in the AC → [05-marie-programming/notes/code-that-several-places-can-use#do-not-leave-anything-in-the-ac](05-marie-programming/notes/code-that-several-places-can-use#do-not-leave-anything-in-the-ac) · converted
+- A multiply that anybody can call → [05-marie-programming/notes/code-that-several-places-can-use#a-multiply-that-anybody-can-call](05-marie-programming/notes/code-that-several-places-can-use#a-multiply-that-anybody-can-call) · converted
+- What if it calls itself? → [05-marie-programming/notes/code-that-several-places-can-use#what-if-it-calls-itself](05-marie-programming/notes/code-that-several-places-can-use#what-if-it-calls-itself) · converted
+- Try these → [05-marie-programming/questions#exercise-4](05-marie-programming/questions#exercise-4) · converted
+- Which values start again? → [05-marie-programming/notes/code-that-several-places-can-use#which-values-start-again](05-marie-programming/notes/code-that-several-places-can-use#which-values-start-again) · converted
+- Checking it without writing 86 rows → [05-marie-programming/notes/code-that-several-places-can-use#checking-it-without-writing-86-rows](05-marie-programming/notes/code-that-several-places-can-use#checking-it-without-writing-86-rows) · converted
+- Try these → [05-marie-programming/questions#exercise-5](05-marie-programming/questions#exercise-5) · converted
+- Hex back into assembly → [05-marie-programming/notes/code-that-several-places-can-use#hex-back-into-assembly](05-marie-programming/notes/code-that-several-places-can-use#hex-back-into-assembly) · converted
+- The same instructions as register transfers → [05-marie-programming/notes/code-that-several-places-can-use#the-same-instructions-as-register-transfers](05-marie-programming/notes/code-that-several-places-can-use#the-same-instructions-as-register-transfers) · converted
+- A listing with traps in it → [05-marie-programming/notes/code-that-several-places-can-use#a-listing-with-traps-in-it](05-marie-programming/notes/code-that-several-places-can-use#a-listing-with-traps-in-it) · converted
+- One subtraction, two uses → [05-marie-programming/notes/how-many-busy-days#one-subtraction-two-uses](05-marie-programming/notes/how-many-busy-days#one-subtraction-two-uses) · converted
+- Choices that are hard to take back → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#choices-that-are-hard-to-take-back](06-instruction-sets-and-addressing/notes/what-a-processor-promises#choices-that-are-hard-to-take-back) · converted
+- Putting the empty corners to work → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#putting-the-empty-corners-to-work](06-instruction-sets-and-addressing/notes/what-a-processor-promises#putting-the-empty-corners-to-work) · converted
+- Try this → [06-instruction-sets-and-addressing/questions#exercise-1](06-instruction-sets-and-addressing/questions#exercise-1) · converted
+- Writing a sum the way the stack wants it → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#writing-a-sum-the-way-the-stack-wants-it](06-instruction-sets-and-addressing/notes/what-a-processor-promises#writing-a-sum-the-way-the-stack-wants-it) · converted
+- And back to infix → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#and-back-to-infix](06-instruction-sets-and-addressing/notes/what-a-processor-promises#and-back-to-infix) · converted
+- The pile that lets code call itself → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#the-pile-that-lets-code-call-itself](06-instruction-sets-and-addressing/notes/what-a-processor-promises#the-pile-that-lets-code-call-itself) · converted
+- Try these → [06-instruction-sets-and-addressing/questions#exercise-2](06-instruction-sets-and-addressing/questions#exercise-2) · converted
+- Which kind would you build? → [06-instruction-sets-and-addressing/notes/what-a-processor-promises#which-kind-would-you-build](06-instruction-sets-and-addressing/notes/what-a-processor-promises#which-kind-would-you-build) · converted
+- Try these → [06-instruction-sets-and-addressing/questions#exercise-3](06-instruction-sets-and-addressing/questions#exercise-3) · converted
+- Three readings of the same 40 → [06-instruction-sets-and-addressing/notes/addressing-modes#three-readings-of-the-same-40](06-instruction-sets-and-addressing/notes/addressing-modes#three-readings-of-the-same-40) · converted
+- When the value never changes: immediate → [06-instruction-sets-and-addressing/notes/addressing-modes#when-the-value-never-changes-immediate](06-instruction-sets-and-addressing/notes/addressing-modes#when-the-value-never-changes-immediate) · converted
+- When the value changes but its home does not: direct → [06-instruction-sets-and-addressing/notes/addressing-modes#when-the-value-changes-but-its-home-does-not-direct](06-instruction-sets-and-addressing/notes/addressing-modes#when-the-value-changes-but-its-home-does-not-direct) · converted
+- When the address itself has to change: indirect → [06-instruction-sets-and-addressing/notes/addressing-modes#when-the-address-itself-has-to-change-indirect](06-instruction-sets-and-addressing/notes/addressing-modes#when-the-address-itself-has-to-change-indirect) · converted
+- When memory is too slow: registers → [06-instruction-sets-and-addressing/notes/addressing-modes#when-memory-is-too-slow-registers](06-instruction-sets-and-addressing/notes/addressing-modes#when-memory-is-too-slow-registers) · converted
+- When you are walking along a list: indexed → [06-instruction-sets-and-addressing/notes/addressing-modes#when-you-are-walking-along-a-list-indexed](06-instruction-sets-and-addressing/notes/addressing-modes#when-you-are-walking-along-a-list-indexed) · converted
+- When the whole block could be anywhere: based → [06-instruction-sets-and-addressing/notes/addressing-modes#when-the-whole-block-could-be-anywhere-based](06-instruction-sets-and-addressing/notes/addressing-modes#when-the-whole-block-could-be-anywhere-based) · converted
+- When the program itself moves: relative → [06-instruction-sets-and-addressing/notes/addressing-modes#when-the-program-itself-moves-relative](06-instruction-sets-and-addressing/notes/addressing-modes#when-the-program-itself-moves-relative) · converted
+- A pointer that moves itself → [06-instruction-sets-and-addressing/notes/addressing-modes#a-pointer-that-moves-itself](06-instruction-sets-and-addressing/notes/addressing-modes#a-pointer-that-moves-itself) · converted
+- The address you end up with → [06-instruction-sets-and-addressing/notes/addressing-modes#the-address-you-end-up-with](06-instruction-sets-and-addressing/notes/addressing-modes#the-address-you-end-up-with) · converted
+- Working a full question → [06-instruction-sets-and-addressing/notes/addressing-modes#working-a-full-question](06-instruction-sets-and-addressing/notes/addressing-modes#working-a-full-question) · converted
+- Try these → [06-instruction-sets-and-addressing/questions#exercise-4](06-instruction-sets-and-addressing/questions#exercise-4) · converted
+- Handing values over without memory → [06-instruction-sets-and-addressing/notes/addressing-modes#handing-values-over-without-memory](06-instruction-sets-and-addressing/notes/addressing-modes#handing-values-over-without-memory) · converted
+- The same job on three machines → [06-instruction-sets-and-addressing/notes/four-real-instruction-sets#the-same-job-on-three-machines](06-instruction-sets-and-addressing/notes/four-real-instruction-sets#the-same-job-on-three-machines) · converted
+- Try this → [06-instruction-sets-and-addressing/questions#exercise-5](06-instruction-sets-and-addressing/questions#exercise-5) · converted
+- Every answer leaves a trace → [06-instruction-sets-and-addressing/notes/four-real-instruction-sets#every-answer-leaves-a-trace](06-instruction-sets-and-addressing/notes/four-real-instruction-sets#every-answer-leaves-a-trace) · converted
+- An array, two bytes at a time → [06-instruction-sets-and-addressing/notes/four-real-instruction-sets#an-array-two-bytes-at-a-time](06-instruction-sets-and-addressing/notes/four-real-instruction-sets#an-array-two-bytes-at-a-time) · converted
+- Below is not the same as less → [06-instruction-sets-and-addressing/notes/four-real-instruction-sets#below-is-not-the-same-as-less](06-instruction-sets-and-addressing/notes/four-real-instruction-sets#below-is-not-the-same-as-less) · converted
+- The largest of the week → [06-instruction-sets-and-addressing/notes/four-real-instruction-sets#the-largest-of-the-week](06-instruction-sets-and-addressing/notes/four-real-instruction-sets#the-largest-of-the-week) · converted
+- Try these → [06-instruction-sets-and-addressing/questions#exercise-6](06-instruction-sets-and-addressing/questions#exercise-6) · converted
+- A string, until it runs out → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#a-string-until-it-runs-out](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#a-string-until-it-runs-out) · converted
+- Asking for the keyboard and the screen → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#asking-for-the-keyboard-and-the-screen](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#asking-for-the-keyboard-and-the-screen) · converted
+- A whole program → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#a-whole-program](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#a-whole-program) · converted
+- Twenty bits from sixteen → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#twenty-bits-from-sixteen](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#twenty-bits-from-sixteen) · converted
+- Lines the assembler will refuse → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#lines-the-assembler-will-refuse](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#lines-the-assembler-will-refuse) · converted
+- Try these → [06-instruction-sets-and-addressing/questions#exercise-7](06-instruction-sets-and-addressing/questions#exercise-7) · converted
+- One bit makes a capital → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#one-bit-makes-a-capital](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#one-bit-makes-a-capital) · converted
+- Try this → [06-instruction-sets-and-addressing/questions#exercise-8](06-instruction-sets-and-addressing/questions#exercise-8) · converted
+- The digits come out backwards → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#the-digits-come-out-backwards](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#the-digits-come-out-backwards) · converted
+- The digits go in forwards → [06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#the-digits-go-in-forwards](06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#the-digits-go-in-forwards) · converted
+- Try these → [06-instruction-sets-and-addressing/questions#exercise-9](06-instruction-sets-and-addressing/questions#exercise-9) · converted
+- What the caller may count on → [06-instruction-sets-and-addressing/notes/calling-and-coming-back#what-the-caller-may-count-on](06-instruction-sets-and-addressing/notes/calling-and-coming-back#what-the-caller-may-count-on) · converted
+- A subroutine that calls itself → [06-instruction-sets-and-addressing/notes/calling-and-coming-back#a-subroutine-that-calls-itself](06-instruction-sets-and-addressing/notes/calling-and-coming-back#a-subroutine-that-calls-itself) · converted
+- Two loops that both want CX → [06-instruction-sets-and-addressing/notes/calling-and-coming-back#two-loops-that-both-want-cx](06-instruction-sets-and-addressing/notes/calling-and-coming-back#two-loops-that-both-want-cx) · converted
+- Putting the week in order → [06-instruction-sets-and-addressing/notes/calling-and-coming-back#putting-the-week-in-order](06-instruction-sets-and-addressing/notes/calling-and-coming-back#putting-the-week-in-order) · converted
+- Try these → [06-instruction-sets-and-addressing/questions#exercise-10](06-instruction-sets-and-addressing/questions#exercise-10) · converted
+- Counting the ticks → [07-performance-and-pipelining/notes/how-long-did-it-take#counting-the-ticks](07-performance-and-pipelining/notes/how-long-did-it-take#counting-the-ticks) · converted
+- Three numbers you could shrink → [07-performance-and-pipelining/notes/how-long-did-it-take#three-numbers-you-could-shrink](07-performance-and-pipelining/notes/how-long-did-it-take#three-numbers-you-could-shrink) · converted
+- Where a CPI comes from → [07-performance-and-pipelining/notes/how-long-did-it-take#where-a-cpi-comes-from](07-performance-and-pipelining/notes/how-long-did-it-take#where-a-cpi-comes-from) · converted
+- Try these → [07-performance-and-pipelining/questions#exercise-1](07-performance-and-pipelining/questions#exercise-1) · converted
+- A speed nobody reaches → [07-performance-and-pipelining/notes/how-long-did-it-take#a-speed-nobody-reaches](07-performance-and-pipelining/notes/how-long-did-it-take#a-speed-nobody-reaches) · converted
+- The average of somebody else's day → [07-performance-and-pipelining/notes/how-long-did-it-take#the-average-of-somebody-elses-day](07-performance-and-pipelining/notes/how-long-did-it-take#the-average-of-somebody-elses-day) · converted
+- A share of the time, not of the instructions → [07-performance-and-pipelining/notes/how-long-did-it-take#a-share-of-the-time-not-of-the-instructions](07-performance-and-pipelining/notes/how-long-did-it-take#a-share-of-the-time-not-of-the-instructions) · converted
+- How fast would it have to be? → [07-performance-and-pipelining/notes/how-long-did-it-take#how-fast-would-it-have-to-be](07-performance-and-pipelining/notes/how-long-did-it-take#how-fast-would-it-have-to-be) · converted
+- Try these → [07-performance-and-pipelining/questions#exercise-2](07-performance-and-pipelining/questions#exercise-2) · converted
+- Counting the cycles → [07-performance-and-pipelining/notes/how-long-did-it-take#counting-the-cycles](07-performance-and-pipelining/notes/how-long-did-it-take#counting-the-cycles) · converted
+- Why not six? → [07-performance-and-pipelining/notes/how-long-did-it-take#why-not-six](07-performance-and-pipelining/notes/how-long-did-it-take#why-not-six) · converted
+- The slowest stage sets the beat → [07-performance-and-pipelining/notes/how-long-did-it-take#the-slowest-stage-sets-the-beat](07-performance-and-pipelining/notes/how-long-did-it-take#the-slowest-stage-sets-the-beat) · converted
+- Try these → [07-performance-and-pipelining/questions#exercise-3](07-performance-and-pipelining/questions#exercise-3) · converted
+- Two stages want the same memory → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#two-stages-want-the-same-memory](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#two-stages-want-the-same-memory) · converted
+- The answer is not ready → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#the-answer-is-not-ready](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#the-answer-is-not-ready) · converted
+- When the value comes from memory → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#when-the-value-comes-from-memory](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#when-the-value-comes-from-memory) · converted
+- A dependency you cannot see → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#a-dependency-you-cannot-see](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#a-dependency-you-cannot-see) · converted
+- Three ways to get the order wrong → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#three-ways-to-get-the-order-wrong](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#three-ways-to-get-the-order-wrong) · converted
+- Try these → [07-performance-and-pipelining/questions#exercise-4](07-performance-and-pipelining/questions#exercise-4) · converted
+- Guessing well → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#guessing-well](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#guessing-well) · converted
+- One surprise, or two? → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#one-surprise-or-two](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#one-surprise-or-two) · converted
+- The right one, but late → [07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#the-right-one-but-late](07-performance-and-pipelining/notes/when-the-next-one-has-to-wait#the-right-one-but-late) · converted
+- Try these → [07-performance-and-pipelining/questions#exercise-5](07-performance-and-pipelining/questions#exercise-5) · converted
+- Move the instructions, or move the values → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#move-the-instructions-or-move-the-values](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#move-the-instructions-or-move-the-values) · converted
+- Work that has to be done anyway → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#work-that-has-to-be-done-anyway](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#work-that-has-to-be-done-anyway) · converted
+- Try these → [07-performance-and-pipelining/questions#exercise-6](07-performance-and-pipelining/questions#exercise-6) · converted
+- How thin can the slices get? → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#how-thin-can-the-slices-get](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#how-thin-can-the-slices-get) · converted
+- Several instructions at once → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#several-instructions-at-once](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#several-instructions-at-once) · converted
+- One instruction, many values → [07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#one-instruction-many-values](07-performance-and-pipelining/notes/a-whole-loop-through-the-pipeline#one-instruction-many-values) · converted
+- Try these → [07-performance-and-pipelining/questions#exercise-7](07-performance-and-pipelining/questions#exercise-7) · converted
+- Why not one good memory? → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#why-not-one-good-memory](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#why-not-one-good-memory) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-1](08-cache-and-virtual-memory/questions#exercise-1) · converted
+- Is it the one I want? → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#is-it-the-one-i-want](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#is-it-the-one-i-want) · converted
+- The label that is there by accident → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-label-that-is-there-by-accident](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-label-that-is-there-by-accident) · converted
+- The address already contains the answer → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-address-already-contains-the-answer](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-address-already-contains-the-answer) · converted
+- The same cut at full size → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-same-cut-at-full-size](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-same-cut-at-full-size) · converted
+- The part that 32 KB leaves out → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-part-that-32-kb-leaves-out](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-part-that-32-kb-leaves-out) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-2](08-cache-and-virtual-memory/questions#exercise-2) · converted
+- Let a block go anywhere → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#let-a-block-go-anywhere](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#let-a-block-go-anywhere) · converted
+- Let a block go to a few places → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#let-a-block-go-to-a-few-places](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#let-a-block-go-to-a-few-places) · converted
+- The three side by side → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-three-side-by-side](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-three-side-by-side) · converted
+- The formats at full size → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-formats-at-full-size](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-formats-at-full-size) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-3](08-cache-and-virtual-memory/questions#exercise-3) · converted
+- Follow the blocks, not the requests → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#follow-the-blocks-not-the-requests](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#follow-the-blocks-not-the-requests) · converted
+- The same sum in two directions → [08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-same-sum-in-two-directions](08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#the-same-sum-in-two-directions) · converted
+- Try these → [08-cache-and-virtual-memory/questions#exercise-4](08-cache-and-virtual-memory/questions#exercise-4) · converted
+- Guessing the future from the past → [08-cache-and-virtual-memory/notes/who-has-to-leave#guessing-the-future-from-the-past](08-cache-and-virtual-memory/notes/who-has-to-leave#guessing-the-future-from-the-past) · converted
+- Counting, or not bothering → [08-cache-and-virtual-memory/notes/who-has-to-leave#counting-or-not-bothering](08-cache-and-virtual-memory/notes/who-has-to-leave#counting-or-not-bothering) · converted
+- Three reasons to miss → [08-cache-and-virtual-memory/notes/who-has-to-leave#three-reasons-to-miss](08-cache-and-virtual-memory/notes/who-has-to-leave#three-reasons-to-miss) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-5](08-cache-and-virtual-memory/questions#exercise-5) · converted
+- Writing to something that is not there → [08-cache-and-virtual-memory/notes/who-has-to-leave#writing-to-something-that-is-not-there](08-cache-and-virtual-memory/notes/who-has-to-leave#writing-to-something-that-is-not-there) · converted
+- Writes can wait in a queue → [08-cache-and-virtual-memory/notes/who-has-to-leave#writes-can-wait-in-a-queue](08-cache-and-virtual-memory/notes/who-has-to-leave#writes-can-wait-in-a-queue) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-6](08-cache-and-virtual-memory/questions#exercise-6) · converted
+- How long should a block be? → [08-cache-and-virtual-memory/notes/who-has-to-leave#how-long-should-a-block-be](08-cache-and-virtual-memory/notes/who-has-to-leave#how-long-should-a-block-be) · converted
+- The time you get on average → [08-cache-and-virtual-memory/notes/who-has-to-leave#the-time-you-get-on-average](08-cache-and-virtual-memory/notes/who-has-to-leave#the-time-you-get-on-average) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-7](08-cache-and-virtual-memory/questions#exercise-7) · converted
+- One door or two → [08-cache-and-virtual-memory/notes/who-has-to-leave#one-door-or-two](08-cache-and-virtual-memory/notes/who-has-to-leave#one-door-or-two) · converted
+- A spare slot for the one just thrown out → [08-cache-and-virtual-memory/notes/who-has-to-leave#a-spare-slot-for-the-one-just-thrown-out](08-cache-and-virtual-memory/notes/who-has-to-leave#a-spare-slot-for-the-one-just-thrown-out) · converted
+- Instructions in the order they ran → [08-cache-and-virtual-memory/notes/who-has-to-leave#instructions-in-the-order-they-ran](08-cache-and-virtual-memory/notes/who-has-to-leave#instructions-in-the-order-they-ran) · converted
+- Does L2 repeat what L1 has? → [08-cache-and-virtual-memory/notes/who-has-to-leave#does-l2-repeat-what-l1-has](08-cache-and-virtual-memory/notes/who-has-to-leave#does-l2-repeat-what-l1-has) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-8](08-cache-and-virtual-memory/questions#exercise-8) · converted
+- Pages, frames and one long list → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#pages-frames-and-one-long-list](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#pages-frames-and-one-long-list) · converted
+- When the page is not there → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#when-the-page-is-not-there](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#when-the-page-is-not-there) · converted
+- Which page should go? → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#which-page-should-go](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#which-page-should-go) · converted
+- When there are too few frames for everybody → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#when-there-are-too-few-frames-for-everybody](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#when-there-are-too-few-frames-for-everybody) · converted
+- What keeps two programs apart? → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#what-keeps-two-programs-apart](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#what-keeps-two-programs-apart) · converted
+- The same idea twice → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#the-same-idea-twice](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#the-same-idea-twice) · converted
+- Try these → [08-cache-and-virtual-memory/questions#exercise-9](08-cache-and-virtual-memory/questions#exercise-9) · converted
+- More memory, or faster memory? → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#more-memory-or-faster-memory](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#more-memory-or-faster-memory) · converted
+- Both tables and the cache → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#both-tables-and-the-cache](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#both-tables-and-the-cache) · converted
+- The table is too big → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#the-table-is-too-big](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#the-table-is-too-big) · converted
+- Try these → [08-cache-and-virtual-memory/questions#exercise-10](08-cache-and-virtual-memory/questions#exercise-10) · converted
+- Both at once → [08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#both-at-once](08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#both-at-once) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-11](08-cache-and-virtual-memory/questions#exercise-11) · converted
+- One address through the Pentium → [08-cache-and-virtual-memory/notes/all-of-it-in-one-processor#one-address-through-the-pentium](08-cache-and-virtual-memory/notes/all-of-it-in-one-processor#one-address-through-the-pentium) · converted
+- Try this → [08-cache-and-virtual-memory/questions#exercise-12](08-cache-and-virtual-memory/questions#exercise-12) · converted
+- The processor does all of it → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#the-processor-does-all-of-it](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#the-processor-does-all-of-it) · converted
+- Called for every word → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#called-for-every-word](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#called-for-every-word) · converted
+- Twenty devices, one wire → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#twenty-devices-one-wire](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#twenty-devices-one-wire) · converted
+- A faster drive makes it worse → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#a-faster-drive-makes-it-worse](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#a-faster-drive-makes-it-worse) · converted
+- Giving the copying to somebody else → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#giving-the-copying-to-somebody-else](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#giving-the-copying-to-somebody-else) · converted
+- Handing over the whole job → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#handing-over-the-whole-job](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#handing-over-the-whole-job) · converted
+- Devices that mutter and devices that shout → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#devices-that-mutter-and-devices-that-shout](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#devices-that-mutter-and-devices-that-shout) · converted
+- Try these → [09-input-output-and-storage/questions#exercise-1](09-input-output-and-storage/questions#exercise-1) · converted
+- Pass it along, or ask a judge → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#pass-it-along-or-ask-a-judge](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#pass-it-along-or-ask-a-judge) · converted
+- No judge at all → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#no-judge-at-all](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#no-judge-at-all) · converted
+- Try this → [09-input-output-and-storage/questions#exercise-2](09-input-output-and-storage/questions#exercise-2) · converted
+- The same conversation for a write → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#the-same-conversation-for-a-write](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#the-same-conversation-for-a-write) · converted
+- When the same tick arrives twice → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#when-the-same-tick-arrives-twice](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#when-the-same-tick-arrives-twice) · converted
+- One address, many words → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#one-address-many-words](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#one-address-many-words) · converted
+- One machine, both kinds of bus → [09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#one-machine-both-kinds-of-bus](09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#one-machine-both-kinds-of-bus) · converted
+- Try these → [09-input-output-and-storage/questions#exercise-3](09-input-output-and-storage/questions#exercise-3) · converted
+- Choosing a link → [09-input-output-and-storage/notes/a-van-full-of-drives#choosing-a-link](09-input-output-and-storage/notes/a-van-full-of-drives#choosing-a-link) · converted
+- One wire beats sixteen → [09-input-output-and-storage/notes/a-van-full-of-drives#one-wire-beats-sixteen](09-input-output-and-storage/notes/a-van-full-of-drives#one-wire-beats-sixteen) · converted
+- Try these → [09-input-output-and-storage/questions#exercise-4](09-input-output-and-storage/questions#exercise-4) · converted
+- Eight surfaces and one comb → [09-input-output-and-storage/notes/a-van-full-of-drives#eight-surfaces-and-one-comb](09-input-output-and-storage/notes/a-van-full-of-drives#eight-surfaces-and-one-comb) · converted
+- Keep neighbours together → [09-input-output-and-storage/notes/a-van-full-of-drives#keep-neighbours-together](09-input-output-and-storage/notes/a-van-full-of-drives#keep-neighbours-together) · converted
+- How the pieces get apart → [09-input-output-and-storage/notes/a-van-full-of-drives#how-the-pieces-get-apart](09-input-output-and-storage/notes/a-van-full-of-drives#how-the-pieces-get-apart) · converted
+- Try these → [09-input-output-and-storage/questions#exercise-5](09-input-output-and-storage/questions#exercise-5) · converted
+- A page you cannot write on twice → [09-input-output-and-storage/notes/a-van-full-of-drives#a-page-you-cannot-write-on-twice](09-input-output-and-storage/notes/a-van-full-of-drives#a-page-you-cannot-write-on-twice) · converted
+- Try this → [09-input-output-and-storage/questions#exercise-6](09-input-output-and-storage/questions#exercise-6) · converted
+- The drive that should last 34 years → [09-input-output-and-storage/notes/a-van-full-of-drives#the-drive-that-should-last-34-years](09-input-output-and-storage/notes/a-van-full-of-drives#the-drive-that-should-last-34-years) · converted
+- One spare that can be any of them → [09-input-output-and-storage/notes/a-van-full-of-drives#one-spare-that-can-be-any-of-them](09-input-output-and-storage/notes/a-van-full-of-drives#one-spare-that-can-be-any-of-them) · converted
+- Where to keep the parity → [09-input-output-and-storage/notes/a-van-full-of-drives#where-to-keep-the-parity](09-input-output-and-storage/notes/a-van-full-of-drives#where-to-keep-the-parity) · converted
+- Try these → [09-input-output-and-storage/questions#exercise-7](09-input-output-and-storage/questions#exercise-7) · converted
+- All speed, or all safety → [09-input-output-and-storage/notes/from-level-0-to-level-6#all-speed-or-all-safety](09-input-output-and-storage/notes/from-level-0-to-level-6#all-speed-or-all-safety) · converted
+- Cutting the price of safety → [09-input-output-and-storage/notes/from-level-0-to-level-6#cutting-the-price-of-safety](09-input-output-and-storage/notes/from-level-0-to-level-6#cutting-the-price-of-safety) · converted
+- Setting the arms free → [09-input-output-and-storage/notes/from-level-0-to-level-6#setting-the-arms-free](09-input-output-and-storage/notes/from-level-0-to-level-6#setting-the-arms-free) · converted
+- The hours without a spare → [09-input-output-and-storage/notes/from-level-0-to-level-6#the-hours-without-a-spare](09-input-output-and-storage/notes/from-level-0-to-level-6#the-hours-without-a-spare) · converted
+- A second rule → [09-input-output-and-storage/notes/from-level-0-to-level-6#a-second-rule](09-input-output-and-storage/notes/from-level-0-to-level-6#a-second-rule) · converted
+- Counting what the arms do → [09-input-output-and-storage/notes/from-level-0-to-level-6#counting-what-the-arms-do](09-input-output-and-storage/notes/from-level-0-to-level-6#counting-what-the-arms-do) · converted
+- Which one, then? → [09-input-output-and-storage/notes/from-level-0-to-level-6#which-one-then](09-input-output-and-storage/notes/from-level-0-to-level-6#which-one-then) · converted
+- Try these → [09-input-output-and-storage/questions#exercise-8](09-input-output-and-storage/questions#exercise-8) · converted
+- A ribbon hundreds of metres long → [09-input-output-and-storage/notes/from-level-0-to-level-6#a-ribbon-hundreds-of-metres-long](09-input-output-and-storage/notes/from-level-0-to-level-6#a-ribbon-hundreds-of-metres-long) · converted
+- Down, back, and down again → [09-input-output-and-storage/notes/from-level-0-to-level-6#down-back-and-down-again](09-input-output-and-storage/notes/from-level-0-to-level-6#down-back-and-down-again) · converted
+- Read by light → [09-input-output-and-storage/notes/from-level-0-to-level-6#read-by-light](09-input-output-and-storage/notes/from-level-0-to-level-6#read-by-light) · converted
+- Four kinds side by side → [09-input-output-and-storage/notes/from-level-0-to-level-6#four-kinds-side-by-side](09-input-output-and-storage/notes/from-level-0-to-level-6#four-kinds-side-by-side) · converted
+- Try these → [09-input-output-and-storage/questions#exercise-9](09-input-output-and-storage/questions#exercise-9) · converted
+- A million dots and one order → [10-multiprocessors/notes/when-one-processor-stopped-growing#a-million-dots-and-one-order](10-multiprocessors/notes/when-one-processor-stopped-growing#a-million-dots-and-one-order) · converted
+- Where the square runs out → [10-multiprocessors/notes/when-one-processor-stopped-growing#where-the-square-runs-out](10-multiprocessors/notes/when-one-processor-stopped-growing#where-the-square-runs-out) · converted
+- Try this → [10-multiprocessors/questions#exercise-1](10-multiprocessors/questions#exercise-1) · converted
+- Telling the other caches → [10-multiprocessors/notes/when-one-processor-stopped-growing#telling-the-other-caches](10-multiprocessors/notes/when-one-processor-stopped-growing#telling-the-other-caches) · converted
+- The second store is free → [10-multiprocessors/notes/when-one-processor-stopped-growing#the-second-store-is-free](10-multiprocessors/notes/when-one-processor-stopped-growing#the-second-store-is-free) · converted
+- Try these → [10-multiprocessors/questions#exercise-2](10-multiprocessors/questions#exercise-2) · converted
+- One at a time → [10-multiprocessors/notes/when-one-processor-stopped-growing#one-at-a-time](10-multiprocessors/notes/when-one-processor-stopped-growing#one-at-a-time) · converted
+- Try this → [10-multiprocessors/questions#exercise-3](10-multiprocessors/questions#exercise-3) · converted
+- A switch at every crossing → [10-multiprocessors/notes/when-one-processor-stopped-growing#a-switch-at-every-crossing](10-multiprocessors/notes/when-one-processor-stopped-growing#a-switch-at-every-crossing) · converted
+- Small switches in stages → [10-multiprocessors/notes/when-one-processor-stopped-growing#small-switches-in-stages](10-multiprocessors/notes/when-one-processor-stopped-growing#small-switches-in-stages) · converted
+- Drawing the network yourself → [10-multiprocessors/notes/when-one-processor-stopped-growing#drawing-the-network-yourself](10-multiprocessors/notes/when-one-processor-stopped-growing#drawing-the-network-yourself) · converted
+- The bus, the crossbar and the stages → [10-multiprocessors/notes/when-one-processor-stopped-growing#the-bus-the-crossbar-and-the-stages](10-multiprocessors/notes/when-one-processor-stopped-growing#the-bus-the-crossbar-and-the-stages) · converted
+- Try this → [10-multiprocessors/questions#exercise-4](10-multiprocessors/questions#exercise-4) · converted
+- The worst trip and the price → [10-multiprocessors/notes/a-memory-for-each-processor#the-worst-trip-and-the-price](10-multiprocessors/notes/a-memory-for-each-processor#the-worst-trip-and-the-price) · converted
+- One bit apart → [10-multiprocessors/notes/a-memory-for-each-processor#one-bit-apart](10-multiprocessors/notes/a-memory-for-each-processor#one-bit-apart) · converted
+- So why build a mesh? → [10-multiprocessors/notes/a-memory-for-each-processor#so-why-build-a-mesh](10-multiprocessors/notes/a-memory-for-each-processor#so-why-build-a-mesh) · converted
+- Fixed links and switched ones → [10-multiprocessors/notes/a-memory-for-each-processor#fixed-links-and-switched-ones](10-multiprocessors/notes/a-memory-for-each-processor#fixed-links-and-switched-ones) · converted
+- Try these → [10-multiprocessors/questions#exercise-5](10-multiprocessors/questions#exercise-5) · converted
+- One large envelope → [10-multiprocessors/notes/a-memory-for-each-processor#one-large-envelope](10-multiprocessors/notes/a-memory-for-each-processor#one-large-envelope) · converted
+- Near memory and far memory → [10-multiprocessors/notes/a-memory-for-each-processor#near-memory-and-far-memory](10-multiprocessors/notes/a-memory-for-each-processor#near-memory-and-far-memory) · converted
+- A list in place of a shout → [10-multiprocessors/notes/a-memory-for-each-processor#a-list-in-place-of-a-shout](10-multiprocessors/notes/a-memory-for-each-processor#a-list-in-place-of-a-shout) · converted
+- What became of the MIMD box → [10-multiprocessors/notes/a-memory-for-each-processor#what-became-of-the-mimd-box](10-multiprocessors/notes/a-memory-for-each-processor#what-became-of-the-mimd-box) · converted
+- Try these → [10-multiprocessors/questions#exercise-6](10-multiprocessors/questions#exercise-6) · converted
+- Three things that eat the rest → [10-multiprocessors/notes/a-memory-for-each-processor#three-things-that-eat-the-rest](10-multiprocessors/notes/a-memory-for-each-processor#three-things-that-eat-the-rest) · converted
+- However many you buy → [10-multiprocessors/notes/a-memory-for-each-processor#however-many-you-buy](10-multiprocessors/notes/a-memory-for-each-processor#however-many-you-buy) · converted
+- The sum backwards → [10-multiprocessors/notes/a-memory-for-each-processor#the-sum-backwards](10-multiprocessors/notes/a-memory-for-each-processor#the-sum-backwards) · converted
+- Handing out the work → [10-multiprocessors/notes/a-memory-for-each-processor#handing-out-the-work](10-multiprocessors/notes/a-memory-for-each-processor#handing-out-the-work) · converted
+- Will it still work when it is bigger? → [10-multiprocessors/notes/a-memory-for-each-processor#will-it-still-work-when-it-is-bigger](10-multiprocessors/notes/a-memory-for-each-processor#will-it-still-work-when-it-is-bigger) · converted
+- Try these → [10-multiprocessors/questions#exercise-7](10-multiprocessors/questions#exercise-7) · converted
+- Was it a good use of nine processors? → [10-multiprocessors/notes/the-smallest-of-nine-numbers#was-it-a-good-use-of-nine-processors](10-multiprocessors/notes/the-smallest-of-nine-numbers#was-it-a-good-use-of-nine-processors) · converted
+- Sorting, all at the same time → [10-multiprocessors/notes/the-smallest-of-nine-numbers#sorting-all-at-the-same-time](10-multiprocessors/notes/the-smallest-of-nine-numbers#sorting-all-at-the-same-time) · converted
+- Try this → [10-multiprocessors/questions#exercise-8](10-multiprocessors/questions#exercise-8) · converted

@@ -1,0 +1,236 @@
+---
+title: "Text, keys and the screen"
+description: "Which mode reads location 20 for the operand? Direct. The field names a memory cell."
+---
+
+<LearningObjectives items={["Calculate effective addresses", "Evaluate postfix expressions", "Trace a call on the 8086"]} />
+
+<p>The answer 40 is in AX, and nobody has seen it. A screen shows characters and a keyboard sends characters, so before a program can talk to a person it must be able to handle text.</p>
+
+
+### A string, until it runs out
+
+
+<p>A string is an array of bytes, and <code>db</code> stores one byte for each character. Nobody has counted them, so the end is marked with a byte holding 0. <br />This counts the letters of a name stored as <code>Str1</code>, since <code>Name</code> itself is a word the assembler keeps for its own use. Read down the left column, then down the right:</p>
+<pre><code>{"Str1  db  'Naledi', 0       │       je  Done  ; end mark\n      lea bx, Str1  ; the N │       inc cx    ; one more letter\n      mov cx, 0             │       inc bx    ; 1 byte on\nNext: mov al, [bx]          │       jmp Next\n      cmp al, 0             │ Done:"}</code></pre>
+<p>It stops with CX = 6. <code>lea</code>, "load effective address", gives the address and not the contents. <code>jmp</code> always jumps, whatever the flags say.<br />The end mark is the number 0. The <em>character</em> <code>'0'</code> has the code 30 hex, so a string written <code>'Naledi0'</code> has no end mark, and the loop would run on into whatever follows.</p>
+
+
+
+### Asking for the keyboard and the screen
+
+
+<p>A program does not drive the screen itself. It asks with a software interrupt, the trap of <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a>: <code>int&nbsp;21h</code> calls the operating system, DOS, and <code>int&nbsp;10h</code> calls the BIOS, routines built into the machine. Both offer many services, so first put the number of the one you want in AH. The h after a number means hex.</p>
+<table>
+<thead><tr><th>Call</th><th>AH</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td><code>int 21h</code></td><td>01h</td><td>waits for a key, shows it, and leaves its code in AL</td></tr>
+<tr><td><code>int 21h</code></td><td>02h</td><td>shows the character in DL</td></tr>
+<tr><td><code>int 21h</code></td><td>09h</td><td>shows the text that starts at the address in DX, up to a <code>$</code></td></tr>
+<tr><td><code>int 21h</code></td><td>4Ch</td><td>ends the program</td></tr>
+<tr><td><code>int 10h</code></td><td>02h</td><td>moves the cursor to row DH, column DL, on page BH</td></tr>
+<tr><td><code>int 10h</code></td><td>09h</td><td>writes AL at the cursor CX times, in colour BL, on page BH. The cursor stays</td></tr>
+<tr><td><code>int 10h</code></td><td>0Eh</td><td>writes AL on page BH and moves the cursor on</td></tr>
+</tbody>
+</table>
+<p>The text screen has 25 rows of 80 columns, counted from 0. To write five equals signs on row 12 from column 10, move the cursor first and then write. Read down the left column, then down the right:</p>
+<pre><code>{"mov  dh, 12     ; row           │ mov  al, '='    ; the character\nmov  dl, 10     ; column        │ mov  bl, 07h    ; grey on black\nmov  bh, 0      ; page showing  │ mov  cx, 5      ; five times\nmov  ah, 02h                    │ mov  ah, 09h\nint  10h        ; move cursor   │ int  10h        ; write"}</code></pre>
+<p>That fills columns 10 to 14, and the cursor is still at column 10 afterwards.<br />Two details lose marks. Without the quotes, <code>mov&nbsp;al,&nbsp;K</code> asks for something named K and not for the letter. And a colour of 00h is black on black: the characters are there, and nobody can see them.</p>
+
+
+
+### A whole program
+
+
+<p>Every listing so far has been a <em>segment</em>, a few lines from the middle of a program. Exams ask for segments. But type one into an assembler by itself and you get only errors, because it does not know where your data is, where the code begins, or what to do when the last line is reached.</p>
+<p>Here is a complete program, with the frame that goes round every segment in this chapter:</p>
+<pre><code>{"        .model small\n        .stack 100h\n        .data\nMsg     db 'Welcome, Naledi$'\n        .code\nMain:   mov  ax, @data          ; where is our data?\n        mov  ds, ax\n        lea  dx, Msg\n        mov  ah, 09h            ; show text up to the $\n        int  21h\n        mov  ah, 4Ch            ; back to DOS\n        int  21h\n        end  Main"}</code></pre>
+<p>The lines that start with a dot are directives, orders to the assembler like MARIE's <code>ORG</code>. <code>.data</code> and <code>.code</code> say which lines are data and which are instructions. <code>.stack&nbsp;100h</code> sets 256 bytes aside for a stack, which we will need soon.<br /><code>.model&nbsp;small</code> promises that the code and the data are each small enough for one block of memory, and <code>end&nbsp;Main</code> says where to begin.</p>
+<p>The middle does the job. <code>lea</code> puts the address of the text in DX, and service 09h shows characters from there until it meets a <code>$</code>. The last two instructions are this machine's <code>Halt</code>: they hand control back to DOS. Leave them out, and the processor goes on fetching whatever bytes come next and tries to obey them.</p>
+<p>To run any other segment of this chapter, put it in the same frame. Its <code>db</code> and <code>dw</code> lines go under <code>.data</code>. Its instructions go after <code>mov&nbsp;ds,&nbsp;ax</code>, and the two lines of service 4Ch follow them. A label at the very end, such as <code>Done:</code>, then stands just before <code>mov&nbsp;ah,&nbsp;4Ch</code>.<br />If you join two segments, look at the labels first. A label may stand for only one place in a program, so a second <code>Next:</code> needs another name.</p>
+<p>Notice that this service wants a <code>$</code> at the end, while our own loops look for a 0. The mark is an agreement with whoever reads the string, so check who that is. Without the <code>$</code>, the screen fills with rubbish from the memory after the text.</p>
+<p>Two lines are still unexplained, the first two after <code>Main</code>. They are there because an address on this machine is longer than a register.</p>
+
+
+
+### Twenty bits from sixteen
+
+
+<p>BX has 16 bits, so it can name 2<sup>16</sup> = 65 536 bytes. But the 8086 has 20 address lines, enough for 2<sup>20</sup> = 1 048 576 bytes, which is 1 MiB. How can a 16-bit register reach the rest?</p>
+<p>It gets help. A second register says where a block of memory begins, and the address in BX says how far into that block to go. The block is called a segment, which has nothing to do with a "program segment" in an exam question, and the register that marks its start is a <dfn>segment register</dfn>.<br />The segment register has only 16 bits too, so the processor multiplies it by 16 before adding. In hex that is easy: write a 0 after it. With 1234 in the segment register and 0200 in BX:</p>
+<table><tbody><tr><td>the segment, moved one hex digit</td><td>1234 becomes 12340</td></tr><tr><td>add the distance into it</td><td>12340 + 0200 = 12540</td></tr></tbody></table>
+
+
+<div id="fig-x86-segment"><SvgFigure src="sem4/csi251/book" id="fig-x86-segment">Two 16-bit numbers, one digit apart, add up to a 20-bit address. The data may be anywhere in the 1 MiB, and BX only says how far into it to go. (The strip is not to scale.)</SvgFigure></div>
+
+
+<p><a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#fig-x86-segment">the figure</a> is based addressing once more: the base is in a register, and the distance is in the instruction or in another register. It brings the same gift. Load the whole program somewhere else, change the segment registers, and no address inside the program has to change.</p>
+<p>That is what the two lines do. DOS decides where to put the program, so only when it runs does it find out where its data is. <code>@data</code> stands for that number, and it has to go into DS, the segment register for data. An instruction cannot put a constant into DS directly, so the number travels through AX.</p>
+<p>There are four segment registers. CS is for code, DS for data, SS for the stack, and ES is a spare. Each segment can be up to 64 KiB.<br />This segment is only a fixed way of making an address. The segments of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a> have the same name and a table behind them, and do a different job.</p>
+<p>Here are all the registers of the 8086 in one place. You have met most of them, and the stack pointer is coming up soon:</p>
+<table>
+<thead><tr><th>Register</th><th>Usual job</th><th>Register</th><th>Usual job</th></tr></thead>
+<tbody>
+<tr><td>AX</td><td>results, and always used to multiply and divide</td><td>SP</td><td>address of the top of the stack</td></tr>
+<tr><td>BX</td><td>an address, or a distance into a list</td><td>BP</td><td>a fixed point inside the stack</td></tr>
+<tr><td>CX</td><td>counts, and <code>loop</code> uses it</td><td>IP</td><td>the program counter, under another name</td></tr>
+<tr><td>DX</td><td>data, and the second half of a long product</td><td>flags</td><td>ZF, SF, CF, OF and a few more</td></tr>
+<tr><td>SI, DI</td><td>addresses in a list or a string</td><td>CS, DS, SS, ES</td><td>where the segments begin</td></tr>
+</tbody>
+</table>
+
+
+
+### Lines the assembler will refuse
+
+
+<p>The first time you assemble a program of your own, some lines that look sensible will be rejected. Nearly always it is because no such instruction exists: the hardware has no path for it, or the bits have no room for it. These are the usual ones:</p>
+<table>
+<thead><tr><th>You wrote</th><th>The trouble</th><th>Write</th></tr></thead>
+<tbody>
+<tr><td><code>mov [bx], [si]</code></td><td>one instruction may name only one place in memory</td><td><code>mov al, [si]</code><br /><code>mov [bx], al</code></td></tr>
+<tr><td><code>mov ax, [cx]</code></td><td>only BX, SI, DI and BP may stand in the brackets, and BP looks in the stack's segment</td><td><code>mov bx, cx</code><br /><code>mov ax, [bx]</code></td></tr>
+<tr><td><code>mov [bx], 0</code></td><td>a 0 of one byte or of two? Nothing here says</td><td><code>mov byte ptr [bx], 0</code><br />or <code>word ptr</code></td></tr>
+<tr><td><code>mov ax, bl</code></td><td>the two sides have different sizes</td><td><code>mov al, bl</code><br /><code>mov ah, 0</code></td></tr>
+<tr><td><code>mov al, FFh</code></td><td>it starts with a letter, so it is taken for a name</td><td><code>mov al, 0FFh</code></td></tr>
+<tr><td><code>Size db 5</code></td><td>the assembler keeps this word for itself, like <code>Name</code>, <code>Length</code>, <code>Type</code> and <code>Loop</code></td><td><code>Size1 db 5</code></td></tr>
+</tbody>
+</table>
+<p>The third one catches people most often. <code>mov&nbsp;[bx],&nbsp;al</code> needs no such help, because AL is a byte and that settles it.</p>
+<p>One mistake is not refused at all. In <code>mov&nbsp;ax,&nbsp;[0200h]</code> MASM ignores the brackets and loads the number 0200. Give the place a name under <code>.data</code> and write <code>[Total]</code>.</p>
+<p>You may also be told that a jump is out of range. <code>je</code>, <code>loop</code> and the others like them are relative jumps with a single byte for the distance, so they reach 128 bytes back and 127 ahead. <code>jmp</code> reaches much further, so turn the question round and let the short jump hop over a <code>jmp</code>.</p>
+
+
+
+
+
+
+
+<h2 id="section-1">A name across the screen</h2>
+
+
+<div id="ex-x86-long">The kiosk greets its reader. Write a program segment that shows the name stored as <code>Str1&nbsp;db&nbsp;'Thabo',&nbsp;0</code> in capitals on row 10 from column 5, with an empty column after each letter.</div>
+<p>For each character: move the cursor, load the character, stop if it is the end mark, make it a capital if it is lower-case, write it, and go on to the next character and two columns along.</p>
+<p>Then give every value a register, and look for clashes. The screen calls use BH and BL, the two halves of BX, so an address kept in BX would be destroyed. SI is free, so the address goes there.<br />A screen call may also change AL, so load the character <em>after</em> moving the cursor. Read down the left column, then down the right:</p>
+<pre><code>{"      lea si, Str1             │       je  Done\n      mov dh, 10               │       cmp al, 'a'\n      mov dl, 5                │       jb  Show   ; a capital\n      mov bh, 0                │       sub al, 20h\n      mov bl, 07h              │ Show: mov ah, 09h\n      mov cx, 1  ; one copy    │       int 10h    ; write letter\nNext: mov ah, 02h              │       inc si     ; 1 byte on\n      int 10h    ; move cursor │       add dl, 2  ; 2 columns on\n      mov al, [si]             │       jmp Next\n      cmp al, 0                │ Done:"}</code></pre>
+<p>One column of the trace is one turn of the loop:</p>
+<table>
+<thead><tr><th>Turn</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead>
+<tbody>
+<tr><td>AL loaded</td><td>54 T</td><td>68 h</td><td>61 a</td><td>62 b</td><td>6F o</td><td>00</td></tr>
+<tr><td>below 'a' (61)?</td><td>yes</td><td>no</td><td>no</td><td>no</td><td>no</td><td>ends</td></tr>
+<tr><td>AL written</td><td>54 T</td><td>48 H</td><td>41 A</td><td>42 B</td><td>4F O</td><td></td></tr>
+<tr><td>column, DL</td><td>5</td><td>7</td><td>9</td><td>11</td><td>13</td><td>15</td></tr>
+</tbody>
+</table>
+<p>Check the third turn: 'a' is exactly on the boundary. With <code>jbe</code>, "below or equal", it would have stayed small.</p>
+<p>On the screen the row looks like <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#fig-x86-screen">the figure</a>. When the sixth turn finds the end mark, the cursor has already moved to column 15 and nothing is written there.</p>
+
+
+<div id="fig-x86-screen"><SvgFigure src="sem4/csi251/book" id="fig-x86-screen">Row 10 of the screen when the loop has finished. The program wrote the letters and moved over the empty columns without writing.</SvgFigure></div>
+
+
+
+
+
+### One bit makes a capital
+
+
+<p>Three lines of that loop decide whether a letter is small and then take away 20 hex. <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a> pointed out that the two forms of a letter differ in a single bit. So there is no need to ask. Switch that bit off in every letter, and a capital, which has it off already, stays as it is.</p>
+<p>An AND does it, with a pattern that has 0 in that place and 1 everywhere else. Take the h of Thabo:</p>
+<pre><code>{"       0110 1000     68     h\n   AND 1101 1111     DF\n       ─────────\n       0100 1000     48     H"}</code></pre>
+<p>On the 8086 that is <code>and&nbsp;al,&nbsp;0DFh</code>, one instruction in place of the <code>cmp</code>, the <code>jb</code> and the <code>sub</code>. The T, 54, comes out as 54.<br />It has a price. It also changes things that are not letters: a full stop, 2E, becomes 0E, and a space becomes 0. The longer version leaves both alone. Use the short one when you know that only letters will come.</p>
+<p>The other gates and the shifts of <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a> are instructions too, and each has a job that turns up again and again:</p>
+<table>
+<thead><tr><th>Instruction</th><th>What it is used for</th><th>For example</th></tr></thead>
+<tbody>
+<tr><td><code>or  al, 20h</code></td><td>switch a bit on: a capital becomes small</td><td>41 (A) becomes 61 (a)</td></tr>
+<tr><td><code>and al, 0Fh</code></td><td>keep the last four bits: a digit's character becomes its number</td><td>37 ('7') becomes 07</td></tr>
+<tr><td><code>xor ax, ax</code></td><td>clear a register, since every bit is compared with itself</td><td>AX becomes 0</td></tr>
+<tr><td><code>shl bx, 1</code></td><td>one place left: double it</td><td>5 becomes 10</td></tr>
+<tr><td><code>shr bx, 1</code></td><td>one place right: halve an unsigned number</td><td>160 becomes 80</td></tr>
+<tr><td><code>test al, 1</code></td><td>an AND that only sets the flags, as <code>cmp</code> is a subtraction that does</td><td>ZF = 1 if the last bit is 0</td></tr>
+</tbody>
+</table>
+<p>To shift by more than one place, the 8086 wants the number of places in CL: <code>mov&nbsp;cl,&nbsp;3</code> and then <code>shl&nbsp;bx,&nbsp;cl</code> multiplies BX by 8.</p>
+<details><summary><p>How can a program find out whether the number in AX is odd, without dividing?</p>
+</summary>The last bit is worth 1 and all the others are even, so a number is odd exactly when that bit is 1. <code>test&nbsp;ax,&nbsp;1</code> keeps only that bit. If the result is not zero the number is odd, so follow it with <code>jne&nbsp;Odd</code>.</details>
+
+
+
+
+
+
+<h2 id="section-2">Numbers in and out</h2>
+
+
+<p>The four branches add up to 186, and that number is in AX. How do you show it? Service 02h shows one character, and 186 is not a character. Send the byte to the screen as it is, and DOS shows whatever symbol has the code 186, a piece of a double line used for drawing boxes.</p>
+<p><a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a> gave the cure: separate the decimal digits, and add 30 hex to each. With 19 we could do that on paper. For a program, it has to become a loop.</p>
+
+
+
+### The digits come out backwards
+
+
+<p>How do you get the digits of a number? Divide by 10. The remainder is the last digit, and the quotient is everything in front of it:</p>
+<table><tbody><tr><td>186 ÷ 10</td><td>18 remainder 6</td></tr><tr><td>18 ÷ 10</td><td>1 remainder 8</td></tr><tr><td>1 ÷ 10</td><td>0 remainder 1</td></tr></tbody></table>
+<p>One turn of the loop divides once, and the loop ends when the quotient is 0, because there is nothing in front any more. But the digits arrive as 6, 8, 1, and the screen needs 1, 8, 6. We cannot show the first one until the last one has been found.</p>
+<p>Something has to hold them and give them back in the opposite order, and you know a thing that does. A pile of plates returns the last one first. The 8086 has a stack of its own in memory, the one that <code>.stack</code> made room for, and SP holds the address of its top.<br /><code>push&nbsp;dx</code> takes 2 from SP and stores DX there. <code>pop&nbsp;dx</code> loads DX from there and adds 2 to SP. Both work on whole words only, so <code>push&nbsp;al</code> does not exist.</p>
+
+
+<div id="fig-x86-digits"><SvgFigure src="sem4/csi251/book" id="fig-x86-digits">The first loop pushes the remainders from left to right. The second takes them off the top, and the number comes out the right way round.</SvgFigure></div>
+
+
+<p><a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/text-keys-and-the-screen#fig-x86-digits">the figure</a> is the whole plan: one loop that divides and pushes, and one that pops and shows. The second has to know how many digits there are, so the first counts them in CX. That is the register <code>loop</code> will want.</p>
+<p>Now the division itself. <code>div&nbsp;bx</code> does not divide AX. It divides a number twice as long, with its upper half in DX and its lower half in AX. We write that pair as DX:AX. The quotient goes to AX and the remainder to DX.</p>
+<p>So AX is ready for the next division by itself, and DX is not: it holds the remainder. It must be cleared before <em>every</em> division.</p>
+<pre><code>{"       mov  bx, 10\n       mov  cx, 0               ; digits so far\nSplit: mov  dx, 0               ; DX:AX is what gets divided\n       div  bx                  ; AX = quotient, DX = remainder\n       push dx                  ; keep the digit\n       inc  cx\n       cmp  ax, 0\n       jne  Split\nPrint: pop  dx                  ; newest digit first\n       add  dl, '0'             ; 6 becomes '6'\n       mov  ah, 02h\n       int  21h\n       loop Print"}</code></pre>
+<p>Start with 186 in AX and 0100 in SP, which is where <code>.stack&nbsp;100h</code> leaves it. Here is the first loop, at the end of each turn:</p>
+<table>
+<thead><tr><th>Turn</th><th>AX</th><th>DX pushed</th><th>CX</th><th>SP</th><th>Stack, newest first</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>18</td><td>6</td><td>1</td><td>00FE</td><td>6</td></tr>
+<tr><td>2</td><td>1</td><td>8</td><td>2</td><td>00FC</td><td>8, 6</td></tr>
+<tr><td>3</td><td>0</td><td>1</td><td>3</td><td>00FA</td><td>1, 8, 6</td></tr>
+</tbody>
+</table>
+<p>Then three pops show 1, 8 and 6, and SP is back at 0100. Check the edges as you would on MARIE. The test is at the bottom, so the number 0 is divided once and shows one digit, 0. The largest word, 65&nbsp;535, gives five.</p>
+<p>Multiplying has the same shape. A product can be twice as wide as the numbers multiplied, so <code>mul&nbsp;bx</code> works out AX × BX and puts the answer in DX:AX. For a small product DX becomes 0, and anything you had there is gone.<br />With a byte, <code>mul&nbsp;bl</code> leaves AL × BL in AX. Neither instruction accepts a constant: <code>mul&nbsp;10</code> will not assemble, so the 10 has to go into a register first.</p>
+
+
+
+### The digits go in forwards
+
+
+<p>The keyboard sets the same puzzle the other way round. The librarian types 1, 8, 6 and then Enter. Three characters arrive, and the program wants one number.</p>
+<p>When the 1 has arrived, the number so far is 1. Then comes the 8, and the 1 turns out to have been a ten. So multiply what you have by 10 and add the new digit:</p>
+<table><tbody><tr><td>1 arrives</td><td>0 × 10 + 1 = 1</td></tr><tr><td>8 arrives</td><td>1 × 10 + 8 = 18</td></tr><tr><td>6 arrives</td><td>18 × 10 + 6 = 186</td></tr></tbody></table>
+<p>No stack is needed, because the digits come in the order we want them. One value is remembered from turn to turn, the number so far, and it starts at 0. The loop ends on Enter, whose code is 0D hex. That could be the very first key, so test for it before using the key.</p>
+<p>The registers need thought. The key arrives in AL, and <code>mul</code> insists on having one of its numbers in AX, so the digit must get out of the way first. <code>mul</code> will overwrite DX as well. That leaves BX for the number so far and CX for the digit:</p>
+<pre><code>{"       mov  bx, 0               ; the number so far\nKey:   mov  ah, 01h\n       int  21h                 ; key in AL\n       cmp  al, 0Dh             ; the Enter key?\n       je   Done\n       sub  al, '0'             ; '8' becomes 8\n       mov  cl, al\n       mov  ch, 0               ; CX = the digit, in 16 bits\n       mov  ax, 10\n       mul  bx                  ; AX = 10 x the number so far\n       add  ax, cx\n       mov  bx, ax\n       jmp  Key\nDone:                           ; the number is in BX"}</code></pre>
+<table>
+<thead><tr><th>Key</th><th>AL from the keyboard</th><th>CX</th><th>AX after <code>mul</code></th><th>BX at the end</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>31</td><td>1</td><td>0</td><td>1</td></tr>
+<tr><td>8</td><td>38</td><td>8</td><td>10</td><td>18</td></tr>
+<tr><td>6</td><td>36</td><td>6</td><td>180</td><td><strong>186</strong></td></tr>
+<tr><td>Enter</td><td>0D</td><td></td><td></td><td>186, and it stops</td></tr>
+</tbody>
+</table>
+<p>This program trusts the person typing. A letter would be treated as a digit and give nonsense. A careful version would compare AL with <code>'0'</code> and <code>'9'</code> and ignore anything outside.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Which mode reads location 20 for the operand? Direct. The field names a memory cell.</Callout>
+
+## Summary
+
+<Callout type="key">Direct. The field names a memory cell. 212. Both values contribute to the effective address. 600. The pointer contents become the address.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which mode reads location 20 for the operand?"}>Direct. The field names a memory cell.</CheckQuestion>
+<CheckQuestion question={"Base 200 plus displacement 12 reaches which address?"}>212. Both values contribute to the effective address.</CheckQuestion>
+<CheckQuestion question={"A pointer at 212 holds 600. Where does one indirection lead?"}>600. The pointer contents become the address.</CheckQuestion>
+</CheckQuestions>

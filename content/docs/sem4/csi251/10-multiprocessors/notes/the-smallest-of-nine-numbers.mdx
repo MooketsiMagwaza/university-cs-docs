@@ -1,0 +1,104 @@
+---
+title: "The smallest of nine numbers"
+description: "A 60 second job takes 10 seconds on eight workers. What is its speedup? 6. Sixty divided by ten gives six."
+---
+
+<LearningObjectives items={["Classify a parallel workload", "Trace two updates to shared data", "Calculate parallel efficiency"]} />
+
+<p>Nine processors each hold one number, and can talk only to their neighbours. Which number is the smallest?</p>
+<p>Put them in a line first, which papers call a <dfn>linear array</dfn>. Passing the smallest so far from one end to the other takes 8 steps, but both ends can start at once and meet in the middle.<br />Each processor receives a number and passes on the smaller of that and its own. This is the upper half of <a href="/docs/sem4/csi251/10-multiprocessors/notes/the-smallest-of-nine-numbers#fig-mu-min">the figure</a>.</p>
+<p>From the left, 27 meets 12, so 12 travels on, past 44 and 31. From the right, 23 is beaten by nobody until it meets 8.<br />In round 4 the middle processor receives 12 and 8, compares them with its own 19, and keeps <strong>8</strong>. No method could be quicker, because the end values are 4 links from the middle.</p>
+<p>Now the mesh. In round 1 the left and right columns send inwards, and the middle column keeps the smallest of each row: 12, 19 and 8. <br />In round 2 the top and bottom of that column send to the centre, and the answer is 8 again, in 2 rounds in place of 4.</p>
+
+
+<div id="fig-mu-min"><SvgFigure src="sem4/csi251/book" id="fig-mu-min">The same nine numbers on a line and on a mesh. Above each level arrow is its round, and below it, on the line, the value it carries. Beside each upright arrow, the round is on the left and the value on the right.</SvgFigure></div>
+
+
+
+
+
+### Was it a good use of nine processors?
+
+
+<p>Let one comparison take one unit of time, and let sending be free. One processor holding all nine numbers needs 8 units.<br />On the line, rounds 1 to 3 take one unit each, and round 4 takes two, because the middle has two numbers to compare with its own:</p>
+<table><tbody><tr><td>line</td><td>3 + 2 = 5 units, speedup 8 ÷ 5 = 1.6, efficiency 1.6 ÷ 9 = 18%</td></tr><tr><td>mesh</td><td>2 + 2 = 4 units, speedup 8 ÷ 4 = 2, efficiency 2 ÷ 9 = 22%</td></tr></tbody></table>
+<p>That is poor, because each processor is used once and is then idle. Real sending would make it worse.<br />The fault lies in the tiny job. Give each processor 1000 numbers, and it first finds its own smallest with 999 comparisons and no messages. The line then takes 999 + 5 = 1004 units against 8999, an efficiency of over 99%.</p>
+<p>Both machines are scalable, because the cost grows in a straight line, with one or two links for each new processor. The rounds grow too. For 121 processors they are 60 on a line and 10 on an 11 × 11 mesh.<br />Both are easy to program, since every processor runs the same short program. But they are not very flexible, as they suit only work between neighbours.</p>
+
+
+
+### Sorting, all at the same time
+
+
+<p>Finding the smallest number used each processor once. Can the line do a job that keeps them all busy? Put the first six numbers on six processors, and ask for them in order, with the smallest on the left.</p>
+<p>Nobody can see the whole line, so let neighbours work in pairs. Each pair compares its two numbers, and if the larger one is on the left, they swap. In the first round the pairs are 1 and 2, 3 and 4, 5 and 6. All three pairs can work at once, because no processor is in two of them.<br />In the second round the pairs shift by one place: 2 and 3, 4 and 5, while the two at the ends wait. Then the first pairs again, and so on, as in <a href="/docs/sem4/csi251/10-multiprocessors/notes/the-smallest-of-nine-numbers#fig-mu-sort">the figure</a>.</p>
+
+
+<div id="fig-mu-sort"><SvgFigure src="sem4/csi251/book" id="fig-mu-sort">Each bracket is one comparison, and blue marks the pairs that were swapped. The 8 starts at the wrong end and walks home, one place a round.</SvgFigure></div>
+
+
+<p>Watch the 8. It starts in the last place and must reach the first, 5 places away, and it moves one place in every round. That is why a few rounds cannot be enough.<br />Six rounds always are, however badly the numbers start, and in general <em>n</em> rounds sort <em>n</em> numbers. Here the fifth already did it, and the sixth found nothing to change. But no processor can see that, so all the rounds are carried out.</p>
+<p>One processor that compares neighbours in the same way needs up to 5 + 4 + 3 + 2 + 1 = 15 comparisons for six numbers. The line takes 6 rounds of one comparison each, again with free messages:</p>
+<table><tbody><tr><td>speedup</td><td>15 ÷ 6 = 2.5</td></tr><tr><td>efficiency</td><td>2.5 ÷ 6 = 42%</td></tr></tbody></table>
+<p>Papers ask whether parallel sorting suits SIMD or MIMD, and now you can see the answer. In each round every pair does the same thing in the same step, "compare, and swap if needed", on different numbers. One control unit could give that order to all of them, so this is SIMD.<br />The small difference between swapping and not swapping is the switched-off ALU from the start of the chapter.</p>
+<p>Now give each processor a thousand numbers in place of one. Each first sorts its own thousand, and takes whatever path its own numbers ask for, so no common order fits. After that neighbours merge their lists. That is MIMD. So the answer follows the size of the pieces: fine grains suit SIMD, and coarse ones MIMD.</p>
+
+
+
+
+
+<h2 id="section-1">Fitting the machine to the work</h2>
+
+
+<p>What decides the right machine for a job? Two things about the job.<br />One is its <strong>parallelism</strong>: how much there is, and which kind. Brightening a picture is one operation on every dot, which asks for SIMD. Serving a library's readers is many separate tasks, which asks for MIMD.<br />Sorting showed that one job can ask for either, depending on how large the pieces are.</p>
+<p>The other is its <strong>communication pattern</strong>: who needs whose results, and how often. That chooses the network and the memory. <br />In a weather forecast each square of the map needs only the squares beside it, so a mesh with distributed memory fits. The library's tasks all change the same records, so shared memory is easier.</p>
+
+
+<h2 id="section-2">One report on sixteen processors</h2>
+
+
+<div id="ex-mu-long">The national library wants the most overdue of 12 million loans. One processor needs 1 s to prepare, then 2 µs for each loan. A 4 × 4 mesh of 16 processors, each with its own memory, can share the checking. Sending the loans out and collecting the answers takes 0.5 s. (a) Find the speedup and efficiency. (b) Would 64 processors be better, if messages take four times as long? (c) Why not use shared memory, with one "worst so far" that every processor updates?</div>
+<p>The checking takes 12 million × 2 µs = 24 s, so one processor needs 25 s. Preparing cannot be shared, so the speedup can never reach 25.</p>
+<p>Now add up the three parts each time:</p>
+<table><tbody><tr><td>(a) 16 processors</td><td>1 + 24 ÷ 16 + 0.5 = 3 s</td></tr><tr><td>speedup and efficiency</td><td>25 ÷ 3 = 8.33, and 8.33 ÷ 16 = 52%</td></tr><tr><td>(b) 64 processors</td><td>1 + 24 ÷ 64 + 4 × 0.5 = 3.375 s</td></tr><tr><td>speedup and efficiency</td><td>25 ÷ 3.375 = 7.41, and 7.41 ÷ 64 = 12%</td></tr></tbody></table>
+<p>With 64 the shares shrink by 1.1 s and the messages grow by 1.5 s, so four times the machine is slower.</p>
+<p>In (c), an update of "worst so far" could be lost. A lock would prevent that, but processors would queue for it, up to 12 million times.<br />Let each keep a worst of its own, and combine the 16 answers at the end.</p>
+
+
+
+<h2 id="section-3">One more scan</h2>
+
+
+<p>You put a library book under the scanner. It beeps, and the 18 becomes 19. It is the same second as on the first page, and now you can see inside it.</p>
+<p>The scanner's controller set a bit and raised an interrupt. The processor finished its instruction, saved its place, and found the handler's address in a table. It fetched the next instruction from a cache, while the two ahead were still being decoded and carried out.</p>
+<p>One of those was a load. Its page number became a frame number, its tag was compared, and 0001 0010 came back to a register. The ALU made it 0001 0011.<br />A lock kept the back door waiting for a moment. Every other cache dropped its copy, and then the store changed this one and set its dirty bit. Later a controller will carry the record to the drives, where parity protects it.</p>
+<p>Then 19 went to a register that is really a display. Every one of those steps is there because something was once too slow, too small or wrong.<br />The hand counter from the beginning can still turn 18 into 19 without any of this. But it can only ever count. Now you know what the rest is for. There is another book on the desk.</p>
+
+## Common mistakes
+
+<Callout type="mistake">A 60 second job takes 10 seconds on eight workers. What is its speedup? 6. Sixty divided by ten gives six.</Callout>
+
+## Summary
+
+<Callout type="key">
+
+<ul>
+<li>Heat stopped the single processor from growing. Flynn sorts machines by instruction streams and data streams: SISD, SIMD, MISD, MIMD. A GPU is SIMD at work, and an <em>if</em> makes it do both branches. MIMD hides very different machines in one box.</li>
+<li>Shared memory is easy to program, and needs coherent caches and locks. Coherence cures stale copies. Locks cure lost updates.</li>
+<li>A block in a cache is modified, exclusive, shared or invalid. Only M and E may be written without telling anybody first. Snooping needs a bus on which all hear everything. A directory keeps a list and tells only those with a copy.</li>
+<li>A bus carries one item at a time. A crossbar never blocks and needs <em>n</em><sup>2</sup> switches. A multistage network needs fewer, and may block. Both are dynamic. In an omega network, shuffle the wire's number, replace its last bit by the next bit of the destination, and repeat.</li>
+<li>Lines, rings, stars, trees, meshes, tori and hypercubes are static. Judge them by their links and their diameter. A hypercube of 2<sup><em>d</em></sup> processors has diameter <em>d</em>, and needs <em>d</em> links at each one. A mesh never needs more than 4.</li>
+<li>With distributed memory, processors send messages: few and large ones, because the start costs most.</li>
+<li>Efficiency = speedup ÷ processors. Work that must be done in order, unequal shares and communication keep it below 100%. Even with free messages, speedup stays below 1 ÷ (1 − <em>f</em>). Pieces that are too large wait for each other, and pieces that are too small drown in messages.</li>
+</ul>
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"A 60 second job takes 10 seconds on eight workers. What is its speedup?"}>6. Sixty divided by ten gives six.</CheckQuestion>
+<CheckQuestion question={"What is the efficiency for that sixfold gain on eight workers?"}>0.75. Divide speedup by the worker count.</CheckQuestion>
+<CheckQuestion question={"If one fifth is serial, what is the speedup ceiling?"}>5×. The fixed fifth remains even with unlimited workers.</CheckQuestion>
+<CheckQuestion question={"What speedup results with four workers and a serial fraction of one fifth?"}>2.5×. One fifth plus four fifths divided by four leaves two fifths.</CheckQuestion>
+</CheckQuestions>

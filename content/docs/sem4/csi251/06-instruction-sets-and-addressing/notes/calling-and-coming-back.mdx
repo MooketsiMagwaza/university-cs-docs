@@ -1,0 +1,177 @@
+---
+title: "Calling and coming back"
+description: "Which 8086 register pair makes up AX? AH and AL. These are the high and low accumulator bytes."
+---
+
+<LearningObjectives items={["Calculate effective addresses", "Evaluate postfix expressions", "Trace a call on the 8086"]} />
+
+<p>Showing a number and reading one are jobs for almost every program, and nobody wants to write those lines out each time. They should be subroutines. In <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> a subroutine had one word to remember its way back, and here it has a stack.</p>
+<p><code>call&nbsp;Show</code> pushes the address of the next instruction and jumps to Show. <code>ret</code> pops an address into IP, the program counter of the 8086. These are the <code>Call</code> and <code>Return</code> that we invented for MARIE, and on this machine they are real.</p>
+<p>To turn the two listings into subroutines, put the labels <code>Show:</code> and <code>Read:</code> on their first lines and <code>ret</code> at the end. Show takes its number in AX. Read gives its number back in BX.<br />Both change AX, BX, CX and DX, so keep nothing else there across a call. Show now begins and ends like this:</p>
+<pre><code>{"Show:  mov  bx, 10\n       mov  cx, 0\n       ; ... the other lines as before ...\n       loop Print\n       ret"}</code></pre>
+<p>From now on we only write <code>call&nbsp;Show</code> and <code>call&nbsp;Read</code>.</p>
+
+
+
+### What the caller may count on
+
+
+<p>Three books are 3, 0 and 2 days late, at P4 a day. In <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> this took a loop inside a loop. With <code>mul</code> and a subroutine it is shorter: for each book, call Fine, which turns days into pula, and add the result to a total.</p>
+<p>First the contract. The days go in through AX, and the fine comes back in AX. And what else may change?<br /><code>mul</code> will overwrite DX. If Fine keeps quiet about that, one day a caller with something important in DX will lose it, far from the line that did the damage. So Fine saves DX on the stack when it starts, and takes it back before it returns.</p>
+<pre><code>{"Late   dw 3, 0, 2\n       mov  bx, 0               ; distance along the list\n       mov  cx, 3               ; books\n       mov  di, 0               ; total fine\nNext:  mov  ax, [Late+bx]       ; parameter: days late\n       call Fine\n       add  di, ax              ; the result comes back in AX\n       add  bx, 2\n       loop Next\n       mov  ah, 4Ch\n       int  21h\nFine:  push dx                  ; mul will change DX\n       mov  dx, 4               ; P4 a day\n       mul  dx\n       pop  dx\n       ret"}</code></pre>
+<p>The main program uses BX, CX and DI for itself, and Fine touches none of them. DI goes 12, 12, 20, so the bill is P20. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/calling-and-coming-back#fig-x86-fine">the figure</a> follows the stack through the first call, with the instructions placed from 0200 hex and 1234 in DX beforehand.<br />It is drawn by address, so this pile hangs downwards: the newest value is at the bottom, where the addresses are lowest.</p>
+
+
+<div id="fig-x86-fine"><SvgFigure src="sem4/csi251/book" id="fig-x86-fine">The stack during one call. The return address goes on first and comes off last, so DX has to be taken off before <code>ret</code>.</SvgFigure></div>
+
+
+<p>Return addresses and saved values share one pile, and nothing marks which is which. <code>ret</code> takes whatever is on top and jumps there. Forget the <code>pop</code>, and it would take 1234, the saved DX, and go on from address 1234.<br />That gives two rules. Have as many pops as pushes before <code>ret</code>, and pop in the opposite order to the pushes. After <code>push&nbsp;ax</code> and <code>push&nbsp;dx</code> come <code>pop&nbsp;dx</code> and <code>pop&nbsp;ax</code>.</p>
+<p>The end of the main program matters as well. Without service 4Ch, the processor would walk on into Fine, and its <code>ret</code> would pop an address that no call has pushed.</p>
+
+
+
+### A subroutine that calls itself
+
+
+<p><a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> tried recursion on MARIE, and the second call destroyed the first one's way back. Try again, with something that also has a value to remember.<br />Add up 1 + 2 + 3 by saying: the sum up to 3 is 3 plus the sum up to 2. And the sum up to 0 is 0, or it would never end.</p>
+<p>Each call has its own number. The number is needed <em>after</em> the inner call has come back, and by then AX has been changed by that call. So each call pushes its number first and pops it afterwards. The total grows in DX:</p>
+<pre><code>{"       mov  dx, 0\n       mov  ax, 3\n       call Sum\n       mov  ah, 4Ch\n       int  21h\nSum:   cmp  ax, 0\n       je   Back                ; nothing to add\n       push ax                  ; this call's own number\n       dec  ax                  ; take 1 away\n       call Sum                 ; the sum of the smaller ones\n       pop  ax                  ; our number again\n       add  dx, ax\nBack:  ret"}</code></pre>
+<p>Put the program at 0200. The main call then returns to 0209 and the inner one to 0217, the address of <code>pop&nbsp;ax</code>. With SP at 0100 to start with, the stack grows and shrinks like this:</p>
+<table>
+<thead><tr><th>Just done</th><th>AX</th><th>DX</th><th>SP</th><th>Stack, oldest first</th></tr></thead>
+<tbody>
+<tr><td><code>call</code> in the main part</td><td>3</td><td>0</td><td>00FE</td><td>0209</td></tr>
+<tr><td><code>push</code>, <code>dec</code>, <code>call</code></td><td>2</td><td>0</td><td>00FA</td><td>0209, 3, 0217</td></tr>
+<tr><td><code>push</code>, <code>dec</code>, <code>call</code></td><td>1</td><td>0</td><td>00F6</td><td>0209, 3, 0217, 2, 0217</td></tr>
+<tr><td><code>push</code>, <code>dec</code>, <code>call</code></td><td>0</td><td>0</td><td>00F2</td><td>0209, 3, 0217, 2, 0217, 1, 0217</td></tr>
+<tr><td><code>ret</code>, with AX = 0</td><td>0</td><td>0</td><td>00F4</td><td>0209, 3, 0217, 2, 0217, 1</td></tr>
+<tr><td><code>pop</code>, <code>add</code>, <code>ret</code></td><td>1</td><td>1</td><td>00F8</td><td>0209, 3, 0217, 2</td></tr>
+<tr><td><code>pop</code>, <code>add</code>, <code>ret</code></td><td>2</td><td>3</td><td>00FC</td><td>0209, 3</td></tr>
+<tr><td><code>pop</code>, <code>add</code>, <code>ret</code></td><td>3</td><td>6</td><td>0100</td><td>empty</td></tr>
+</tbody>
+</table>
+<p>DX ends at 6. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/calling-and-coming-back#fig-x86-stack">the figure</a> shows the fourth row as it lies in memory, with four calls open at once.</p>
+
+
+<div id="fig-x86-stack"><SvgFigure src="sem4/csi251/book" id="fig-x86-stack">The stack at its deepest. Every open call has its own line for the way back, and 0217 stands there three times.</SvgFigure></div>
+
+
+<p>Compare this with location 102 in <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>, the only place that <code>Down</code> had. There the second return address was written over the first. Here it has been written <em>below</em> the first, and nothing is lost.<br />The price is memory: 4 bytes for every number, and 2 for the first call. Adding up to 64 would need 258, more than the 256 bytes that <code>.stack</code> set aside.</p>
+
+
+
+### Two loops that both want CX
+
+
+<p>The librarian would like a picture: one row of stars for each branch, as long as its number of loans, 3, 5 and 2. That is a loop inside a loop, as in <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>. The outer one counts rows and the inner one counts stars.</p>
+<p>But <code>loop</code> always counts in CX, and both loops want it. The inner count starts again for every row, so it must be set inside the outer loop. The outer count has to survive, and the stack will look after it: push it when a row starts, and pop it when the row is finished.<br />To begin a new line, send two characters, 0D, which moves to the left edge, and 0A, which moves one line down.</p>
+<pre><code>{"Loans  db 3, 5, 2\n       lea  si, Loans\n       mov  cx, 3               ; three rows\nRow:   push cx                  ; keep the row count\n       mov  cl, [si]\n       mov  ch, 0               ; CX = stars in this row\nStar:  mov  dl, '&#42;'\n       mov  ah, 02h\n       int  21h\n       loop Star\n       mov  dl, 0Dh             ; back to the left edge\n       int  21h\n       mov  dl, 0Ah             ; down one line\n       int  21h\n       inc  si                  ; the next branch, a byte on\n       pop  cx                  ; the row count again\n       loop Row"}</code></pre>
+<p>Look at CX each time a row starts and each time it ends. It is the quickest way to check two loops that share a register:</p>
+<table>
+<thead><tr><th>Row</th><th>CX pushed</th><th>CX for the stars</th><th>On the screen</th><th>CX after <code>pop</code></th><th><code>loop Row</code> makes it</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>3</td><td>3</td><td><code>&#42;&#42;&#42;</code></td><td>3</td><td>2, jump</td></tr>
+<tr><td>2</td><td>2</td><td>5</td><td><code>&#42;&#42;&#42;&#42;&#42;</code></td><td>2</td><td>1, jump</td></tr>
+<tr><td>3</td><td>1</td><td>2</td><td><code>&#42;&#42;</code></td><td>1</td><td>0, go on</td></tr>
+</tbody>
+</table>
+<Callout type="caution" title="A loop of no turns">Give this program a branch with 0 loans and the row gets 65 536 stars. <code>loop</code> takes 1 away <em>before</em> it tests, so CX goes from 0 to FFFF and has a long way to fall. If a count can be 0, put <code>jcxz&nbsp;Skip</code>, "jump if CX is zero", in front of the loop, with the label <code>Skip</code> just after it. This is the rule from MARIE: test at the top if there may be nothing to do.</Callout>
+
+
+
+### Putting the week in order
+
+
+<p>One more job needs a loop inside a loop. The librarian wants the week's loans in order, smallest first: 20, 35, 30, 40, 27 has to become 20, 27, 30, 35, 40, in the same five places.</p>
+<p>The processor sees two values at a time, so ask what can be done with two. Compare a number with its neighbour, and if they are the wrong way round, exchange them. Then move one place on. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/calling-and-coming-back#fig-x86-sort">the figure</a> goes once along the list.</p>
+
+
+<div id="fig-x86-sort"><SvgFigure src="sem4/csi251/book" id="fig-x86-sort">One pass along the list. Whatever is the largest gets picked up and carried to the end.</SvgFigure></div>
+
+
+<p>After one pass the list is not in order, but the largest value is certainly last. A second pass brings the next largest to the place before it. With five values, four passes are enough, because when four are in their places the fifth has nowhere else to be.</p>
+<p>That gives the plan. The outer loop counts passes, 4. The inner loop walks along the pairs. How many pairs?<br />On the first pass 4, and then one fewer each time, since the end is already in order. The outer count goes 4, 3, 2, 1, so it is exactly the starting value that the inner loop needs, and CX can be left as it is after the <code>push</code>.</p>
+<pre><code>{"Loans  dw 20, 35, 30, 40, 27\n       mov  cx, 4               ; passes\nPass:  push cx                  ; CX is needed inside\n       mov  bx, 0\nPair:  mov  ax, [Loans+bx]\n       cmp  ax, [Loans+bx+2]    ; compare with its neighbour\n       jbe  Good                ; already in order\n       xchg ax, [Loans+bx+2]    ; swap the two\n       mov  [Loans+bx], ax\nGood:  add  bx, 2\n       loop Pair\n       pop  cx\n       loop Pass"}</code></pre>
+<p><code>[Loans+bx+2]</code> adds three pieces: where the list starts, how far along we are, and 2 more for the neighbour. <code>xchg</code> exchanges a register with a place in memory. The larger number goes out to the neighbour's place and the smaller one comes back in AX, ready to be stored in the first place.</p>
+<table>
+<thead><tr><th>After pass</th><th>The list</th><th>Comparisons made</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>20, 30, 35, 27, <strong>40</strong></td><td>4</td></tr>
+<tr><td>2</td><td>20, 30, 27, <strong>35, 40</strong></td><td>3</td></tr>
+<tr><td>3</td><td>20, 27, <strong>30, 35, 40</strong></td><td>2</td></tr>
+<tr><td>4</td><td><strong>20, 27, 30, 35, 40</strong></td><td>1</td></tr>
+</tbody>
+</table>
+<p>That is 10 comparisons for five values. This method is called <dfn>bubble sort</dfn>, because large values rise to the end a step at a time. It is slow for long lists: 1000 values need 999 + 998 + ... + 1, which is 499 500. For five it is short and easy to get right.</p>
+<details><summary><p>What would happen if the first line set CX to 5 and not to 4?</p>
+</summary>The first pass would make five comparisons, and the fifth compares 40 with the word <em>after</em> the list, at a distance of 10. If that word happens to be smaller than 40, the program swaps it in. One of the loans is lost, and something that was not yours has been overwritten. Five values have only four pairs of neighbours.</details>
+
+
+
+
+
+
+
+
+<h2 id="section-1">From a sentence to a program</h2>
+
+
+<div id="ex-x86-bill">At the desk, the librarian types how many days late each returned book is, and presses Enter after each. Typing 0 means that there are no more. The program then shows the bill, at P4 a day. Write the whole program.</div>
+<p>This is the hardest kind of question, because nothing is given except the sentence. Leave the 8086 alone for a moment and ask the four questions from <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>.</p>
+<p>What must be remembered from one book to the next? Only the days so far. The fine is 4 times the days, and 3 × 4 + 2 × 4 is the same as (3 + 2) × 4, so add up the days and multiply once at the end.</p>
+<p>What does it hold at the start? 0. What does one turn do? It asks, reads a number and adds it on. What ends it? The number 0, which must not be missed if it comes first, so test after reading and before adding.</p>
+<p>Now divide the work. Reading a number and showing a number are written already. Starting a new line will be needed after every answer, because Enter only takes the cursor back to the left edge, so that becomes a small subroutine, Line. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/calling-and-coming-back#fig-x86-bill">the figure</a> shows who does what, and which register carries the value.</p>
+
+
+<div id="fig-x86-bill"><SvgFigure src="sem4/csi251/book" id="fig-x86-bill">The main part only asks, adds and multiplies. Each subroutine does one job, and the blue labels are the contracts.</SvgFigure></div>
+
+
+<p>The last decision is where to keep the total. Read uses AX, BX, CX and DX, and so does Show. The total has to survive every call to Read, so none of those four will do. SI and DI are never touched, so the total goes in DI.<br />With that settled, the main part can be written straight down the page:</p>
+<pre><code>{"        .model small\n        .stack 100h\n        .data\nAsk     db 'Days late (0 ends): $'\nBill    db 'To pay: P$'\n        .code\nMain:   mov  ax, @data\n        mov  ds, ax\n        mov  di, 0              ; total days so far\nBook:   lea  dx, Ask\n        mov  ah, 09h\n        int  21h\n        call Read               ; days late come back in BX\n        call Line\n        cmp  bx, 0\n        je   Total\n        add  di, bx\n        jmp  Book\nTotal:  lea  dx, Bill\n        mov  ah, 09h\n        int  21h\n        mov  ax, di\n        mov  bx, 4\n        mul  bx                 ; P4 a day\n        call Show\n        mov  ah, 4Ch\n        int  21h\nLine:   mov  dl, 0Dh            ; to the left edge\n        mov  ah, 02h\n        int  21h\n        mov  dl, 0Ah            ; one line down\n        int  21h\n        ret\n        ; Read: and Show: go here, each with its ret\n        end  Main"}</code></pre>
+<p>Line changes AX and DL and leaves BX alone, so the number just read is still there for the <code>cmp</code> after it. That is worth checking each time you put a call between getting a value and using it. Here are the registers when the librarian types 3, 2 and 0:</p>
+<table>
+<thead><tr><th>At the line</th><th>1st time</th><th>2nd time</th><th>3rd time</th></tr></thead>
+<tbody>
+<tr><td><code>cmp bx, 0</code></td><td>BX = 3, DI = 0</td><td>BX = 2, DI = 3</td><td>BX = 0, DI = 5</td></tr>
+<tr><td>goes to</td><td>adds, DI = 3</td><td>adds, DI = 5</td><td>Total</td></tr>
+</tbody>
+</table>
+<p>Then 5 goes to AX, <code>mul</code> makes it 20, and the screen reads:</p>
+<pre><code>{"Days late (0 ends): 3\nDays late (0 ends): 2\nDays late (0 ends): 0\nTo pay: P20"}</code></pre>
+<p>Try the edges. If the first answer is 0, the program goes straight to the bill and shows P0. Answers of 12 and 30 give 42 × 4 = P168, which tests numbers with more than one digit on the way in and on the way out.</p>
+<p>Look back at how much of this was 8086. The questions came from MARIE, the two longest parts were already written, and what remained was choosing registers and respecting contracts. An unseen question is answered in the same order: the plan, the pieces you have, the registers, and only then the code.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Which 8086 register pair makes up AX? AH and AL. These are the high and low accumulator bytes.</Callout>
+
+## Summary
+
+<Callout type="key">
+
+<ul>
+<li>An ISA is what programs can rely on, whatever the hardware inside.</li>
+<li>Every name in an instruction costs bits. Expanding opcodes let a fixed length carry both many operands and many operations.</li>
+<li>Stack, accumulator and register machines name zero, one, and two or three operands. Postfix is a stack program. A stack of return addresses lets a subroutine call itself.</li>
+<li>An addressing mode turns the bits in the instruction into the operand.</li>
+<li>CISC puts more work into each instruction. RISC keeps them simple and equal, and only loads and stores use memory.</li>
+<li>Registers win because a value kept in one can be used again without a trip to memory. The program with the fewest instructions is not always the fastest.</li>
+<li>On the 8086, move an index by the size of an item, store results back, and set AH before <code>int</code>.</li>
+<li><code>cmp</code> subtracts and keeps only the flags. Then <code>ja</code> and <code>jb</code> ask about unsigned numbers (CF), and <code>jg</code> and <code>jl</code> about signed ones (SF and OF).</li>
+<li>An address is segment × 16 + offset, which makes 20 bits out of two registers of 16. A whole program needs its frame: the directives, DS filled in at the start, and service 4Ch at the end.</li>
+<li>To show a number, divide by 10 and push the remainders, then pop them and add 30 hex to each. To read one, multiply by 10 and add the digit. Clear DX before every <code>div</code>.</li>
+<li><code>call</code> pushes the return address and <code>ret</code> pops it. Pop in the opposite order to the pushes. Two nested <code>loop</code>s share CX, so the outer count waits on the stack.</li>
+<li>For an unseen program: make the plan in words, choose the pieces you already have, give every value a register that nothing else destroys, and only then write the code. Check the edges: nothing at all, one item, the last one.</li>
+</ul>
+<p>How much does overlapping gain, and what does "faster" mean? That is <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a>.</p>
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which 8086 register pair makes up AX?"}>AH and AL. These are the high and low accumulator bytes.</CheckQuestion>
+<CheckQuestion question={"Which pair makes up BX?"}>BH and BL. Both halves belong to the base register.</CheckQuestion>
+<CheckQuestion question={"Which near transfer saves the next IP on the stack?"}>CALL. The callee needs a way back.</CheckQuestion>
+<CheckQuestion question={"Which instruction recovers that IP from the stack?"}>RET. Popping the saved offset resumes the caller.</CheckQuestion>
+</CheckQuestions>

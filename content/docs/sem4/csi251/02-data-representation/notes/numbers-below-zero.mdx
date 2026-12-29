@@ -1,0 +1,296 @@
+---
+title: "Numbers below zero"
+description: "What is binary 1010 in hex? A. Eight plus two makes ten."
+---
+
+<LearningObjectives items={["Convert between binary and hex", "Check a signed sum for overflow", "Trace the effect of a shift"]} />
+
+<p>The kiosk also records how the number of books on the shelves changes. This morning 5 came back and 3 went out, so the change is 5 + (−3) = 2. Tomorrow it may be below zero.<br />On paper a minus sign is a third kind of mark. A register has only 0 and 1, so negative numbers must be given some of the patterns we already have. Numbers that can go below zero are called <dfn>signed</dfn>.</p>
+<p>Which patterns should they get? We can judge any answer with one test: give the patterns for 5 and −3 to the adding circuit you have just seen, and look for 2. Four bits are enough to show everything.</p>
+
+
+
+### First try: one bit for the sign
+
+
+<p>Copy what we do on paper. Let the leftmost bit be the sign, 0 for plus and 1 for minus, and let the other three hold the size. Then 3 is 0011 and −3 is 1011. This is <dfn>sign magnitude</dfn>, where magnitude means size.</p>
+<pre><code>{"          0101      5\n        + 1011     −3\n          ────\n        1 0000      carry dropped, leaving 0000 = 0"}</code></pre>
+<p>We wanted 2 and got 0. The adder treated the sign as one more place value, because it has no way to tell the difference.</p>
+<p>You could build a cleverer circuit: if the signs differ, find the larger number, subtract the smaller, and copy the larger one's sign. Some large machines of the 1950s did. It is more hardware and more time for the commonest job in the computer.<br />There is a second oddity. 0000 is +0 and 1000 is −0, so every "is it zero?" has two patterns to check.</p>
+
+
+
+### Second try: flip every bit
+
+
+<p>If a single bit for the sign confuses the adder, perhaps the whole pattern should change. Write −3 by turning over every bit of 3, so 0011 becomes 1100. This is <dfn>one's complement</dfn>.</p>
+<pre><code>{"          0101      5\n        + 1100     −3\n          ────\n        1 0001      carry dropped, leaving 0001 = 1"}</code></pre>
+<p>That is much closer, 1 instead of 2, and the missing 1 was lost at zero. Flip 0000 and you get 1111, so this system also has two zeros, side by side. As the sum counts up from −3, the step from 1111 to 0000 is spent going from zero to zero.</p>
+<p>There is a repair. A carry out means the sum has crossed both zeros, so add that 1 back in on the right: 0001 + 1 = 0010, which is 2. Real computers were built this way, but it costs extra time or wiring, and there are still two zeros.</p>
+
+
+
+### Third try: ask the adder
+
+
+<p>Both times we chose a pattern for −3 and hoped the adder would agree. Turn it round and let the adder choose. Whatever −1 is, adding 1 to it must give 0. Which four bits become 0000 when you add 1?</p>
+<p>Only 1111 does, because its carry runs off the left end and is lost. So −1 has to be 1111. Step back again and −2 is 1110, then −3 is 1101. Now the test that the others failed:</p>
+<pre><code>{"          0101      5\n        + 1101     −3\n          ────\n        1 0010      carry dropped, leaving 0010 = 2"}</code></pre>
+<p>It is right, and the adder did nothing special. <a href="/docs/sem4/csi251/02-data-representation/notes/numbers-below-zero#fig-dr-wheel">the figure</a> shows the reason. The sixteen patterns are placed round a wheel in counting order, so adding 1 is one step clockwise, and 1111 is followed by 0000.</p>
+<p>Find 1101. Read as unsigned it is 13. Now start at 0101, which is 5. Thirteen steps clockwise pass the top and stop at 0010, and so do three steps back, because a full turn is 16 steps.<br />The adder only ever goes forwards. Dropping the carry is what closes the numbers into a wheel, and on a wheel, going far enough forwards is going back.</p>
+
+
+<div id="fig-dr-wheel"><SvgFigure src="sem4/csi251/book" id="fig-dr-wheel">Each pattern has two readings: the signed value outside the wheel and the unsigned value inside it.</SvgFigure></div>
+
+
+<p>That gives the rule for any size: in <em>n</em> bits, −<em>x</em> is stored as 2<sup><em>n</em></sup> − <em>x</em>. The amount that completes a full set is called a complement, and the full set here is a power of two, which is where the name comes from.</p>
+<KeyTerm title="Two's complement">In <dfn>two's complement</dfn> with <em>n</em> bits, zero and positive numbers are stored as usual, and −<em>x</em> is stored as the unsigned pattern for 2<sup><em>n</em></sup> − <em>x</em>. The range is −2<sup><em>n</em>−1</sup> to 2<sup><em>n</em>−1</sup> − 1.</KeyTerm>
+<p>With four bits that is −8 to 7, and with sixteen it is −32 768 to 32 767. The wheel shows why it is lopsided: the eight patterns that start with 1 are all negative, and zero takes one of the eight that start with 0.<br />So the leftmost bit tells you the sign, and it is called the <dfn>sign bit</dfn>.</p>
+
+
+
+### Flip the bits and add one
+
+
+<p>Taking 3 from 16 is easy in your head. Taking 73 from 256 in binary is not, because of all the borrowing. So split 256 into 255 + 1, and −73 is stored as (255 − 73) + 1.</p>
+<p>255 is 1111 1111. Subtracting from a row of ones never borrows: 1 − 0 = 1 and 1 − 1 = 0, so each bit of the 73 turns over. Then comes the + 1.</p>
+<div id="ex-dr-73">Write −73 in 8-bit two's complement.</div>
+<table><tbody><tr><td>start with +73</td><td>64 + 8 + 1 = 0100 1001</td></tr><tr><td>flip every bit</td><td>1011 0110</td></tr><tr><td>add 1</td><td>1011 0111, or B7 in hex</td></tr><tr><td>check</td><td>B7 is 11 × 16 + 7 = 183, and 256 − 73 = 183</td></tr></tbody></table>
+<p>To read a pattern back, look at the sign bit. If it is 0, read the number as usual. If it is 1, the value of an 8-bit pattern is the unsigned number minus 256.<br />You can do that subtraction on the sign bit alone. It was worth 128, and 128 − 256 = −128, so count the leftmost place as −128 and leave the others as they were:</p>
+<table><tbody><tr><td>1011 0111</td><td>−128 + 32 + 16 + 4 + 2 + 1 = −73</td></tr></tbody></table>
+<Callout type="caution" title="A positive number is not flipped">"Write 18 in 8-bit two's complement" has the answer 0001 0010, plain binary. Two's complement is the name of the whole system, positive numbers included. Flipping and adding one is how you <em>change the sign</em>, so use it only when the number you want is negative: −18 is 1110 1110.</Callout>
+
+
+
+### What the winner saved
+
+
+<table>
+<thead><tr><th></th><th>Sign magnitude</th><th>One's complement</th><th>Two's complement</th></tr></thead>
+<tbody>
+<tr><td>−3 in four bits</td><td>1011</td><td>1100</td><td>1101</td></tr>
+<tr><td>Zero</td><td>0000 and 1000</td><td>0000 and 1111</td><td>0000</td></tr>
+<tr><td>Range</td><td>−7 to 7</td><td>−7 to 7</td><td>−8 to 7</td></tr>
+<tr><td>5 + (−3) in a plain adder</td><td>0, wrong</td><td>1, needs a second step</td><td>2, right</td></tr>
+</tbody>
+</table>
+<p>The ALU does not even need a separate subtractor. To find 5 − 3 it flips the bits of the 3, feeds the extra 1 into the rightmost column as a carry, and adds.<br />One circuit does both jobs, which is why almost every processor today uses two's complement for whole numbers, and why Java's <code>int</code> does too.</p>
+<p>The flipping is one more job for XOR. Give an XOR gate a 1 on one input, and it turns the other input over. Give it a 0, and it lets the other input through unchanged.<br />So put one such gate in front of each bit of the second number and join all their spare inputs to a single wire, as in <a href="/docs/sem4/csi251/02-data-representation/notes/numbers-below-zero#fig-dr-addsub">the figure</a>.</p>
+
+
+<div id="fig-dr-addsub"><SvgFigure src="sem4/csi251/book" id="fig-dr-addsub">5 − 3 = 2 in four bits. With the same wire at 0, the circuit would add.</SvgFigure></div>
+
+
+<p>With a 0 on that wire the circuit is the plain adder of <a href="/docs/sem4/csi251/02-data-representation/notes/two-states-are-safer-than-ten#fig-dr-adder">the figure</a>. With a 1, every bit of the 3 is turned over, 0011 to 1100. The same wire also feeds the carry into the rightmost column, so the extra 1 arrives without being sent for.<br />When the control unit tells the ALU to subtract and not to add, this one wire is most of what it has to change.</p>
+<p>There is a price. The register does not record which reading you meant. The pattern 1111 1110 is 254 if you are counting books and −2 if you are tracking a change. The program has to know, because the bits will not say.</p>
+<details><summary><p>In 4 bits, flip 1000 and add one. What do you get, and what has gone wrong?</p>
+</summary><p>1000 flips to 0111, and adding 1 gives 1000 again. The pattern is −8, so you asked for +8, and 4-bit two's complement stops at 7.</p></details>
+
+
+
+### Moving a number into a wider register
+
+
+<p>A 4-bit device reports −5 as 1011, and the program wants it in an 8-bit register. Filling the four new places with zeros seems natural, but it gives 0000 1011, which is +11. The old sign bit was worth −8, and in the wider register that place is worth +8. Compare the two ways of filling in <a href="/docs/sem4/csi251/02-data-representation/notes/numbers-below-zero#fig-dr-extend">the figure</a>.</p>
+
+
+<div id="fig-dr-extend"><SvgFigure src="sem4/csi251/book" id="fig-dr-extend">Moving 1011 from 4 bits to 8. Copying the sign bit into the new places keeps the value.</SvgFigure></div>
+
+
+<p>Fill with copies of the sign bit and you get 1111 1011. The new places are worth −128 + 64 + 32 + 16 = −16, and the old sign bit now adds 8. Together that is −8, exactly what the old sign bit was worth alone, so the total is still −5.</p>
+<p>This is <dfn>sign extension</dfn>. For a positive number the copies are zeros, so nothing surprising happens. Unsigned numbers are always filled with zeros, which is called <dfn>zero extension</dfn>.<br />In hex, a negative number grows a row of Fs: −73 is B7 in 8 bits and FFB7 in 16.</p>
+
+
+
+### Negative numbers straight from hex
+
+
+<p>From <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> on you will meet patterns such as FED4 and want to know what number that is. Sixteen bits are tedious to flip one by one, and you do not have to.</p>
+<p>The first digit settles the sign. If it is 8 or more, its first bit is 1 and the number is negative. FED4 starts with F, so it is below zero.<br />To flip four bits is to take them away from 1111, and 1111 is F. So flip a whole digit at a time by subtracting it from fifteen, and then add one as before.</p>
+<table><tbody><tr><td>F − F, F − E, F − D, F − 4</td><td>0, 1, 2, B</td></tr><tr><td>add 1</td><td>012B + 1 = 012C</td></tr><tr><td>convert</td><td>1 × 256 + 2 × 16 + 12 = 300, so FED4 is −300</td></tr></tbody></table>
+<p>It works in the other direction too, since changing the sign twice brings you back: start from 012C and the same steps give FED4. Small negative numbers soon become familiar. FFFF is −1, FFFE is −2, and FFF0 is −16.</p>
+
+
+
+
+
+
+
+<h2 id="section-1">When the answer does not fit</h2>
+
+
+<p>The wheel still has two places where counting goes wrong. Unsigned numbers break at the top, where 15 is followed by 0. Signed numbers pass there safely, from −1 to 0, and break at the bottom, where 7 is followed by −8. <a href="/docs/sem4/csi251/02-data-representation/notes/numbers-below-zero#fig-dr-overflow">the figure</a> takes one sum across each break.</p>
+
+
+<div id="fig-dr-overflow"><SvgFigure src="sem4/csi251/book" id="fig-dr-overflow">The same adder and the same four bits. Each sum is right under one reading and wrong under the other.</SvgFigure></div>
+
+
+<p>On the left, adding two positive numbers cannot give the negative answer 1010, which is −6. On the right, 15 + 1 is 16, and the four bits that are kept say 0.</p>
+<KeyTerm title="Overflow"><dfn>Overflow</dfn> happens when the true result is outside the range the register can hold, so the bits that are kept mean a different number. Whether it has happened depends on whether you read the bits as signed or unsigned.</KeyTerm>
+
+
+
+### How to spot it
+
+
+<p>For unsigned addition, look at the carry out. If there is one, the true sum needed another bit.</p>
+<p>For signed addition the carry out tells you nothing by itself, as the right half of the figure showed. Look at the signs: if both numbers have the same sign and the answer has the other, it has overflowed.<br />If the two numbers have different signs there is nothing to check. The answer lies no further from zero than the further of the two, and that one fitted.</p>
+<p>The circuit has an even shorter test. It compares the carry going <em>into</em> the leftmost column with the carry coming <em>out</em> of it. If they differ, signed overflow has happened.</p>
+<p>A 1 that goes in and does not come out means both sign bits were 0, yet the answer's is 1: two positives gave a negative. A 1 that comes out when none went in means both were 1, yet the answer's is 0.<br />In 0111 + 0011 a 1 goes in and none comes out. In 1111 + 0001 a 1 goes in and a 1 comes out, so the signed answer is fine.</p>
+<p>The ALU cannot know which reading you want, so it reports both facts after each addition. They are usually called "carry" for the unsigned case and "overflow" for the signed one, and the program must look at the one that fits its numbers.</p>
+<p>In 2014 a music video on YouTube passed 2 147 483 647 views, the most that 32 bits can hold in two's complement. The site had already moved its counter to 64 bits.</p>
+
+
+
+### Taking away can go wrong too
+
+
+<p>Both tests were about sums. The ALU subtracts by adding, so nothing new happens inside it, but you have to read its two reports differently. Take the signed case first, and find 100 − (−50) in 8 bits. The true answer is 150, and the register stops at 127.</p>
+<table><tbody><tr><td>−50</td><td>1100 1110</td></tr><tr><td>flip it</td><td>0011 0001</td></tr><tr><td>add it to 100, with the extra 1</td><td>0110 0100 + 0011 0001 + 1 = 1001 0110</td></tr><tr><td>read it</td><td>−128 + 16 + 4 + 2 = −106</td></tr></tbody></table>
+<p>Taking away −50 is the same as adding 50, so this was really a sum of two positive numbers. That gives the rule for subtraction. It can overflow only if the two numbers have <em>different</em> signs, and it has done so if the answer's sign is not the sign of the first number.<br />Here the first number was positive and the answer is negative. Comparing the two carries at the left end still works, because the circuit is still only adding.</p>
+<p>The unsigned case holds a surprise. Do 7 − 5 and 5 − 7, and watch the carry out:</p>
+<pre><code>{"7 − 5   0000 0111                 5 − 7   0000 0101\n      + 1111 1010  5 flipped            + 1111 1000  7 flipped\n      +         1                       +         1\n        ─────────                         ─────────\n      1 0000 0010  carry, 2             0 1111 1110  no carry"}</code></pre>
+<p>The first is right and has a carry. The second has none, and it is wrong: FE as an unsigned number is 254, when the true answer is below zero. After a subtraction the carry means the opposite of what it means after an addition.</p>
+<p>The wheel explains it. With 8 bits a full turn is 256 steps, so going 5 back is done by going 251 forwards. From 7 that passes the top, and a carry comes out. From 5, going 7 back is 249 steps forwards, which stops at 254, just short of the top.</p>
+<p>No carry means that you tried to take away more than you had. It is called a <dfn>borrow</dfn>, as on paper.<br />Intel's processors turn the bit over after a subtraction, so that a 1 always signals trouble, and you will see it under the name CF in <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a>.</p>
+
+
+
+
+
+
+
+<h2 id="section-2">Moving bits sideways</h2>
+
+
+<p>Write a 0 after a decimal number and it becomes ten times as large, because every digit has moved to a place worth ten times as much. In binary the same move doubles the number. You used that earlier, when doubling a fraction pushed its first bit across the point.</p>
+<p>The adder is not needed for this. Each bit goes down a wire to the place next door, and a 0 fills the empty place at the end. This is a <dfn data-ix="Shift (left, right)">shift</dfn>, here one place to the left, and the top of <a href="/docs/sem4/csi251/02-data-representation/notes/numbers-below-zero#fig-dr-shift">the figure</a> turns 18 into 36.</p>
+
+
+<div id="fig-dr-shift"><SvgFigure src="sem4/csi251/book" id="fig-dr-shift">Left doubles and right halves. When a negative number moves right, the new place on the left must repeat the sign.</SvgFigure></div>
+
+
+<p>Two places left is times 4, and three is times 8. There is the usual danger at the edge. Shift 100, which is 0110 0100, and you get 1100 1000. As an unsigned number that is 200, which is right. As a signed number it is −56, because a 1 has moved into the sign bit.</p>
+
+
+
+### Halving, and the sign again
+
+
+<p>A shift to the right halves: 36 goes back to 18. The bit that drops off the end was worth one, so an odd number loses its half, and 19 shifted right is 9.</p>
+<p>What should fill the empty place on the left? Zero looks obvious, until the number is negative. −20 is 1110 1100. Put a 0 in front and the result is 0111 0110, which is +118.<br />You have met this before, when a number moved into a wider register, and the cure is the same. Repeat the sign bit, and you get 1111 0110, which is −10.</p>
+<p>So there are two right shifts. A <dfn>logical shift</dfn> fills with zeros and suits unsigned numbers. An <dfn>arithmetic shift</dfn> repeats the sign and suits signed ones. Java has both, <code>&gt;&gt;&gt;</code> for the logical and <code>&gt;&gt;</code> for the arithmetic.<br />Java shifts 32 bits and not 8, so <code>-20 &gt;&gt;&gt; 1</code> gives 2 147 483 638 there and not 118. The 0 goes in at the far left of a wider pattern.</p>
+
+
+
+### Multiplying with nothing but shifts and sums
+
+
+<p>A fine is 11 thebe a day and a book is 13 days late. How can a machine that can only shift and add find 13 × 11? Split the 11 by its place values: 13 × 11 = 13 × 8 + 13 × 2 + 13 × 1. Each of those is a shift of 13.<br />Laid out on paper, it is long multiplication as you learned it at school:</p>
+<pre><code>{"        1101    13\n      × 1011    11\n        ────\n        1101    1s bit is 1: add 13\n       1101     2s bit is 1: add 13 shifted once, 26\n                4s bit is 0: add nothing\n     1101       8s bit is 1: add 13 shifted three times, 104\n    ────────\n    10001111    13 + 26 + 104 = 143"}</code></pre>
+<p>It is easier than in decimal, because there are no tables to remember. Each bit of the 11 asks one yes or no question: do I add this copy or not?</p>
+<p>The answer needs more room than the numbers did. Two 4-bit numbers can make 15 × 15 = 225, which takes 8 bits. In general a product can be twice as wide as the numbers multiplied, so many processors have a pair of registers ready for it.<br />There is a cost in time as well, one step for each bit, or a good deal of extra circuitry to do the steps together. The small machine of <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> has no multiply instruction at all, and its programs have to multiply by adding.</p>
+
+
+
+
+
+
+<h2 id="section-3">Letters and very large numbers</h2>
+
+
+<p>A bit pattern means whatever we agree it means. The kiosk also has to print "Naledi" on a receipt, and for that we need one more agreement.</p>
+
+
+
+### A number for every character
+
+
+<p>Letters have no natural values, so here a list is the right answer after all. The one that lasted is <dfn>ASCII</dfn>, from the 1960s. It gives a 7-bit number, 0 to 127, to each English letter, digit and punctuation mark, and each is usually stored in a byte. Naledi becomes <code>4E 61 6C 65 64 69</code>.</p>
+<p>The order was chosen with care. In hex, A to Z run upwards from <code>41</code> and a to z from <code>61</code>, so comparing the numbers puts words written in the same case into alphabetical order. The digits 0 to 9 run from <code>30</code> to <code>39</code>.</p>
+<table>
+<thead><tr><th>Character</th><th>Code in hex</th><th>Character</th><th>Code in hex</th></tr></thead>
+<tbody>
+<tr><td>space</td><td>20</td><td>A, B, C ... Z</td><td>41, 42, 43 ... 5A</td></tr>
+<tr><td>0, 1, 2 ... 9</td><td>30, 31, 32 ... 39</td><td>a, b, c ... z</td><td>61, 62, 63 ... 7A</td></tr>
+</tbody>
+</table>
+<p>Capital N is 4E and small n is 6E. They differ by 20 in hex, which is a single bit, and the same is true of every English letter. To make a capital small, a program switches that one bit on: 4E OR 20 = 6E.</p>
+
+
+
+### The character 7 is not the number 7
+
+
+<p>Press the 7 key and the byte that arrives is 37, not 07. The keyboard reports which <em>character</em> you typed, and characters have codes. Add 1 to the byte and you get 38, which is the character 8, so the mistake can hide for a long time. Add it to a total, and the total grows by 55.</p>
+<p>The cure is in the order of the codes. The digits start at 30 and run upwards without a gap, so subtract 30 in hex: 37 − 30 = 7. In a program it is usually written as "subtract the character 0".</p>
+<p>The kiosk has the same problem in the other direction. Its register holds the number 19, which is one byte, 13 in hex. The display wants two characters. So separate the decimal digits and add 30 to each:</p>
+<table><tbody><tr><td>19 ÷ 10</td><td>1 remainder 9</td></tr><tr><td>the codes</td><td>1 + 30 = 31 and 9 + 30 = 39, in hex</td></tr><tr><td>sent to the display</td><td>31 39, which it shows as 19</td></tr></tbody></table>
+<p>In <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> that step was hidden inside "send the register to the display". Leave it out, and a screen that expects characters is sent the code 13, which is not a visible character at all.<br />The text "18" and the number 18 are different things in memory. The text is the two bytes 31 38, and the number is the one byte 12. Read 31 38 as a single number and you get 12 600.</p>
+
+
+
+### Beyond English
+
+
+<p>Seven bits have no room for the š in Setswana, let alone Arabic or Chinese. <dfn>Unicode</dfn> sets out to give a number to every character in every writing system. The usual way to store it, UTF-8, keeps the one-byte ASCII codes and uses two to four bytes for everything else.</p>
+<p>The letter š, for example, is number 161 in Unicode, in hex, and UTF-8 stores it as the two bytes C5 A1. So counting the bytes of a word no longer counts its letters, which is a common reason for names being cut off too early.</p>
+
+
+
+
+### Letting the point float
+
+
+<p>We wrote 22.375 as 1 0110.011, but a register has no switch for the point. Fix it in one place, and a program that needs both the distance to the Sun and the width of a hair has nowhere sensible to put it.</p>
+<p>Scientists write 150 000 000 as 1.5 × 10<sup>8</sup>: a few digits that matter, and a separate number saying where the point goes. In the same way 22.375 is 1.0110 011 × 2<sup>4</sup> in binary, because the point has moved four places.</p>
+<p>Now store three things: the sign, the power, and the digits after the point. The digit before the point is always 1, so it need not be stored. When the power changes the point moves, so this is <dfn>floating point</dfn>. Java's <code>float</code> uses 1 bit for the sign, 8 for the power and 23 for the digits.</p>
+
+
+
+### The 32 bits of 22.375
+
+
+<p>Two questions are still open. The power may be negative, for a number like 0.1, and nothing has been said about a sign for it. And if the first digit is always 1, how can a <code>float</code> hold 0? It is easiest to see by building one. <a href="/docs/sem4/csi251/02-data-representation/notes/numbers-below-zero#fig-dr-float">the figure</a> is the result.</p>
+
+
+<div id="fig-dr-float"><SvgFigure src="sem4/csi251/book" id="fig-dr-float">A <code>float</code> holding 22.375. The dashed 1 is understood but not stored.</SvgFigure></div>
+
+
+<p>The sign is + so the first bit is 0. The digits after the point are 0110 011, and zeros fill the remaining places. They go on the <em>right</em>, because these are places after a point: 0.5 and 0.500 are the same, and 0.005 is not.</p>
+<p>The power, usually called the <dfn>exponent</dfn>, is stored with 127 added: 4 + 127 = 131. After so much praise for two's complement, why not use it here? Because programs compare numbers all the time, and it would be good to do that without taking the parts out first.<br />With 127 added, the smallest power has the smallest pattern and the largest has the largest. A negative power needs no sign of its own: −4, the power in 0.1, is stored as 123.</p>
+<p>So of two positive <code>float</code>s, the larger number is also the larger pattern, and the circuit that compares whole numbers will do:</p>
+<table><tbody><tr><td>1.0</td><td>3F80 0000</td></tr><tr><td>18.0</td><td>4190 0000</td></tr><tr><td>22.375</td><td>41B3 0000</td></tr></tbody></table>
+<div id="ex-dr-float">Build the <code>float</code> for 22.375, and then find the number held in C030 0000.</div>
+<table><tbody><tr><td>in binary</td><td>22.375 = 1 0110.011 = 1.0110 011 × 2<sup>4</sup></td></tr><tr><td>sign</td><td>0</td></tr><tr><td>exponent</td><td>4 + 127 = 131 = 1000 0011</td></tr><tr><td>digits after the point</td><td>0110 0110 0000 0000 0000 000</td></tr><tr><td>joined and cut into fours</td><td>0100 0001 1011 0011 0000 0000 0000 0000</td></tr><tr><td>in hex</td><td>41B3 0000</td></tr></tbody></table>
+<p>To read one, go backwards. C030 0000 starts 1100 0000 0011, and the rest is zeros.</p>
+<table><tbody><tr><td>sign</td><td>1, so the number is negative</td></tr><tr><td>next 8 bits</td><td>1000 0000 = 128, and 128 − 127 = 1</td></tr><tr><td>digits after the point</td><td>011, so the number is −1.011 × 2<sup>1</sup></td></tr><tr><td>move the point</td><td>−10.11 = −(2 + ½ + ¼) = −2.75</td></tr></tbody></table>
+<p>It is our late fee, as a debt. Forget the hidden 1 and you would get 0.75, so put it back first.</p>
+<p>Zero really does have no leading 1, so the designers set a pattern aside for it: all 32 bits 0. (With the sign bit set it is −0, which Java treats as equal to 0.)<br />Eight ones in the exponent are set aside as well, for infinity and for "not a number", which is what <code>0.0 / 0.0</code> gives in Java.</p>
+<p>And the 10 thebe that would not come out even? As a <code>float</code>, 0.1 is 3DCC CCCD. Each C is 1100, the piece that repeats for ever. The bits run out, the last digit is rounded up to D, and the value stored is about 0.1000000015. There was never room for exactly a tenth.</p>
+
+
+### Far, but not finely
+
+
+<p>A <code>float</code> reaches about 10<sup>38</sup>, but 32 bits still have only 2<sup>32</sup> patterns, spread very thinly. The 23 stored digits and the hidden 1 make 24, or about seven decimal digits. Whole numbers are safe up to 2<sup>24</sup>, which is 16 777 216, and the next one, 16 777 217, cannot be told from it.<br />Use a <code>float</code> for measurements, which are never exact anyway, and count books with whole numbers.</p>
+<p>When seven digits are not enough, Java's <code>double</code> uses 64 bits in the same way: 1 for the sign, 11 for the exponent and 52 for the digits. That gives about fifteen decimal digits, and a tenth is still not exact.</p>
+<details><summary><p>A byte holds <code>0x41</code>. What does it mean?</p>
+</summary><p>The byte does not say. As a whole number, signed or unsigned, it is 4 × 16 + 1 = 65. As ASCII it is the letter A. It depends on what the program does with it.</p></details>
+
+## Common mistakes
+
+<Callout type="mistake">What is binary 1010 in hex? A. Eight plus two makes ten.</Callout>
+
+## Summary
+
+<Callout type="key">A. Eight plus two makes ten. Carry. The extra bit lies outside the register. Signed overflow. The mathematical sum exceeds 127. −1. Invert the bits and add one to recover magnitude one.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"What is binary 1010 in hex?"}>A. Eight plus two makes ten.</CheckQuestion>
+<CheckQuestion question={"Which flag records the ninth bit of an eight-bit sum?"}>Carry. The extra bit lies outside the register.</CheckQuestion>
+<CheckQuestion question={"What occurs when two positive signed bytes add to a negative byte?"}>Signed overflow. The mathematical sum exceeds 127.</CheckQuestion>
+<CheckQuestion question={"What is FF as a signed two’s complement byte?"}>−1. Invert the bits and add one to recover magnitude one.</CheckQuestion>
+</CheckQuestions>

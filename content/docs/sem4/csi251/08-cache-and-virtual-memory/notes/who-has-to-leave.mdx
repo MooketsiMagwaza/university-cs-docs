@@ -1,0 +1,247 @@
+---
+title: "Who has to leave?"
+description: "Which cache allows only one slot per block? Direct mapped. The block number fixes the line."
+---
+
+<LearningObjectives items={["Split an address into cache fields", "Calculate average access time", "Trace a virtual address to RAM"]} />
+
+<p>Direct mapping never had to decide. The new block has one possible slot, so whatever is there goes. Once a block has several places to choose from, a full set forces a choice, and the block picked to leave is the <dfn data-ix="Victim block">victim</dfn>.</p>
+<p>Throw out a block that is needed next and you have bought yourself another miss, so the aim of a <dfn>replacement policy</dfn> is to have as few misses as possible.<br />The best victim is therefore the block that will not be needed for the longest time. That rule is called the <dfn data-ix="Optimal replacement">optimal policy</dfn>, and it cannot be built, because the hardware would have to know the future. It is still useful. Run it afterwards on a recorded list of requests, and it shows the best that any real policy could have done.</p>
+
+
+
+### Guessing the future from the past
+
+
+<p>We need a rule that uses only what has already happened. The first that comes to mind is fairness: whoever came first leaves first. This is <dfn data-ix="First in, first out (FIFO)">first in, first out</dfn>, or FIFO, and it needs only a note of whose turn is next.</p>
+<p>Temporal locality suggests a better one. A block used recently will probably be used again soon, so let the one that has been left alone for longest go. This is <dfn data-ix="Least recently used (LRU)">least recently used</dfn>, or LRU, and it is the rule we borrowed a moment ago.</p>
+<p>Give both the same problem. Our fully associative cache is asked for the blocks in the first column below. Block 7 is a loop, so it is needed again and again while the others pass through. The optimal policy is there for comparison.</p>
+<table>
+<thead><tr><th>Block</th><th>FIFO holds</th><th>LRU holds</th><th>Optimal holds</th></tr></thead>
+<tbody>
+<tr><td>7, 10, 14</td><td>7, 10, 14 · 3 misses</td><td>7, 10, 14 · 3 misses</td><td>7, 10, 14 · 3 misses</td></tr>
+<tr><td>7</td><td>7, 10, 14 · <strong>hit</strong></td><td>7, 10, 14 · <strong>hit</strong></td><td>7, 10, 14 · <strong>hit</strong></td></tr>
+<tr><td>18</td><td>7, 10, 14, 18 · miss</td><td>7, 10, 14, 18 · miss</td><td>7, 10, 14, 18 · miss</td></tr>
+<tr><td>22</td><td>22, 10, 14, 18 · miss</td><td>7, 22, 14, 18 · miss</td><td>7, 10, 22, 18 · miss</td></tr>
+<tr><td>7</td><td>22, 7, 14, 18 · miss</td><td>7, 22, 14, 18 · <strong>hit</strong></td><td>7, 10, 22, 18 · <strong>hit</strong></td></tr>
+<tr><td>10</td><td>22, 7, 10, 18 · miss</td><td>7, 22, 10, 18 · miss</td><td>7, 10, 22, 18 · <strong>hit</strong></td></tr>
+</tbody>
+</table>
+<p>Everything is decided when block 22 finds the cache full. FIFO throws out block 7 because it has been there longest, although the loop is about to need it. LRU sees that 7 was used just before 18 came in, and that 10 has been left alone for longer, so 10 goes.<br />The very next request is for 7, a miss for FIFO and a hit for LRU.</p>
+<p>In all, FIFO misses 7 times out of 8, LRU 6 and the optimal policy 5. The optimal policy could see that 7 and 10 were coming back, so at block 22 it dropped 14. (Dropping 18 would have done as well.)</p>
+<p>When you trace by hand, keep a separate list in order of age. For FIFO a hit changes nothing. For LRU every hit moves that block to the "most recent" end, and forgetting this is the usual way to lose marks.<br />Just before block 22 arrives, the LRU list reads, oldest first, 10, 14, 7, 18. So 10 goes.</p>
+
+
+
+### Counting, or not bothering
+
+
+<p>LRU has a price: the cache must update its notes on every request, which costs hardware and time.<br />Another rule counts how often each block has been used and drops the one with the lowest count. This is <dfn data-ix="Least frequently used (LFU)">least frequently used</dfn>, or LFU. It protects blocks that are used all the time, but a block that was busy an hour ago may sit there long after its work is done. If a question asks which policy suits strong temporal locality, LRU and LFU can both be defended, so give the reason with the name.</p>
+<p>See what the count is worth. Our fully associative cache is asked for 7, 7, 7, 10, 14, 18, 22 and 7 again. The first six fill its four slots, and then block 22 needs a place:</p>
+<table>
+<thead><tr><th>Rule</th><th>What its notes say</th><th>Victim</th><th>The last 7</th><th>Misses</th></tr></thead>
+<tbody>
+<tr><td>LRU</td><td>oldest first: 7, 10, 14, 18</td><td>7</td><td>miss</td><td>6</td></tr>
+<tr><td>LFU</td><td>7 used three times, the others once</td><td>10, the oldest of the three</td><td><strong>hit</strong></td><td>5</td></tr>
+</tbody>
+</table>
+<p>LRU had already forgotten that 7 was ever popular. LFU remembered, and won.</p>
+<p>But now let the popular block go out of use. In a cache of 3 slots the program asks for 7 four times, and then goes round 10, 14, 18 three times.<br />LRU drops 7 as soon as 18 needs its slot, and from then on everything fits, with 4 misses in 13. LFU compares a count of 4 with counts of 1 and will not let 7 go. The other three fight over two slots and miss all nine times, which makes 10 misses. A cache that counts needs some way of letting old counts fade.</p>
+<p>The cheapest rule of all picks a victim at random, the <dfn data-ix="Random replacement">random policy</dfn>. It sometimes throws out a block that was about to be used, but it needs no history at all.</p>
+<p>LRU does not always win, though, and now the puzzle of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#ex-cv-loop">the example</a> can be solved. That loop goes round five blocks, 24 to 28, and the cache has four slots. When block 28 arrives, LRU throws out block 24, unused for longest, which is exactly the one needed next. Bringing 24 back pushes out 25, just before that is needed, and so on for ever.<br />So all five blocks miss on every pass, 25 misses in 100 requests. Direct mapping lost only the two blocks that shared a slot, and even a random choice would score some hits.</p>
+<p>The 2-way cache does the same in one of its sets. Blocks 24, 26 and 28 go round its two slots in set 0 and always miss, while 25 and 27 sit safely in set 1: 15 + 2 = 17 misses. A cache is at its worst when its rule keeps throwing out the block that is wanted next.</p>
+
+
+
+### Three reasons to miss
+
+
+<p>Misses have different causes, and each has its own cure.</p>
+<ul>
+<li>A <dfn data-ix="Compulsory miss">compulsory miss</dfn> is the first request ever made for a block, which nobody has fetched yet. A cache can fetch the next block before it is asked for, which is the prefetching of <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> again. Larger blocks help too, as they bring in more words at each first visit.</li>
+<li>A <dfn data-ix="Capacity miss">capacity miss</dfn> happens because the program is using more blocks than the cache can hold, like the five blocks in four slots. It needs a larger cache.</li>
+<li>A <dfn data-ix="Conflict miss">conflict miss</dfn> happens because too many blocks want the same set, though a fully associative cache of the same size would have kept the block. It needs more ways.</li>
+</ul>
+<p>In the three-way comparison, all 4 fully associative misses were compulsory. Direct mapping had those 4 and 4 conflict misses on top.</p>
+
+
+
+
+
+<h2 id="section-1">When the processor writes</h2>
+
+
+<p>So far every request has been a read, and a copy that is only read always agrees with the original. Now one more book goes out at the first branch, and the program stores 89 in location 40. Block 10 is in the cache, so the new value goes there.<br />What about main memory, which still says 88?</p>
+<p>One answer is to send every write to both places. This is <dfn>write-through</dfn>. Memory is always up to date, but every write makes a trip on the bus.<br />The other is to change only the cache, and bring memory up to date when the block is thrown out. This is <dfn>write-back</dfn>.</p>
+
+
+<div id="fig-cv-write"><SvgFigure src="sem4/csi251/book" id="fig-cv-write">The same Store under each policy. Write-back leaves memory out of date for a while, and the dirty bit remembers that.</SvgFigure></div>
+
+
+<p>Write-back needs one more bit in each slot, as <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/who-has-to-leave#fig-cv-write">the figure</a> shows. The <dfn>dirty bit</dfn> is set to 1 when the cache's copy has been changed. A dirty victim must be copied to memory before its slot is reused, while a clean one can be dropped, because memory already has it.</p>
+<p>Let 60 more books go out while block 10 stays in the cache. Write-through makes 60 trips to memory. Write-back makes one, when the block finally leaves.<br />The price is that memory is wrong in the meantime, and that matters if something else reads it, such as another processor with its own cache. <a href="/docs/sem4/csi251/10-multiprocessors">Chapter 10</a> has to deal with that.</p>
+<p>Write-through still has a good defence. Most requests are reads, which it does not slow down, and it is the simpler one to build. Write-back is also called copyback.</p>
+
+
+### Writing to something that is not there
+
+
+<p>Block 10 was in the cache, which made that Store easy. Now let the program store 30 in location 57, while slot 2 still holds block 10. The tag does not match, so this is a miss, but a miss with a difference: nobody has asked to see block 14. Is it worth fetching a block only to change one word of it?<br />There are two answers again, and <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/who-has-to-leave#fig-cv-writemiss">the figure</a> shows both.</p>
+
+
+<div id="fig-cv-writemiss"><SvgFigure src="sem4/csi251/book" id="fig-cv-writemiss">A Store of 30 to location 57, which is not in the cache. One policy brings the block in first. The other goes straight past the cache.</SvgFigure></div>
+
+
+<p>With <dfn>write-allocate</dfn>, a miss on a write is treated like a miss on a read. The block is fetched into the cache, and then its word 1 is changed there. "Allocate" means giving the block a slot. It is a bet on locality: if the program has just written one word of the block, it will probably come back for more.<br />With <dfn data-ix="No-write-allocate">no-write-allocate</dfn>, also called write-no-allocate, the new value goes to main memory only, and the cache is left as it was.</p>
+<p>Any pairing with the two earlier policies would work, but two of them make sense. Write-back goes with write-allocate, because it saves trips by collecting many changes in one block, and it can only collect them if the block is there.<br />Write-through often goes with no-write-allocate. The value has to travel to memory anyway, so fetching the block would be an extra trip.</p>
+<p>Put a price on it. A program fills all four words of a block that is not in the cache. Moving a whole block takes 100 ns, and writing a single word takes 55 ns; the next section shows where these two times come from.</p>
+<table><tbody><tr><td>write-back, write-allocate</td><td>one block in, and later one block out = 2 × 100 = 200 ns</td></tr><tr><td>write-through, no-write-allocate</td><td>4 single words = 4 × 55 = 220 ns</td></tr></tbody></table>
+<p>Hardly any difference. But let each word be changed ten times, as running totals are. Write-back still pays 200 ns, and write-through now makes 40 trips, 2200 ns.</p>
+
+
+
+### Writes can wait in a queue
+
+
+<p>Write-through would hold up the pipeline badly if every Store had to wait for main memory. It does not have to. A Load must wait, because the program needs the value, but after a Store the program needs nothing back.<br />So the processor drops the address and the value into a small queue, the <dfn>write buffer</dfn>, and carries on. The buffer sends them to memory when the bus is free.</p>
+<p>It helps as long as writes arrive, on average, more slowly than memory can take them. If a program stores faster than that for long enough, the buffer fills, and the processor waits after all.<br />There is also a trap. A Load from location 57 might arrive while the new 30 is still in the queue, so the hardware looks in the buffer too, or it would hand over the old value.</p>
+
+
+
+
+
+
+<h2 id="section-2">What a miss costs</h2>
+
+
+<p>A miss brings in a whole block, and our blocks have four words. Does that make it four times as slow as reading one word? The answer lies inside the DRAM chip.</p>
+<p>The bits in a DRAM chip are laid out in a grid of rows and columns. The chip first uses part of the address to open one row, which means copying the <em>whole</em> row into a small fast store at the edge, the row buffer.<br />This is the slow step. The rest of the address then picks a column out of the buffer.</p>
+<p>For our 128-word memory, let a row hold 8 words. Location 41 is 0101 | 001, so it is in row 5, column 1. Its whole block, 40 to 43, is in row 5 too.</p>
+
+
+<div id="fig-cv-dram"><SvgFigure src="sem4/csi251/book" id="fig-cv-dram">One slow step opens row 5. After that, its words are read from the buffer, one column after another.</SvgFigure></div>
+
+
+<p>Say opening a row takes 40 ns and reading a column 15 ns. If the chip closes the row after each word, every word pays for both. If the row in <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/who-has-to-leave#fig-cv-dram">the figure</a> is left open, only the first does:</p>
+<table><tbody><tr><td>four separate reads</td><td>4 × (40 + 15) = 220 ns</td></tr><tr><td>one row, four columns</td><td>40 + 4 × 15 = 100 ns</td></tr></tbody></table>
+<p>Leaving the row open and changing only the column is called <dfn data-ix="Fast page mode (DRAM)">fast page mode</dfn>. "Page" here is an old name for a DRAM row, and has nothing to do with the pages later in this chapter.<br />With it, or with the interleaved banks of <a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a>, every word of a block after the first is cheap.</p>
+<p>The time needed to deal with a miss is the <dfn>miss penalty</dfn>. It includes bringing the block from the level below, replacing another if necessary, and delivering the word to the processor. The <dfn>hit time</dfn> is how long a hit takes.<br />Two percentages go with these times. You know the hit rate, and the <dfn>miss rate</dfn> is the rest, 1 − hit rate.</p>
+
+
+
+### How long should a block be?
+
+
+<p>If every word after the first is cheap, why stop at four? Larger blocks bring more neighbours, and we have just seen that the neighbours cost only 15 ns each.<br />Try it. Take the loop from the start of the chapter, with its 16 requests (28, 40, 29, 30, 28, 41, ...). Keep the cache at 16 words, direct mapped, and divide it into blocks of different sizes:</p>
+<table>
+<thead><tr><th>Words in a block</th><th>Slots</th><th>Misses in 16</th><th>One miss costs</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>16</td><td>7</td><td>40 + 15 = 55 ns</td></tr>
+<tr><td>2</td><td>8</td><td>4</td><td>40 + 2 × 15 = 70 ns</td></tr>
+<tr><td>4</td><td>4</td><td>2</td><td>40 + 4 × 15 = 100 ns</td></tr>
+<tr><td>8</td><td>2</td><td>9</td><td>40 + 8 × 15 = 160 ns</td></tr>
+<tr><td>16</td><td>1</td><td>9</td><td>40 + 16 × 15 = 280 ns</td></tr>
+</tbody>
+</table>
+<p>Down to the third row everything goes as hoped: longer blocks, fewer misses. Then the misses jump from 2 to 9.<br />With 8 words in a block, the instructions 28 to 30 are in block 3 and the counts 40 to 43 in block 5. There are only two slots, and 3 and 5 are both odd, so the program and its data share slot 1 and keep pushing each other out.</p>
+
+
+<div id="fig-cv-blocksize"><SvgFigure src="sem4/csi251/book" id="fig-cv-blocksize">Misses multiplied by the price of each. Longer blocks save time up to a point, and after that they waste it.</SvgFigure></div>
+
+
+<p>The right-hand bars of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/who-has-to-leave#fig-cv-blocksize">the figure</a> are tall for two reasons at once. A cache of fixed size has room for fewer long blocks, so they get in each other's way, and each miss also takes longer, often fetching words that nobody uses.<br />The best size depends on the program and the cache. Real caches hold far more than 16 words and can afford longer blocks, and 64 bytes is a very common choice.</p>
+
+
+### The time you get on average
+
+
+<p>A cache answers in 5 ns and main memory in 50 ns, and 90% of requests hit. How long does a request take on average? Count 100 of them, 90 hits and 10 misses.</p>
+<p>Suppose first that the processor asks both at the same moment, and ignores memory's answer on a hit. A hit then takes 5 ns and a miss 50 ns:</p>
+<table><tbody><tr><td>100 requests</td><td>90 × 5 + 10 × 50 = 950 ns</td></tr><tr><td>average</td><td>950 ÷ 100 = 9.5 ns</td></tr></tbody></table>
+<p>Now suppose that it checks the cache first, and goes to memory only after a miss. Every request spends the 5 ns, and 10 of them spend 50 ns more:</p>
+<table><tbody><tr><td>100 requests</td><td>100 × 5 + 10 × 50 = 1000 ns</td></tr><tr><td>average</td><td>1000 ÷ 100 = 10 ns</td></tr></tbody></table>
+<p>Both are right, for two different machines, and a question often does not say which it has.</p>
+<KeyTerm title="Effective access time">The <dfn data-ix="Effective access time (EAT)">effective access time</dfn> (EAT) is the average time for a memory request, counting hits and misses in proportion. With hit rate <em>H</em>:<br />started together: EAT = <em>H</em> × cache time + (1 − <em>H</em>) × memory time<br />cache checked first: EAT = cache time + (1 − <em>H</em>) × memory time<br />The second is often written: hit time + miss rate × miss penalty.</KeyTerm>
+<Callout type="caution" title="Which one should you use?">Look at the words. "A miss takes 30 ns" gives the whole time of a miss, so use the first. "On a miss, a further 30 ns", "then goes to memory" or "miss penalty" means extra time, so use the second. If nothing tells you, use the first, the form in your lectures, and write down: "I assume that the cache and memory are started together, so a miss takes 30 ns in all."</Callout>
+<details><summary><p>A hit takes 3 ns, an access to main memory on a miss takes 30 ns, and the hit rate is 80%. The choices offered are 2.4, 8.4, 24.6, 27 and 33 ns. Which is it?</p>
+</summary><p>Work out both readings, then look at the list:</p>
+<table><tbody><tr><td>started together</td><td>0.8 × 3 + 0.2 × 30 = 2.4 + 6 = 8.4 ns</td></tr><tr><td>cache checked first</td><td>3 + 0.2 × 30 = 9 ns</td></tr></tbody></table>
+<p>Only 8.4 is offered, so that is the reading intended. The choice 2.4 leaves out the misses, and 24.6 swaps the two rates.</p></details>
+
+
+
+
+
+
+<h2 id="section-3">A cache for the cache</h2>
+
+
+<p>A small cache is quick and misses more, and a large one is slow and misses less. Use both. The small, quick one beside the pipeline is called level 1, or <dfn data-ix="Cache levels (L1, L2, L3)">L1</dfn>, and its misses go to a larger L2 before they go to memory. Many processors have an L3 as well.</p>
+<p>Let L1 take 2 ns and miss 5% of the time. A miss costs 100 ns from memory. Now put an L2 between them that takes 12 ns and fails to find 20% of what it is asked for. Each level is checked before the next one is tried:</p>
+<table><tbody><tr><td>without L2</td><td>2 + 0.05 × 100 = 7 ns</td></tr><tr><td>average time to get a block through L2</td><td>12 + 0.20 × 100 = 32 ns</td></tr><tr><td>with L2</td><td>2 + 0.05 × 32 = 3.6 ns</td></tr></tbody></table>
+<p>The 20% is a share of the requests that <em>reach</em> L2. Of all requests, only 0.05 × 0.20 = 1% go as far as memory.</p>
+<p>Typical sizes are 8 to 64 KB for L1, 64 KB to 2 MB for L2, and 2 MB to 256 MB for L3. In older machines L2 was a set of separate chips on the motherboard, and your slides still place it there. Now all three levels are usually on the processor chip.</p>
+
+
+
+### One door or two
+
+
+<p><a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> left a load and a fetch fighting over one memory in the same cycle, the structural hazard. An L1 cache with a single door would bring that trouble straight back.<br />So L1 is usually split in two, one cache for instructions and one for data, and the pipeline can fetch and load side by side. This is a <dfn data-ix="Split cache (Harvard cache)">split</dfn> or Harvard cache, after the machines with two memories in <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a>. One cache for both is <dfn data-ix="Unified cache">unified</dfn>.</p>
+<p>Splitting has a price. If a program is all data and hardly any code, the instruction half stands nearly empty and cannot help. A unified cache of the same total size shares out its space as the program needs it, so it misses slightly less. Which matters more, the door or the space?</p>
+<p>Count the cycles for 100 instructions, of which 30 are loads or stores. They make 130 visits to the cache. Let a miss cost 50 cycles. In the split cache, the fetches miss 0.5 times and the loads and stores 1.5 times, on average. In the unified one 1.5% of all visits miss.</p>
+<table><tbody><tr><td>split, visits</td><td>100 cycles, because a load goes beside a fetch</td></tr><tr><td>split, misses</td><td>(0.5 + 1.5) × 50 = 100 cycles, making 200</td></tr><tr><td>unified, visits</td><td>130 cycles, one at a time</td></tr><tr><td>unified, misses</td><td>1.5% of 130 = 1.95, and 1.95 × 50 = 97.5 cycles, making 227.5</td></tr></tbody></table>
+<p>The unified cache misses less and still loses, because of the queue at its door. One level down the answer turns round. Few requests ever reach L2, so there is hardly a queue, and the flexible space is welcome. L2 is therefore usually unified.</p>
+
+
+
+### A spare slot for the one just thrown out
+
+
+<p>Go back to the comparison of today with yesterday, where blocks 10 and 14 fought over slot 2 and all eight requests missed. What hurts is that the block thrown out is exactly the one wanted next, and it has only been gone for a moment.<br />A 2-way cache cured it, at the price of comparing two tags for every request. There is a cheaper trick: do not throw the victim away at once. Keep one spare slot beside the cache, and put the victim there.</p>
+
+
+<div id="fig-cv-victim"><SvgFigure src="sem4/csi251/book" id="fig-cv-victim">Slot 2 of the direct-mapped cache, with one spare slot beside it. From the third request on, the missing block is always next door.</SvgFigure></div>
+
+
+<p>In <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/who-has-to-leave#fig-cv-victim">the figure</a>, location 40 misses and brings in block 10. Location 56 misses too, and as block 14 takes the slot, block 10 steps aside into the spare one. Then 41 arrives. It misses in slot 2, but block 10 is found next door, and the two blocks change places.<br />The remaining five requests go the same way. Only the first 2 of the 8 have to travel to main memory, and the other 6 cost little more than a hit.</p>
+<p>The spare is called a <dfn>victim cache</dfn>. It is a very small, fully associative cache that holds the blocks thrown out most recently. Norman Jouppi proposed it in 1990, and found that between one and five slots already removed many of the conflict misses of a direct-mapped cache.</p>
+
+
+
+### Instructions in the order they ran
+
+
+<p>The instruction half of L1 has a trouble of its own. Suppose the instruction at location 97 is a branch that jumps to 110. The next instructions are then in another block, 27 and not 24, so the fetch has to stop in the middle of one block and start again in the middle of another.<br />A processor that wants several instructions in every cycle is held up by that.</p>
+<p>A <dfn>trace cache</dfn> stores instructions in the order in which they were last <em>carried out</em>, not the order of their addresses. So 96, 97, 110 and 111 sit in one piece, already decoded, and the fetch runs across the jump as if it were not there.<br />If the branch goes the other way next time, the rest of the piece is useless, and one instruction may be stored in several pieces. Intel's Pentium 4 had a trace cache in place of an ordinary L1 for instructions.</p>
+
+
+
+### Does L2 repeat what L1 has?
+
+
+<p>When a block goes into L1, should L2 keep a copy as well? Let L1 hold 32 KB and L2 256 KB.</p>
+<p>If everything in L1 is also in L2, the levels are <dfn data-ix="Inclusive cache">inclusive</dfn>. Together they hold only 256 KB of different data, because 32 KB of L2 is a repeat. If a block is kept in only one of the two, they are <dfn data-ix="Exclusive cache">exclusive</dfn>, and together they hold 288 KB. <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/who-has-to-leave#fig-cv-levels">the figure</a> draws the difference.</p>
+
+
+<div id="fig-cv-levels"><SvgFigure src="sem4/csi251/book" id="fig-cv-levels">Inclusive levels store some blocks twice. Exclusive levels store each block once and have room for more.</SvgFigure></div>
+
+
+<p>Then why would anyone choose inclusive? Think of a question from outside. A drive has put new data into main memory, or another processor is about to change a block, and asks: "do you hold a copy?"<br />With inclusive levels L2 can answer for both. If the block is not in L2 it cannot be in L1, and L1 need not be disturbed. In <a href="/docs/sem4/csi251/10-multiprocessors">Chapter 10</a> that question is asked all the time.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Which cache allows only one slot per block? Direct mapped. The block number fixes the line.</Callout>
+
+## Summary
+
+<Callout type="key">Direct mapped. The block number fixes the line. Fully associative. All line tags are candidates. Slot 3. Nineteen modulo eight is three. 2. Integer division by eight removes the index.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which cache allows only one slot per block?"}>Direct mapped. The block number fixes the line.</CheckQuestion>
+<CheckQuestion question={"Which lets a block occupy any line?"}>Fully associative. All line tags are candidates.</CheckQuestion>
+<CheckQuestion question={"With eight direct slots, where does block 19 go?"}>Slot 3. Nineteen modulo eight is three.</CheckQuestion>
+<CheckQuestion question={"Which tag does block 19 carry with eight slots?"}>2. Integer division by eight removes the index.</CheckQuestion>
+</CheckQuestions>

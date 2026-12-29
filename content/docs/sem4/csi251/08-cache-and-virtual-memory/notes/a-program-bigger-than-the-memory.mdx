@@ -1,0 +1,258 @@
+---
+title: "A program bigger than the memory"
+description: "Which rule evicts the oldest arrival even after a recent hit? FIFO. Hits leave arrival order alone."
+---
+
+<LearningObjectives items={["Split an address into cache fields", "Calculate average access time", "Trace a virtual address to RAM"]} />
+
+<p>The library's report program, with its data, needs 16 KB. The machine it runs on has 8 KB. Early programmers met this every day, and cut their programs into pieces by hand, loading each from disk over the one before. It had to be done again for a machine of another size.</p>
+<p>What we have built suggests a cure. The disk is large and slow, and main memory is smaller and fast. Keep the whole program on disk, and only the blocks in use in memory.<br />The Atlas computer at Manchester did this in 1962, with a magnetic drum in place of the disk, and the program could not tell. It saw one large memory that was not really there, which is why it is called <em>virtual</em>.</p>
+<KeyTerm title="Virtual memory"><dfn>Virtual memory</dfn> uses part of a disk as an extension of main memory, so that a program can use more addresses than there are real memory locations. Addresses are translated while the program runs.</KeyTerm>
+<p>The address a program uses is a <dfn data-ix="Virtual address (logical address)">virtual</dfn> or logical address. The place in real memory is the <dfn>physical address</dfn>. Keeping them apart has a second benefit: two programs can both use address 5000, and each is sent to a place of its own, out of reach of the other.</p>
+
+
+
+### Pages, frames and one long list
+
+
+<p>The blocks are called <dfn data-ix="Page">pages</dfn> here, and the places in memory that hold them are <dfn data-ix="Page frame">frames</dfn>. With pages of 2 KB, the program has 16 ÷ 2 = 8 pages and memory has 8 ÷ 2 = 4 frames.</p>
+<p>The question is the same as before: is the page in memory, and where? This time the answer is kept in a list called the <dfn>page table</dfn>, with one line for every page of the program. Each program has its own.<br />Line 2 is about page 2, so nothing has to be searched, and no tags are needed. A page can then go into any free frame.</p>
+<p>The program asks for address 5000, counted in bytes. Cut it as you cut a cache address. A page has 2<sup>11</sup> bytes, so 11 bits are the offset, and 8 pages need 3 bits more:</p>
+<table><tbody><tr><td>which page</td><td>5000 ÷ 2048 = 2 remainder 904</td></tr><tr><td>in binary</td><td>5000 = 010 | 011 1000 1000, page 2, offset 904</td></tr><tr><td>page table, line 2</td><td>valid bit 1, frame 3</td></tr><tr><td>physical address</td><td>3 × 2048 + 904 = 7048</td></tr><tr><td>in binary</td><td>11 | 011 1000 1000</td></tr></tbody></table>
+<p>The offset does not change, because a page and a frame are the same size and byte 904 of one is byte 904 of the other. Only the page number is replaced, as <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#fig-cv-translate">the figure</a> shows. The physical address has one bit less, since there are 4 frames and not 8 pages to choose from.</p>
+
+
+<div id="fig-cv-translate"><SvgFigure src="sem4/csi251/book" id="fig-cv-translate">The page number is looked up and replaced. The offset goes straight through.</SvgFigure></div>
+
+
+
+
+
+### When the page is not there
+
+
+<p>Now the program asks for address 3000. That is page 1, offset 952, and line 1 of the table has valid bit 0. The page is on the disk. This is a <dfn>page fault</dfn>, the miss of virtual memory.</p>
+<p>It raises an exception like the ones in <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a>, and the operating system takes over. All four frames are in use, so it picks a victim, say page 0 in frame 2. If page 0 is dirty, it is first written to the disk.<br />Page 1 is then read into frame 2, line 0 is marked not valid, and line 1 gets frame 2 and valid bit 1. The instruction starts again, and this time finds its address:</p>
+<table><tbody><tr><td>physical address</td><td>2 × 2048 + 952 = 5048</td></tr></tbody></table>
+<p>So hardware translates every address, and the operating system steps in only for a fault. That division of work comes from the cost. A disk takes about 10 ms, a hundred thousand times as long as memory.<br />Beside that, the time for software to choose a victim carefully is nothing. That is also why pages are large, and why writes are always saved up, as in write-back.</p>
+
+
+### Which page should go?
+
+
+<p>"Say page 0" was too quick. Throwing out a page that is needed next costs another 10 ms, so this choice matters far more than it did in a cache. The rules are the ones you know, and least recently used is again a good guess.<br />But memory has thousands or millions of frames. To keep a list of them in exact order, the machine would have to rearrange it at every single access.</p>
+<p>So settle for something nearly as good. Each line of the page table gets one more bit, the <dfn>used bit</dfn>, and the hardware sets it to 1 whenever the page is touched. That is all the hardware does. When a victim is needed, the operating system goes round the frames in a circle, like the hand of a clock.<br />If the page it points at has used bit 1, the page gets a second chance: its bit is cleared to 0 and the hand moves on. If the bit is 0, nobody has touched the page since the last time round, and it leaves.</p>
+
+
+<div id="fig-cv-clock"><SvgFigure src="sem4/csi251/book" id="fig-cv-clock">The four frames just before page 1 comes in. The hand clears two bits and stops at the first page whose bit is already 0.</SvgFigure></div>
+
+
+<p>In <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#fig-cv-clock">the figure</a> the hand starts at frame 0. Pages 3 and 5 have been used lately, so it clears their bits and passes. Page 0 in frame 2 has not, so page 0 is the victim, and now there is a reason for it.<br />If page 0 is clean, the fault costs one trip to the disk, 10 ms. If it is dirty it costs two, 20 ms, so a careful system prefers a clean victim when it has the choice.</p>
+
+
+
+### When there are too few frames for everybody
+
+
+<p>The policy matters, but the number of frames matters more. Let a program ask for pages 0, 1, 2, 0, 3, 0, 4, 2, 3, 0, 3, 2, and count the faults when it is given more or fewer frames:</p>
+<table>
+<thead><tr><th>Frames for the program</th><th>Faults with LRU</th><th>Faults with FIFO</th></tr></thead>
+<tbody>
+<tr><td>3</td><td>8</td><td>9</td></tr>
+<tr><td>4</td><td>5</td><td>6</td></tr>
+<tr><td>5</td><td>5</td><td>5</td></tr>
+</tbody>
+</table>
+<p>Nothing gets below 5, because there are five different pages and each must be fetched once. But taking away a single frame, from 4 to 3, adds three more faults of 10 ms each.</p>
+<p>Now run many programs at once. Each gets a few frames, fewer than it keeps using, so it faults, and takes a frame from a neighbour. The neighbour soon wants that page back and faults in its turn. This is thrashing again, one level down, and here it can bring the whole machine to a halt.</p>
+<p>Say a program gets 1 ms of work done between faults of 10 ms. Alone, it keeps the processor busy for 1 ms in every 11, or 9% of the time. With enough frames for 20 ms of work between faults, that is 20 in every 30, or 67%.<br />Other programs could normally fill the gaps, but here they are all waiting for the same disk.</p>
+<p>From outside, the computer is hopelessly slow while its disk never rests. A faster processor would not help at all. Run fewer programs, or add memory.</p>
+
+
+
+### What keeps two programs apart?
+
+
+<p>We said that two programs can use the same address without meeting. What actually stops one of them from reaching into the other's memory? It could try every address it has.</p>
+<p>Think about what an address can do. It picks a line in the program's <em>own</em> page table, and the line gives a frame. If no line leads to a certain frame, the program has no address for that place. It cannot even ask for it.<br />Only the operating system may change the tables, so a program cannot give itself a new line.</p>
+<p>The same table can keep finer rules. Each line has a few bits for <dfn data-ix="Access rights (page table)">access rights</dfn>: may this page be read, may it be written, may it be run as instructions? The hardware checks them while it translates. A Store to a page that is marked read-only raises an exception, the operating system takes over, and nothing is stored.</p>
+<p>Once that is in place, sharing becomes safe too. Two kiosks are served by one computer, which runs the kiosk program twice. Each copy has 2 pages of code and 1 page of data, with 4 KB in a page. Kept apart, they fill 6 frames.<br />But the code is the same and nobody changes it. So let both tables point at the same two frames, as in <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#fig-cv-share">the figure</a>.</p>
+
+
+<div id="fig-cv-share"><SvgFigure src="sem4/csi251/book" id="fig-cv-share">Two programs, three pages each, and only four frames. The code is there once, and neither program may write to it.</SvgFigure></div>
+
+
+<p>Each program still sees its own pages 0, 1 and 2. Four frames now do the work of six, 16 KB and not 24, and with fifty kiosks the saving would be large. Page 2 goes to frame 7 for one program and to frame 9 for the other, because each kiosk needs its own count.</p>
+
+
+
+### The same idea twice
+
+
+<table>
+<thead><tr><th></th><th>Cache memory</th><th>Virtual memory</th></tr></thead>
+<tbody>
+<tr><td>Purpose</td><td>make memory seem faster</td><td>make memory seem larger, and keep programs apart</td></tr>
+<tr><td>Holds copies in</td><td>SRAM, from main memory</td><td>main memory, from disk</td></tr>
+<tr><td>Unit</td><td>block, such as 64 bytes</td><td>page, such as 4 KB</td></tr>
+<tr><td>Found by</td><td>comparing tags</td><td>looking up the page table</td></tr>
+<tr><td>Placed</td><td>in one slot, a set or anywhere</td><td>anywhere</td></tr>
+<tr><td>A miss is handled by</td><td>hardware, in about 100 ns</td><td>the operating system, in milliseconds</td></tr>
+</tbody>
+</table>
+
+
+
+
+
+
+
+
+<h2 id="section-1">Two trips for every one</h2>
+
+
+<p>The page table is itself in main memory. To read one word, the processor must first read a line of the table and then read the word, so a 100 ns access has become 200 ns.</p>
+<p>You know the cure for reading the same few things again and again. A small, fully associative cache inside the processor keeps the page table lines used most recently, each with its page number as the tag. <br />It is called the <dfn data-ix="Translation look-aside buffer (TLB)">translation look-aside buffer</dfn>, or TLB. One entry covers a whole page, so a few dozen go a long way.</p>
+
+
+<div id="fig-cv-paths"><SvgFigure src="sem4/csi251/book" id="fig-cv-paths">Three outcomes for one address. Only the last one needs the disk.</SvgFigure></div>
+
+
+<p>Follow <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#fig-cv-paths">the figure</a> from the top. On a TLB hit the frame is known at once. On a TLB miss the page table is read, and usually the page is in memory after all, so the cost is one extra trip. Only when the table's valid bit is 0 is there a page fault.<br />So a TLB miss is not a page fault. After translation, the physical address goes to the cache as before.</p>
+<p>Put times on the three paths, leaving the cache out. The TLB takes 1 ns and finds 98% of pages, and memory takes 100 ns. One access in 100 000 faults and costs 8 ms more:</p>
+<table><tbody><tr><td>TLB hit</td><td>1 + 100 = 101 ns</td></tr><tr><td>TLB miss, page in memory</td><td>1 + 100 + 100 = 201 ns</td></tr><tr><td>average without faults</td><td>0.98 × 101 + 0.02 × 201 = 103 ns</td></tr><tr><td>faults add</td><td>8 000 000 ns ÷ 100 000 = 80 ns</td></tr><tr><td>altogether</td><td>183 ns</td></tr></tbody></table>
+<p>One fault in 100 000 almost doubles the average, so faults must be extremely rare. That is also why adding main memory can make a slow computer quick: with more frames there are fewer faults.</p>
+<p>A question may leave out the TLB and give the <em>whole</em> time of a fault. Then weight the two cases, as for a cache. Take 100 ns for memory, and 8 ms for the 1 access in 1000 that faults:</p>
+<table><tbody><tr><td>page in memory</td><td>100 for the page table + 100 for the word = 200 ns</td></tr><tr><td>average</td><td>0.999 × 200 + 0.001 × 8 000 000 = 8199.8 ns</td></tr></tbody></table>
+<p>Nearly all of that comes from the one access in a thousand that faults.</p>
+
+
+
+### More memory, or faster memory?
+
+
+<p>Go back to the machine with the TLB, where an access took 183 ns on average: 103 for the ordinary accesses and 80 for faults. You have money for one improvement. You can buy more main memory, which here would halve the number of faults, or you can buy quicker memory, with 80 ns in place of 100.</p>
+<table><tbody><tr><td>more memory</td><td>103 + 40 = 143 ns</td></tr><tr><td>quicker memory, without faults</td><td>0.98 × 81 + 0.02 × 161 = 82.6 ns</td></tr><tr><td>quicker memory, with faults</td><td>82.6 + 80 = 162.6 ns</td></tr></tbody></table>
+<p>Here size wins, because faults are such a large part of the time. On a machine that hardly ever faults, the answer turns round: there is nothing for more memory to save, while quicker memory still takes 103 down to 82.6.<br />This is Amdahl's law from <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a>. Find out where the time goes before you spend money on it.</p>
+
+
+
+### Both tables and the cache
+
+
+<p>We left the cache out of those sums to keep them short. Put it back, and one access can meet a TLB, a page table and a cache, each with its own hits and misses. It is easy to tangle them, so hold on to this: they answer two separate questions.</p>
+<p>The first is "which frame?". The TLB is asked, and if it does not know, the page table is. The second is "is the block in the cache?", and the tag answers that.<br /><a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#fig-cv-fullpath">the figure</a> puts the two one after the other, for a TLB that takes 1 ns, a cache that takes 2 ns and is checked first, and main memory at 100 ns.</p>
+
+
+<div id="fig-cv-fullpath"><SvgFigure src="sem4/csi251/book" id="fig-cv-fullpath">Two questions, one after the other. Each box on the top row has a slower place to turn to when it fails.</SvgFigure></div>
+
+
+<p>Along the top everything goes well: 1 ns and 2 ns. Each trip downwards adds its own cost, and either can happen without the other. That gives four ordinary cases, and the fault:</p>
+<table>
+<thead><tr><th>Frame found in</th><th>Block found in</th><th>Time</th></tr></thead>
+<tbody>
+<tr><td>TLB</td><td>cache</td><td>1 + 2 = 3 ns</td></tr>
+<tr><td>TLB</td><td>main memory</td><td>1 + 2 + 100 = 103 ns</td></tr>
+<tr><td>page table</td><td>cache</td><td>1 + 100 + 2 = 103 ns</td></tr>
+<tr><td>page table</td><td>main memory</td><td>1 + 100 + 2 + 100 = 203 ns</td></tr>
+<tr><td>nowhere, a page fault</td><td></td><td>milliseconds</td></tr>
+</tbody>
+</table>
+<p>The third row looks odd. How can the page table have to be read for a page whose data is in the cache? The TLB may have dropped that page's entry while a block of it was still in the cache. They are separate stores with separate victims.</p>
+<p>Two other combinations can never happen. If a page is not in memory, the TLB cannot have a valid entry for it, and the cache cannot hold one of its blocks. When the operating system takes a frame away, it makes sure that both are cleared.<br />If it did not, a program could go on using the old contents of a frame that now belongs to somebody else.</p>
+<p>For the average, take the questions one at a time. Let the TLB know 98% of pages and the cache hold 95% of the blocks, and leave faults out:</p>
+<table><tbody><tr><td>which frame?</td><td>1 + 0.02 × 100 = 3 ns</td></tr><tr><td>is the block here?</td><td>2 + 0.05 × 100 = 7 ns</td></tr><tr><td>altogether</td><td>10 ns</td></tr></tbody></table>
+<p>Without a TLB or a cache, every access would take two full trips, 200 ns. Two small stores and a good deal of locality make it twenty times as fast.</p>
+
+
+
+### The table is too big
+
+
+<p>One question has been waiting since we gave every program a page table: how long is it? For our 8 pages it hardly matters. Take a machine with 32-bit addresses, 4 KB pages and 4 bytes in each line:</p>
+<table><tbody><tr><td>pages</td><td>2<sup>32</sup> ÷ 2<sup>12</sup> = 2<sup>20</sup>, so about a million lines</td></tr><tr><td>size of one table</td><td>2<sup>20</sup> × 4 bytes = 4 MB</td></tr><tr><td>50 programs</td><td>50 × 4 MB = 200 MB</td></tr></tbody></table>
+<p>That is 200 MB spent on lists, and most of the lines say "not there", because most programs use a tiny part of the addresses they could. With 48-bit addresses and 8 bytes in a line, one table would take 2<sup>36</sup> × 8 bytes = 512 GB, more than most computers have altogether.<br />Yet the obvious cure, leaving out the empty lines, breaks the trick that made the table fast. Line 2 is about page 2 only because no line is missing.</p>
+<p>We have already solved this problem once. A program was too big for memory, so we cut it into pages and kept only the ones in use. The page table is too big, so do the same to the table.</p>
+<p>Cut it into pieces of 1024 lines. Each piece is 4 KB, so it fits exactly in one frame. A second, short table says where each piece is, or that the piece does not exist. This is a <dfn data-ix="Page table, two-level">two-level page table</dfn>.</p>
+<p>The 20 bits of the page number are then used in two halves, as <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#fig-cv-twolevel">the figure</a> shows for the address <code>0x080494C8</code>.</p>
+
+
+<div id="fig-cv-twolevel"><SvgFigure src="sem4/csi251/book" id="fig-cv-twolevel">Ten bits choose a line in the first table, ten more choose a line in one piece of the second, and the offset goes through unchanged.</SvgFigure></div>
+
+
+<table><tbody><tr><td>first 10 bits</td><td>0000 1000 00 = 32, the line in the first table</td></tr><tr><td>next 10 bits</td><td>00 0100 1001 = 73, the line in the piece it points to</td></tr><tr><td>that line holds</td><td>frame <code>0x0012F</code></td></tr><tr><td>last 12 bits</td><td>offset <code>4C8</code></td></tr><tr><td>physical address</td><td><code>0x0012F4C8</code></td></tr></tbody></table>
+<p>One line of the first table stands for 1024 pages, or 4 MB of addresses. If a program uses only the lowest 4 MB and the highest 4 MB, it needs two pieces, and the first table itself: three frames, 12 KB in place of 4 MB.</p>
+<p>The price is paid on a TLB miss, which now takes two trips to find the frame and not one. A 48-bit machine cuts its table into four levels, and needs four. That makes a TLB hit worth even more.<br />Larger pages are another way to shrink the table, since fewer pages need fewer lines. They waste more memory, though, for a reason that comes next.</p>
+
+
+
+
+
+
+
+
+<h2 id="section-2">Pieces of the right size</h2>
+
+
+<p>Pages are all one size, and programs are not. A 5000-byte program needs three 2048-byte pages, 6144 bytes, and the last 1144 bytes are used by nobody. Space wasted <em>inside</em> a page like this is <dfn>internal fragmentation</dfn>.</p>
+<p>The other way is to cut the program where it naturally divides, into code, data and stack, each piece as long as it needs to be. This is <dfn>segmentation</dfn>. A segment table gives each one's start in memory, its <em>base</em>, and its length, its <em>limit</em>.<br />If a segment has base 20 000 and limit 500, offset 499 becomes 20 499, and offset 500 is refused because it is past the end.</p>
+<p>A whole program has several lines in its segment table. Take these three, with lengths in bytes:</p>
+<table>
+<thead><tr><th>Segment</th><th>Holds</th><th>Base</th><th>Limit</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>code</td><td>6000</td><td>3000</td></tr>
+<tr><td>1</td><td>data</td><td>12 000</td><td>900</td></tr>
+<tr><td>2</td><td>stack</td><td>2000</td><td>1000</td></tr>
+</tbody>
+</table>
+<p>An address now has two parts, a segment number and an offset. Always check the offset against the limit first, and only then add:</p>
+<table><tbody><tr><td>segment 1, offset 850</td><td>850 &lt; 900, so 12 000 + 850 = 12 850</td></tr><tr><td>segment 0, offset 2500</td><td>2500 &lt; 3000, so 6000 + 2500 = 8500</td></tr><tr><td>segment 2, offset 1000</td><td>refused, because the last offset is 999</td></tr></tbody></table>
+<p>Compare that with a page. There the frame number <em>replaced</em> the page number and nothing was added, because every frame starts at a multiple of the page size. A segment may start anywhere, so its base has to be added.</p>
+<p>Segments fit their contents exactly, but they come and go and leave holes of odd sizes between them. With holes of 3 KB and 2 KB there are 5 KB free, and a 4 KB segment still has nowhere to go, as on the left of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#fig-cv-holes">the figure</a>. That is <dfn>external fragmentation</dfn>: the waste is <em>outside</em> the pieces.<br />Paging never has it, because any free frame fits any page. On the right, the same 4 KB is cut into four pages of 1 KB, and they go wherever there is room.</p>
+
+
+<div id="fig-cv-holes"><SvgFigure src="sem4/csi251/book" id="fig-cv-holes">The same memory with the same 5 KB free. A segment needs its space in one piece. Pages do not.</SvgFigure></div>
+
+
+
+
+
+### Both at once
+
+
+<p>Each way has something the other lacks. A segment means something: this is the code, this is the data. So it is the natural thing to share, or to mark "may not be written". A page means nothing, since its edge may fall in the middle of a list, but pages leave no holes.<br />So some machines divide each segment into pages. The program sees segments, the memory sees pages, and an address has three parts: segment, page and offset.</p>
+<p>The segment number now leads to a page table of its own, one for each segment. Let segment 1 grow to 2500 bytes, in pages of 1 KB. It needs three, and its table puts page 0 in frame 7, page 1 in frame 3 and page 2 in frame 9.<br />Follow the address "segment 1, page 2, offset 100" through <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/a-program-bigger-than-the-memory#fig-cv-segpage">the figure</a>.</p>
+
+
+<div id="fig-cv-segpage"><SvgFigure src="sem4/csi251/book" id="fig-cv-segpage">The segment number finds a page table, the page number finds a line in it, and the offset is kept.</SvgFigure></div>
+
+
+<table><tbody><tr><td>segment 1</td><td>leads to its own page table</td></tr><tr><td>page 2 of that table</td><td>frame 9</td></tr><tr><td>physical address</td><td>9 × 1024 + 100 = 9316</td></tr></tbody></table>
+<p>The three pages lie in three different places, so there is no hole to look for, and only the last page has bytes to spare: 3072 − 2500 = 572. The cost is one more table to go through, and a good TLB hides most of it, because it can remember the final answer.</p>
+<table>
+<thead><tr><th></th><th>Paging</th><th>Segmentation</th></tr></thead>
+<tbody>
+<tr><td>Size of a piece</td><td>fixed, such as 4 KB</td><td>whatever the part needs</td></tr>
+<tr><td>Who notices the cut</td><td>nobody, the hardware does it</td><td>the programmer or the compiler</td></tr>
+<tr><td>Physical address</td><td>frame number in place of page number</td><td>base + offset, after checking the limit</td></tr>
+<tr><td>Wasted space</td><td>internal, in the last page</td><td>external, in the holes</td></tr>
+<tr><td>Sharing and rights</td><td>page by page</td><td>a whole meaningful part at a time</td></tr>
+</tbody>
+</table>
+
+## Common mistakes
+
+<Callout type="mistake">Which rule evicts the oldest arrival even after a recent hit? FIFO. Hits leave arrival order alone.</Callout>
+
+## Summary
+
+<Callout type="key">FIFO. Hits leave arrival order alone. LRU. It evicts the longest untouched line. Write through. Each write propagates down. Write back. A dirty bit records the obligation.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which rule evicts the oldest arrival even after a recent hit?"}>FIFO. Hits leave arrival order alone.</CheckQuestion>
+<CheckQuestion question={"Which rule protects the most recently touched block in a full multiway set?"}>LRU. It evicts the longest untouched line.</CheckQuestion>
+<CheckQuestion question={"Which policy updates lower memory on every cache store?"}>Write through. Each write propagates down.</CheckQuestion>
+<CheckQuestion question={"Which policy can defer that update until eviction?"}>Write back. A dirty bit records the obligation.</CheckQuestion>
+</CheckQuestions>

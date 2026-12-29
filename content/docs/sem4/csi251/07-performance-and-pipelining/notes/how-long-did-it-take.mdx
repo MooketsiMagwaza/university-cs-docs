@@ -1,0 +1,255 @@
+---
+title: "How long did it take?"
+description: "Which measures one request from arrival to completion? Latency. Time is measured for that one job."
+---
+
+<LearningObjectives items={["Calculate time from cycles and clock rate", "Draw a pipeline schedule", "Compare speedup with cost"]} />
+
+<p>The library is choosing a new kiosk. One model has a 3 GHz processor and the other a 2 GHz one, so the choice looks easy. Then both are given the same end-of-month report to work out, and the 2 GHz machine finishes first.<br />The number on the box was true. It answered a question nobody at the library had asked, so we begin by finding out what to measure.</p>
+<p>Then we make a processor faster without making any of its parts faster. In <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> the ALU sat idle for five of the six steps of an <code>Add</code>. You have already seen a cure for idle parts: four slow memory banks, each started before the last had finished.</p>
+
+
+<p>Somebody presses the button, and 12 seconds later the report appears. That is the <dfn>elapsed time</dfn>, also called response time, and it is what the person at the desk cares about.</p>
+<p>The processor did not work on the report for all 12 seconds. It waited 3 seconds for the disk and spent 1 second on other programs. The remaining 8 seconds are the report's <dfn>CPU time</dfn>.<br />To compare processors, look at that part, because a new processor does nothing for a slow disk.</p>
+
+
+
+### Counting the ticks
+
+
+<p>What makes up those 8 seconds? Take something small enough to count, the checkout program from <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a>. Every step took one clock cycle. <code>Load</code>, <code>Add</code> and <code>Store</code> needed six steps each, and <code>Output</code> five:</p>
+<table><tbody><tr><td>altogether</td><td>6 + 6 + 6 + 5 = 23 cycles for 4 instructions</td></tr><tr><td>average</td><td>23 ÷ 4 = 5.75 cycles per instruction</td></tr></tbody></table>
+<p>That average is the <dfn data-ix="Cycles per instruction (CPI)">cycles per instruction</dfn>, or CPI. No instruction here takes 5.75 cycles. The number belongs to this program on this machine, and a program with more <code>Output</code>s in it would have a lower one.</p>
+<p>To turn cycles into seconds, you need the length of a cycle. The <dfn>clock rate</dfn> is the number of ticks per second, measured in hertz (Hz), so one cycle lasts 1 ÷ clock rate.<br />Unlike memory sizes, clock rates use the everyday million and billion: 1 MHz is 10<sup>6</sup> ticks a second and 1 GHz is 10<sup>9</sup>. Give our MARIE a 2 MHz clock:</p>
+<table><tbody><tr><td>one cycle</td><td>1 ÷ 2 000 000 s = 0.5 microseconds (µs)</td></tr><tr><td>the checkout program</td><td>4 instructions × 5.75 cycles × 0.5 µs = 11.5 µs</td></tr></tbody></table>
+<p>At 2 GHz a cycle would be a thousand times shorter, 0.5 nanoseconds (ns). The same three numbers are multiplied for any program:</p>
+<KeyTerm title="CPU time">The <strong>CPU time</strong> of a program = number of instructions carried out × CPI × time of one clock cycle.<br />Dividing by the clock rate does the same as multiplying by the cycle time.</KeyTerm>
+<p>"Carried out" matters. A loop of 5 instructions that goes round 1000 times counts as 5000, however short it looks on paper.</p>
+
+
+
+### Three numbers you could shrink
+
+
+<p>Only three things are in the equation, so there are only three ways to cut CPU time. None of them is free.</p>
+<ul>
+<li><strong>Fewer instructions.</strong> A better algorithm, or a compiler that translates it more cleverly, gets the job done in fewer steps. But every job needs some least number, and instructions that do more each may take more cycles each.</li>
+<li><strong>Fewer cycles per instruction.</strong> Rearrange the hardware, as the rest of this chapter does. The price is a more complicated processor, and instructions that have to wait for one another.</li>
+<li><strong>Shorter cycles.</strong> Use faster circuits. But every switch that flips uses energy and gives off heat, and memory does not speed up to match.</li>
+</ul>
+<p>Clock rates raced upwards until the early 2000s. Heat is why they have crept since, and also why makers do not always build the fastest processor they could. A phone that is slightly slower and lasts all day is the better phone.</p>
+
+
+### Where a CPI comes from
+
+
+<p>Of the three numbers in the equation, CPI is the one you cannot look up. Each kind of instruction takes its own number of cycles, and a program uses some kinds far more often than others.<br />So let the program run and count how many instructions of each kind are carried out. Written as shares of the total, those counts are the program's <dfn>instruction mix</dfn>.</p>
+<p>Here is the mix of the kiosk's end-of-month report, on a processor where a trip to memory takes 4 cycles and a multiplication takes 8:</p>
+<table>
+<thead><tr><th>Kind</th><th>Share of the instructions</th><th>Cycles each</th><th>Share × cycles</th></tr></thead>
+<tbody>
+<tr><td>arithmetic</td><td>40%</td><td>1</td><td>0.4</td></tr>
+<tr><td>load and store</td><td>30%</td><td>4</td><td>1.2</td></tr>
+<tr><td>branch</td><td>20%</td><td>2</td><td>0.4</td></tr>
+<tr><td>multiply</td><td>10%</td><td>8</td><td>0.8</td></tr>
+<tr><td><strong>an average instruction</strong></td><td>100%</td><td></td><td><strong>2.8</strong></td></tr>
+</tbody>
+</table>
+<p>To see why that adds up to the CPI, take 100 instructions. They need 40 × 1 + 30 × 4 + 20 × 2 + 10 × 8 = 280 cycles, and 280 ÷ 100 = 2.8. The last column does the same sum for one instruction.<br />The plain average of 1, 4, 2 and 8 is 3.75, and it means nothing here. It treats a multiplication as if it were as common as an addition.</p>
+<p>Now the table can answer a more useful question: where does the time go? Multiplying accounts for 0.8 of the 2.8 cycles, and 0.8 ÷ 2.8 = 28.6%. <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/how-long-did-it-take#fig-pp-mix">the figure</a> does this for every kind.</p>
+
+
+<div id="fig-pp-mix"><SvgFigure src="sem4/csi251/book" id="fig-pp-mix">The same four kinds, counted and then timed. One instruction in ten takes more than a quarter of the time.</SvgFigure></div>
+
+
+<p>Suppose the designers can afford one improvement. They can cut a load or store from 4 cycles to 3, or a multiplication from 8 to 2. Memory takes the largest share of the time, so it looks like the one to choose. Work out the new CPI for each:</p>
+<table><tbody><tr><td>quicker memory</td><td>0.4 + 30% × 3 + 0.4 + 0.8 = 2.5 cycles</td></tr><tr><td>quicker multiply</td><td>0.4 + 1.2 + 0.4 + 10% × 2 = 2.2 cycles</td></tr></tbody></table>
+<p>The number of instructions and the clock stay the same, so the CPI alone decides. Quicker memory makes the report 2.8 ÷ 2.5 = 1.12 times as fast, and the quicker multiplication 2.8 ÷ 2.2 = 1.27 times.<br />Memory had more time to give, but the change took only a quarter of it away. The other change took away three quarters of its part. You need to know both, and later in this chapter one short law puts them together.</p>
+
+
+
+
+
+
+
+<h2 id="section-1">The number on the box</h2>
+
+
+<p>Clock rate leaves out two of the three numbers, which is how the 2 GHz kiosk could win. An advertisement that says "500 million instructions per second" sounds as if it has put that right. This rate is called <dfn data-ix="MIPS (million instructions per second)">MIPS</dfn>, for million instructions per second. (The MIPS family of processors shares the letters and nothing else.)</p>
+<p>Let us test it. Machines A and B both run at 1 GHz, and each has the same report translated into its own instructions. A's instructions are powerful and slow. B's are simple, so it needs three times as many.</p>
+<table>
+<thead><tr><th>For the same report</th><th>Machine A</th><th>Machine B</th></tr></thead>
+<tbody>
+<tr><td>Instructions carried out</td><td>100 million</td><td>300 million</td></tr>
+<tr><td>CPI</td><td>4</td><td>2</td></tr>
+<tr><td>Cycles</td><td>400 million</td><td>600 million</td></tr>
+<tr><td>CPU time at 1 GHz</td><td><strong>0.4 s</strong></td><td>0.6 s</td></tr>
+<tr><td>MIPS</td><td>100 ÷ 0.4 = 250</td><td>300 ÷ 0.6 = <strong>500</strong></td></tr>
+</tbody>
+</table>
+<p>B has twice the MIPS and half the CPI. By either number you would buy B, and B takes half as long again to produce the report.<br />It really does finish more instructions each second. It is like praising a walker for taking more steps per minute, without asking how long the steps are.</p>
+<p>MIPS leaves out how much work each instruction does, and CPI leaves out how many are needed. So they compare fairly only when both machines run the same instructions for the same program.</p>
+
+
+
+### A speed nobody reaches
+
+
+<p>There is a worse version. <dfn>Peak MIPS</dfn> is the rate you get by running only the machine's fastest instruction. If B has one that takes a single cycle, its peak is 1000 MIPS, though the report ran at 500. No useful program repeats one instruction, so nobody will ever see the 1000.</p>
+<p>The honest test is the one the library ran by accident: give both machines the same real work and time it. A program, or a set of them, used for this is a <dfn>benchmark</dfn>.</p>
+<p>A good benchmark looks like the work you will really do, because a machine that is quick at games may be slow at payrolls. It is also more than one small program, which a maker could tune a machine for. The well-known SPEC benchmarks are whole sets of real programs.</p>
+
+
+
+### The average of somebody else's day
+
+
+<p>Even an honest set of programs can mislead you, if it is not used the way you would use it. The library times two machines on the two jobs it really does:</p>
+<table>
+<thead><tr><th></th><th>Machine C</th><th>Machine D</th></tr></thead>
+<tbody>
+<tr><td>One report</td><td>40 s</td><td>20 s</td></tr>
+<tr><td>One search</td><td>1 s</td><td>2 s</td></tr>
+<tr><td>Average of the two</td><td>20.5 s</td><td><strong>11 s</strong></td></tr>
+</tbody>
+</table>
+<p>D looks almost twice as good. But that average describes a day with as many reports as searches. This library runs 10 reports a day and 300 searches:</p>
+<table><tbody><tr><td>a day on C</td><td>10 × 40 + 300 × 1 = 700 s</td></tr><tr><td>a day on D</td><td>10 × 20 + 300 × 2 = 800 s</td></tr></tbody></table>
+<p>C is the better machine here. D saves 20 s on each report and loses 1 s on each search, so after 200 searches its lead from the ten reports is gone. <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/how-long-did-it-take#fig-pp-bench">the figure</a> shows the two meeting there.</p>
+
+
+<div id="fig-pp-bench"><SvgFigure src="sem4/csi251/book" id="fig-pp-bench">Neither machine is the faster one until you say how many searches there are.</SvgFigure></div>
+
+
+<p>It is the instruction mix over again, with jobs in place of instructions. Multiply each time by how often it happens, and only then add.</p>
+<details><summary><p>A smaller branch runs 10 reports and only 100 searches a day. Which machine should it buy?</p>
+</summary><p>D. A day takes 400 + 100 = 500 s on C and 200 + 200 = 400 s on D. Two libraries can look at the same two machines and both be right to choose differently.</p></details>
+
+
+
+<h2 id="section-2">Speeding up one part</h2>
+
+
+<p>The library's overdue-loans search takes 10 seconds: 6 seconds of calculating and 4 seconds waiting for the disk. A salesman offers a processor that is 3 times as fast.<br />Will the search be 3 times as fast? Only the 6 seconds shrink, as <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/how-long-did-it-take#fig-pp-amdahl">the figure</a> shows.</p>
+
+
+<div id="fig-pp-amdahl"><SvgFigure src="sem4/csi251/book" id="fig-pp-amdahl">Only one part of the bar ever gets shorter. The other sets a floor.</SvgFigure></div>
+
+
+<p>The new time is 6 ÷ 3 + 4 = 6 seconds. Dividing the old time by the new one gives the <dfn>speedup</dfn>, here 10 ÷ 6 = 1.67. The salesman's 3 is true of the processor and not of the search.</p>
+<p>Look at the last bar, where the calculating takes no time at all. Four seconds are still there, so no processor, at any price, can give more than 10 ÷ 4 = 2.5.</p>
+<p>The same sum works for any upgrade. Call the old time 1, so that its parts are fractions. Let <em>f</em> be the fraction the upgrade helps, here 0.6, and <em>k</em> how many times faster that part becomes, here 3. The untouched part is 1 − <em>f</em>.</p>
+<table><tbody><tr><td>new time, untouched + helped</td><td>(1 − <em>f</em>) + <em>f</em> ÷ <em>k</em> = 0.4 + 0.6 ÷ 3 = 0.6</td></tr><tr><td>speedup, old ÷ new</td><td>1 ÷ 0.6 = 1.67</td></tr></tbody></table>
+<KeyTerm title="Amdahl's law"><strong>Overall speedup</strong> = 1 ÷ ((1 − <em>f</em>) + <em>f</em> ÷ <em>k</em>), where <em>f</em> is the fraction of the <em>old</em> time that the improvement affects, and <em>k</em> is the speedup of that part. However large <em>k</em> is, the result stays below 1 ÷ (1 − <em>f</em>).</KeyTerm>
+<p>Gene Amdahl, the chief architect of the System/360, argued this in 1967. <dfn data-ix="Amdahl's law">Amdahl's law</dfn> sounds gloomy, but it is useful advice: improve what takes the most time, and stop when it no longer does.</p>
+
+
+
+### A share of the time, not of the instructions
+
+
+<p>Try the law on the report from the start of the chapter, where a multiplication went from 8 cycles to 2. So <em>k</em> is 4. What is <em>f</em>?<br />One instruction in ten is a multiplication, and 0.1 is the tempting answer. But <em>f</em> is a fraction of the old <em>time</em>, and multiplying took 0.8 of every 2.8 cycles:</p>
+<table><tbody><tr><td>the right share</td><td><em>f</em> = 0.8 ÷ 2.8 = 0.286</td></tr><tr><td>speedup</td><td>1 ÷ (0.714 + 0.286 ÷ 4) = 1.27</td></tr><tr><td>with <em>f</em> = 0.1 by mistake</td><td>1 ÷ (0.9 + 0.1 ÷ 4) = 1.08</td></tr></tbody></table>
+<p>The 1.27 is what the new CPI gave us, and it has to be. The law and the CPI table are two ways to do one sum.</p>
+
+
+
+### How fast would it have to be?
+
+
+<p>Buyers often ask the question the other way round. The library wants the overdue search done in half the time, 5 seconds in place of 10. How much faster must the processor be?</p>
+<p>A first guess might be "twice as fast". Look at <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/how-long-did-it-take#fig-pp-target">the figure</a> before you believe it.</p>
+
+
+<div id="fig-pp-target"><SvgFigure src="sem4/csi251/book" id="fig-pp-target">The disk takes its 4 seconds first. Whatever is left is all the calculating can have.</SvgFigure></div>
+
+
+<p>The disk keeps its 4 s, so only 1 s is left for calculating that used to take 6. The processor must be 6 times as fast. The formula says the same, if you put in the speedup you want and leave <em>k</em> for last:</p>
+<table><tbody><tr><td>turn both sides over</td><td>1 ÷ 2 = 0.4 + 0.6 ÷ <em>k</em></td></tr><tr><td>the helped part</td><td>0.6 ÷ <em>k</em> = 0.5 − 0.4 = 0.1</td></tr><tr><td>so</td><td><em>k</em> = 0.6 ÷ 0.1 = 6</td></tr></tbody></table>
+<p>Ask for 2.5 times as fast and the second line becomes 0.4 − 0.4 = 0. Nothing is left for the calculating, and no processor does it in no time. When that line gives zero or less, the target cannot be reached by improving this part.</p>
+
+
+
+
+
+
+<h2 id="section-3">Starting the next one early</h2>
+
+
+<p>While an instruction is being fetched, the ALU has nothing to do. While the ALU adds, the circuits that decode have nothing to do. Could instructions overlap, as the reads from <a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a>'s memory banks did?</p>
+<p>They can if the steps use different hardware. Leave MARIE for a machine with several registers, and cut each instruction into four steps of one cycle:</p>
+<ul>
+<li><strong>F</strong>, fetch: read the instruction from memory.</li>
+<li><strong>D</strong>, decode: find out what it says, and read its registers.</li>
+<li><strong>E</strong>, execute: use the ALU, or read or write memory.</li>
+<li><strong>W</strong>, write: put the result in a register.</li>
+</ul>
+<p>Once the first instruction has moved on to D, the fetch hardware is free. So fetch the second one now, and the third in the cycle after. Compare the two halves of <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/how-long-did-it-take#fig-pp-overlap">the figure</a>, and read down the column of cycle 3 in the lower one.</p>
+
+
+<div id="fig-pp-overlap"><SvgFigure src="sem4/csi251/book" id="fig-pp-overlap">The same twelve boxes. Sliding them together turns 12 cycles into 6.</SvgFigure></div>
+
+
+<p>In cycle 3 the first instruction is in E, the second in D and the third in F. Each is at a different piece of hardware, so nobody is in the way. The steps are called <dfn data-ix="Pipeline stage">stages</dfn>, and a small set of registers between each pair holds one instruction's work at the tick, ready for the next stage.</p>
+<KeyTerm title="Pipelining"><dfn>Pipelining</dfn> means dividing the work on an instruction into stages, each with its own hardware, and letting several instructions be in different stages at the same time.</KeyTerm>
+<p>Follow the first instruction alone and you find that it gained nothing. It still needs four cycles from start to finish, and that time is its <dfn>latency</dfn>.<br />What improved is the <dfn>throughput</dfn>, the amount of work finished per unit of time. Once the pipeline is full, one instruction finishes in <em>every</em> cycle. That is why pipelining is useful.</p>
+
+
+
+### Counting the cycles
+
+
+<p>Count along the lower half of the figure. The first instruction finishes in cycle 4, after passing through all the stages. The second finishes in cycle 5 and the third in cycle 6. So the total is 4 for the first, and 1 more for each of the other two.</p>
+<p>Nothing in that count depends on there being four stages or three instructions. With <em>k</em> stages and <em>n</em> instructions, the first takes <em>k</em> cycles and the other <em>n</em> − 1 take one each:</p>
+<table><tbody><tr><td>with a pipeline</td><td><em>k</em> + (<em>n</em> − 1) cycles</td></tr><tr><td>without one</td><td><em>n</em> × <em>k</em> cycles</td></tr><tr><td>speedup, old ÷ new</td><td><em>nk</em> ÷ (<em>k</em> + <em>n</em> − 1)</td></tr></tbody></table>
+<div id="ex-pp-six">A processor divides each instruction into six stages: fetch the instruction, decode it, calculate the operand's address, fetch the operand, execute, store the result. Each takes 5 ns. Find the speedup for 500 instructions.</div>
+<table><tbody><tr><td>without a pipeline</td><td>500 × 6 × 5 ns = 15 000 ns</td></tr><tr><td>with a pipeline</td><td>(6 + 500 − 1) × 5 ns = 505 × 5 ns = 2525 ns</td></tr><tr><td>speedup</td><td>15 000 ÷ 2525 = 5.94</td></tr></tbody></table>
+
+
+
+### Why not six?
+
+
+<p>The answer is near 6 and not 6. Try our four-stage pipeline with longer and longer programs:</p>
+<table>
+<thead><tr><th>Instructions, <em>n</em></th><th>1</th><th>3</th><th>10</th><th>100</th><th>1000</th></tr></thead>
+<tbody>
+<tr><td>Cycles without, 4<em>n</em></td><td>4</td><td>12</td><td>40</td><td>400</td><td>4000</td></tr>
+<tr><td>Cycles with, <em>n</em> + 3</td><td>4</td><td>6</td><td>13</td><td>103</td><td>1003</td></tr>
+<tr><td>Speedup</td><td>1</td><td>2</td><td>3.08</td><td>3.88</td><td>3.99</td></tr>
+</tbody>
+</table>
+<p>The three extra cycles are spent filling the pipeline. Over a long program they hardly count, and the speedup creeps up to 4. It can never pass 4, because four stages hold at most four instructions, so no cycle can do more than four cycles' worth of the old work.<br />With <em>k</em> stages the ceiling is <em>k</em>.</p>
+
+
+
+### The slowest stage sets the beat
+
+
+<p>We have assumed that the stages take equal times. Suppose instead that the work in F, D, E and W takes 2, 1, 3 and 2 ns. That is 8 ns in all, so why not tick every 2 ns?</p>
+<p>At the tick, every stage hands its work on, and E would hand on an answer that the ALU had not finished. The clock has to wait for the slowest stage, 3 ns, while the others finish early and stand idle, as in <a href="/docs/sem4/csi251/07-performance-and-pipelining/notes/how-long-did-it-take#fig-pp-unequal">the figure</a>.</p>
+
+
+<div id="fig-pp-unequal"><SvgFigure src="sem4/csi251/book" id="fig-pp-unequal">One clock serves all four stages, so it must suit the slowest. The empty parts are time paid for and not used.</SvgFigure></div>
+
+
+<table><tbody><tr><td>one instruction finishes every</td><td>8 ns without the pipeline, 3 ns with it</td></tr><tr><td>speedup over a long program</td><td>8 ÷ 3 = 2.67, not 4</td></tr><tr><td>latency of one instruction</td><td>4 × 3 = 12 ns, worse than the old 8 ns</td></tr></tbody></table>
+<p>The registers between the stages add a little more. If they need 0.2 ns to take their copies, the cycle becomes 3.2 ns and the speedup 8 ÷ 3.2 = 2.5.</p>
+<Callout type="caution" title="Read the question twice"><em>nk</em> ÷ (<em>k</em> + <em>n</em> − 1) is only for equal stages. If you are given different stage times, or a separate time for the machine without a pipeline, work out the two total times and divide. "Theoretical speedup" can mean the limit <em>k</em> or the exact value: given <em>n</em>, calculate with it and state the limit too.</Callout>
+
+## Common mistakes
+
+<Callout type="mistake">Which measures one request from arrival to completion? Latency. Time is measured for that one job.</Callout>
+
+## Summary
+
+<Callout type="key">Latency. Time is measured for that one job. Throughput. The numerator counts finished jobs. 0.5 ns. One second divided by two billion gives half a nanosecond. 2 ns. Four half nanoseconds make two.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which measures one request from arrival to completion?"}>Latency. Time is measured for that one job.</CheckQuestion>
+<CheckQuestion question={"Which counts completed requests per second?"}>Throughput. The numerator counts finished jobs.</CheckQuestion>
+<CheckQuestion question={"How long is a cycle at 2 GHz?"}>0.5 ns. One second divided by two billion gives half a nanosecond.</CheckQuestion>
+<CheckQuestion question={"How long do four cycles take at 2 GHz?"}>2 ns. Four half nanoseconds make two.</CheckQuestion>
+</CheckQuestions>

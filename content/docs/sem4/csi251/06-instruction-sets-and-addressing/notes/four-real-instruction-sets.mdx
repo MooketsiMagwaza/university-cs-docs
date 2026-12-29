@@ -1,0 +1,174 @@
+---
+title: "Four real instruction sets"
+description: "In postfix 9 4 −, which value is subtracted? 4. The first pop supplies the right operand."
+---
+
+<LearningObjectives items={["Calculate effective addresses", "Evaluate postfix expressions", "Trace a call on the 8086"]} />
+
+<p>Each row is one of the decisions from the start of the chapter.</p>
+<table>
+<thead><tr><th></th><th>MIPS</th><th>Intel x86</th><th>JVM</th><th>ARM</th></tr></thead>
+<tbody>
+<tr><td>Kind</td><td>load-store, RISC</td><td>register-memory, CISC</td><td>stack</td><td>load-store, RISC</td></tr>
+<tr><td>Operands named</td><td>three</td><td>two</td><td>mostly none</td><td>three</td></tr>
+<tr><td>Length</td><td>32 bits</td><td>1 to 15 bytes</td><td>1 byte or more</td><td>32 bits, or a 16-bit short form</td></tr>
+<tr><td>Byte order</td><td>either</td><td>little-endian</td><td>big-endian files</td><td>either, usually little</td></tr>
+<tr><td>Addressing</td><td>based, immediate, relative</td><td>many modes</td><td>stack, and offsets</td><td>a few modes</td></tr>
+</tbody>
+</table>
+<p><dfn data-ix="MIPS (processor family)">MIPS</dfn> came out of a project at Stanford University in the early 1980s, and the letters first stood for Microprocessor without Interlocked Pipeline Stages. It has 32 registers. <code>lw&nbsp;$t0,&nbsp;40($s0)</code> means "load into $t0 the word that starts 40 bytes past the address in $s0", which is the based addressing that found Naledi's loans.<br />Its 32 bits are an opcode of 6, two register numbers of 5 and a displacement of 16: 100011 10000 01000 0000 0000 0010 1000, or 8E080028.</p>
+<p>That is one of three formats, and all three start with the same 6-bit opcode. Arithmetic names three registers. Loads, stores, constants and branches name two registers and keep 16 bits for a number, as here. A long jump keeps 26 bits for an address.</p>
+<p>One of the 32 registers is not a store at all: <code>$zero</code> always reads as 0. It looks like a waste, and it saves whole instructions. To copy a register, add <code>$zero</code> to it. To test for 0, compare with <code>$zero</code>.</p>
+<p>MIPS numbers its memory in bytes, with words at multiples of 4, and the computer's maker can choose either byte order. So that word is stored as 8E 08 00 28, or as 28 00 08 8E. Slides that call MIPS little-endian describe one of two settings, and "word-addressable" is wrong.<br />Slides that say MIPS has only based addressing mean its loads and stores. Constants are immediate, and branches are relative. Any other mode that you write, the assembler builds from two or more real instructions.</p>
+<p><dfn data-ix="Intel x86">Intel's x86</dfn> family began with the 8086 in 1978, and its later chips still run the old instructions. (The company's name is short for Integrated Electronics.)<br />On the 8086, <code>inc&nbsp;bx</code> ("add 1 to BX") is the single byte 43. <code>add&nbsp;ax,&nbsp;[Total]</code>, where Total is the name of the word at address 0200 hex, adds that word to AX and takes four: 03 06 00 02. The last two are the address, little end first.</p>
+<p>The 8086 had 16-bit registers and 20-bit addresses. The first IBM PC, in 1981, used its cheaper relative the 8088, which is the same inside but moves only 8 bits at a time to and from memory. Accounts that put an 8086 in that PC have mixed up the two.<br />The 80386 of 1985 widened the registers to 32 bits, the 80486 of 1989 took the cache and the floating-point unit on to the chip, and the Pentium of 1993 had two pipelines. Each of them still ran programs written for the one before.</p>
+<p>The <dfn data-ix="JVM (Java Virtual Machine)">JVM</dfn>, or Java Virtual Machine, is an instruction set with no chip of its own. The Java compiler turns your program into <dfn>bytecode</dfn>. On each kind of computer a program, also called the JVM, carries the bytecode out or translates it into that computer's machine code. So one file runs on Intel and on ARM.</p>
+<p>For x + y × z the bytecode is <code>iload&#95;1</code>, <code>iload&#95;2</code>, <code>iload&#95;3</code>, <code>imul</code>, <code>iadd</code>. That is push, push, push, × and +, the postfix x y z × +, in five bytes.<br /><code>iload&#95;1</code> pushes the method's variable number 1. A program never sees a raw address: variables are reached by their distance from registers inside the JVM.</p>
+<p>There are four of those registers: the program counter, the top of the stack, the start of the current method's frame, and the start of its variables. Your program cannot name any of them.<br />So <code>total = total + count</code> becomes <code>iload&#95;1</code>, <code>iload&#95;2</code>, <code>iadd</code>, <code>istore&#95;1</code>, if those are variables 1 and 2. In hex it is 1B 1C 60 3C. Not one of the four bytes is an operand, because the variable's number is part of the opcode.</p>
+<p>The price of running anywhere is speed. Every value passes over the stack, and something has to translate the bytecode before a real processor can use it. Numbers are in two's complement and characters in 16-bit Unicode on every machine, so the answers never depend on the hardware.</p>
+<p><dfn data-ix="ARM">ARM</dfn> first ran in 1985, made by a small British company, Acorn. ARM became a company of its own in 1990. The letters came to mean Advanced RISC Machine. Its simple circuits use little power, and that is why it is in your phone.</p>
+
+
+### The same job on three machines
+
+
+<p>The table at the start of this section says "load-store" and "register-memory". To see what those words do to a program, give all the machines one job: add up the four branches, 88 + 12 + 25 + 61.</p>
+<p>You know MARIE's way. It is the loop that added up the week in <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>, with the sum, the pointer and the counter all in memory. On MIPS those three can stay in registers.<br />Let <code>$t0</code> point at the next branch, <code>$t1</code> count what is left and <code>$t2</code> hold the sum. Only the branch itself has to come from memory, and it needs a register to land in, <code>$t3</code>:</p>
+<pre><code>{"       la   $t0, Counts         # address of the first branch\n       li   $t1, 4              # how many are left\n       li   $t2, 0              # the sum\nNext:  lw   $t3, 0($t0)         # only lw visits memory\n       add  $t2, $t2, $t3\n       addi $t0, $t0, 4         # a word is 4 bytes\n       addi $t1, $t1, -1\n       bne  $t1, $zero, Next    # back if it is not zero"}</code></pre>
+<p><code>la</code> loads an address, <code>li</code> loads a constant, and <code>addi</code> adds a constant to a register. <code>bne</code>, "branch if not equal", compares two registers and jumps. (The assembler may turn <code>la</code> into two real instructions. We count it as one, as it is written.)<br />The sum goes 88, 100, 125, 186, while <code>$t1</code> goes 3, 2, 1, 0 and the pointer moves 4 bytes on each turn. When <code>$t1</code> reaches 0 it equals <code>$zero</code>, and the loop is left.</p>
+<p>Intel's loop is shorter still. It has three instructions, and the next section explains every word of it:</p>
+<pre><code>{"Next:  add  ax, [Counts+bx]     ; fetch a branch and add it\n       add  bx, 2               ; a word is 2 bytes here\n       loop Next                ; count down, and back if not 0"}</code></pre>
+<p>One <code>add</code> does the work of MIPS's <code>lw</code> and <code>add</code>, because a register-memory machine may use a value straight from memory. And <code>loop</code> both counts down and jumps. Put the three side by side:</p>
+<table>
+<thead><tr><th></th><th>MARIE</th><th>8086</th><th>MIPS</th></tr></thead>
+<tbody>
+<tr><td>Instructions in the loop</td><td>11</td><td>3</td><td>5</td></tr>
+<tr><td>Carried out for four branches, with the set-up</td><td>43</td><td>15</td><td>23</td></tr>
+<tr><td>Trips to memory for data on each turn</td><td>10</td><td>1</td><td>1</td></tr>
+<tr><td>Length of an instruction</td><td>16 bits</td><td>1 to 6 bytes</td><td>32 bits</td></tr>
+</tbody>
+</table>
+<p>The big difference is between 10 and 1, and registers made it. Between the 8086 and MIPS there is no difference in trips for data, only in how the work is cut up.<br />So do not conclude that the 8086 is the fastest of the three because 15 is the smallest number. An instruction that does two jobs may take as long as two. How long each takes is a separate question, and it opens <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a>.</p>
+
+
+
+
+
+
+<h2 id="section-1">Programs for the 8086</h2>
+
+
+<p>Exams in this course have asked for short pieces of 8086 assembly: walk along an array, count the letters of a string, put characters on the screen. This section and the five after it build up to that and go past it, until you can start from one sentence and write a whole program.</p>
+<p>The 8086 has four general-purpose registers of 16 bits, AX, BX, CX and DX. Each can also be used as two separate bytes: AH is the high half of AX and AL the low half. AX usually holds results, and CX counts.<br />BX, SI and DI can hold addresses. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/four-real-instruction-sets#fig-x86-regs">the figure</a> shows the ones we start with.</p>
+
+
+<div id="fig-x86-regs"><SvgFigure src="sem4/csi251/book" id="fig-x86-regs">The number 300 is 012C in hex, so with 300 in AX its two halves hold 01 and 2C. Change AL and you have changed AX.</SvgFigure></div>
+
+
+<p>The halves are useful because characters are bytes and most numbers are words. They are also a trap: there is only one AX, so a character loaded into AL wipes out half of a number that was waiting there.<br />An instruction names where the result goes <em>first</em>:</p>
+<table><tbody><tr><td><code>mov ax, 5</code></td><td>immediate: AX ← 5</td></tr><tr><td><code>mov ax, [bx]</code></td><td>register indirect: AX ← the word at the address in BX</td></tr><tr><td><code>mov ax, [Fines+bx]</code></td><td>indexed: AX ← the word BX bytes past the start of Fines</td></tr></tbody></table>
+
+
+
+### Every answer leaves a trace
+
+
+<p>MARIE tests the AC itself. The 8086 keeps its tests in the status register of <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a>. After each addition, subtraction or comparison, the ALU sets flags there: ZF if the result was zero, SF if its sign bit is 1, CF for a carry or borrow, and OF for signed overflow. <code>mov</code> leaves them alone.<br /><code>cmp&nbsp;al,&nbsp;5</code> subtracts 5 from AL, sets the flags and throws the answer away. A jump then reads a flag: <code>je</code> jumps if they were equal (ZF = 1), <code>jne</code> if not, and <code>jb</code> if the first was below the second (CF = 1).</p>
+<p>Here are four small sums in 8 bits, with the report the ALU makes on each. Read every result twice, first as an unsigned number and then in two's complement:</p>
+<table>
+<thead><tr><th>Sum</th><th>Result</th><th>As unsigned</th><th>As signed</th><th>ZF</th><th>SF</th><th>CF</th><th>OF</th></tr></thead>
+<tbody>
+<tr><td>5 − 5</td><td>00</td><td>0</td><td>0</td><td>1</td><td>0</td><td>0</td><td>0</td></tr>
+<tr><td>5 − 7</td><td>FE</td><td>254, wrong</td><td>−2</td><td>0</td><td>1</td><td>1</td><td>0</td></tr>
+<tr><td>200 + 100</td><td>2C</td><td>44, wrong</td><td>−56 + 100 = 44</td><td>0</td><td>0</td><td>1</td><td>0</td></tr>
+<tr><td>100 + 50</td><td>96</td><td>150</td><td>−106, wrong</td><td>0</td><td>1</td><td>0</td><td>1</td></tr>
+</tbody>
+</table>
+<p>The ALU does not know which reading you have in mind, so it answers for both, every time. CF = 1 means "wrong, if those were unsigned numbers". OF = 1 means "wrong, if those were signed ones".<br />Look at the third row: the bits are nonsense as 200 + 100 and perfectly good as −56 + 100. It is up to the program to look at the flag that belongs to its numbers. Some books call the four flags Z, N, C and V, where N is SF and V is OF.</p>
+
+
+
+### An array, two bytes at a time
+
+
+<div id="ex-x86-array">Three fines, 20, 35 and 30, are stored as 16-bit words. Double each one where it is.</div>
+<pre><code>{"Fines  dw 20, 35, 30            ; dw: each value fills a word\n       mov  bx, 0               ; distance from the start, in bytes\n       mov  cx, 3               ; how many are left\nNext:  mov  ax, [Fines+bx]\n       add  ax, ax              ; double it\n       mov  [Fines+bx], ax      ; put it back\n       add  bx, 2               ; the next word is 2 bytes on\n       loop Next                ; CX ← CX − 1, jump if CX is not 0"}</code></pre>
+<p>Memory is numbered in bytes and each fine fills two, so BX must go up by 2. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/four-real-instruction-sets#fig-x86-array">the figure</a> shows where it lands, and what it would read if it went up by 1.</p>
+
+
+<div id="fig-x86-array"><SvgFigure src="sem4/csi251/book" id="fig-x86-array">The three words in memory, little end first. At a distance of 1 the processor would join halves of two different numbers.</SvgFigure></div>
+
+
+<table>
+<thead><tr><th>Turn</th><th>BX used</th><th>AX loaded</th><th>AX stored</th><th>BX after</th><th>CX after</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0</td><td>20</td><td>40</td><td>2</td><td>2, jump</td></tr>
+<tr><td>2</td><td>2</td><td>35</td><td>70</td><td>4</td><td>1, jump</td></tr>
+<tr><td>3</td><td>4</td><td>30</td><td>60</td><td>6</td><td>0, go on</td></tr>
+</tbody>
+</table>
+<p>The index must move on, it must move by the <em>size</em> of an item, and the result must be stored back. A model answer in circulation forgets the first and the last: its loop never ends, and memory never changes.</p>
+
+
+
+### Below is not the same as less
+
+
+<p>So far we have <code>jb</code>, "jump if below". The 8086 also has <code>jl</code>, "jump if less". Why would a machine need both? Compare FFFE with 3, and ask which is larger. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/four-real-instruction-sets#fig-x86-lines">the figure</a> shows that it depends on who is asking.</p>
+
+
+<div id="fig-x86-lines"><SvgFigure src="sem4/csi251/book" id="fig-x86-lines">The same two bit patterns on two number lines. Read as unsigned, FFFE is far above 3. Read as signed, it is less than 3. (The distances are not to scale.)</SvgFigure></div>
+
+
+<p><code>cmp</code> cannot settle it. It subtracts and sets all the flags, as always, and the result FFFB gives ZF = 0, SF = 1, CF = 0 and OF = 0.<br />The <em>jump</em> decides what the question was, by choosing which flags to read. <code>ja</code>, "above", looks at CF and ZF and jumps. <code>jl</code>, "less", compares SF with OF, finds them different, and jumps too.</p>
+<p>So there are two families, and the words tell them apart. <em>Above</em> and <em>below</em> are for unsigned numbers, <em>greater</em> and <em>less</em> for signed ones:</p>
+<table>
+<thead><tr><th>After <code>cmp a, b</code>, jump if</th><th>Unsigned</th><th>Signed</th></tr></thead>
+<tbody>
+<tr><td>a &lt; b</td><td><code>jb</code></td><td><code>jl</code></td></tr>
+<tr><td>a ≤ b</td><td><code>jbe</code></td><td><code>jle</code></td></tr>
+<tr><td>a &gt; b</td><td><code>ja</code></td><td><code>jg</code></td></tr>
+<tr><td>a ≥ b</td><td><code>jae</code></td><td><code>jge</code></td></tr>
+<tr><td>a = b, or a ≠ b</td><td><code>je</code>, <code>jne</code></td><td><code>je</code>, <code>jne</code></td></tr>
+</tbody>
+</table>
+<p>Counts, addresses and characters are never negative, so they take the unsigned family. A reader's balance can be negative, and it takes the signed one. Equal is equal on both lines, so that row needs no second word.<br />MARIE had only three questions, and you had to turn the others round yourself. Here you can ask directly.</p>
+
+
+
+### The largest of the week
+
+
+<p>Try the new jumps on a job you have already done. The library lent 20, 35, 30, 40 and 27 books this week. Which was the largest? The method of <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> still holds: start with the first day as the largest so far, look at each other day in turn, and keep it if it is larger.</p>
+<p>What is new is that nearly everything can live in a register. The largest so far is needed for every comparison, so it goes in AX. The distance along the list goes in BX. The number of days still to look at goes in CX, because <code>loop</code> counts there. With the first day taken, that number is 4.</p>
+<p>One turn compares AX with a day. If AX is already as large, skip the next line; otherwise load that day into AX. Either way, move BX on by 2. As in an <em>if</em> on MARIE, the jump is for the case in which nothing has to be done:</p>
+<pre><code>{"Loans  dw 20, 35, 30, 40, 27\n       mov  ax, [Loans]         ; the largest so far\n       mov  bx, 2               ; the next day\n       mov  cx, 4               ; four left to look at\nNext:  cmp  ax, [Loans+bx]\n       jae  Keep                ; AX is already as large\n       mov  ax, [Loans+bx]      ; found a larger one\nKeep:  add  bx, 2\n       loop Next"}</code></pre>
+<table>
+<thead><tr><th>Turn</th><th>BX used</th><th>The day</th><th>AX before</th><th><code>jae</code></th><th>AX after</th><th>CX after</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>2</td><td>35</td><td>20</td><td>stays</td><td><strong>35</strong></td><td>3</td></tr>
+<tr><td>2</td><td>4</td><td>30</td><td>35</td><td>jumps</td><td>35</td><td>2</td></tr>
+<tr><td>3</td><td>6</td><td>40</td><td>35</td><td>stays</td><td><strong>40</strong></td><td>1</td></tr>
+<tr><td>4</td><td>8</td><td>27</td><td>40</td><td>jumps</td><td>40</td><td>0</td></tr>
+</tbody>
+</table>
+<p>AX ends with 40. On MARIE the comparison destroyed the number in the AC, and the day had to be loaded again. <code>cmp</code> throws the difference away and leaves AX alone, so there is nothing to repair.</p>
+<p>Would <code>jge</code> do as well as <code>jae</code>? For these five days, yes. Then one day a counter reaches 40&nbsp;000, which as a signed word is −25&nbsp;536, and the program calls it the smallest of all. Such a mistake passes every test you try with small numbers, so choose the family when you write the line.</p>
+<details><summary><p>Change one line of the program to find the <em>smallest</em> day. What does AX hold at the end?</p>
+</summary><p><code>jae</code> becomes <code>jbe</code>: keep AX if it is already below or equal. AX starts at 20, no other day is below it, and it ends at 20.</p></details>
+
+## Common mistakes
+
+<Callout type="mistake">In postfix 9 4 −, which value is subtracted? 4. The first pop supplies the right operand.</Callout>
+
+## Summary
+
+<Callout type="key">4. The first pop supplies the right operand. 5. Subtract four from nine in that order. Immediate. The field itself is the operand.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"In postfix 9 4 −, which value is subtracted?"}>4. The first pop supplies the right operand.</CheckQuestion>
+<CheckQuestion question={"Which value is left after 9 4 −?"}>5. Subtract four from nine in that order.</CheckQuestion>
+<CheckQuestion question={"Which mode takes the literal 20 from the instruction?"}>Immediate. The field itself is the operand.</CheckQuestion>
+</CheckQuestions>
