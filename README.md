@@ -34,6 +34,7 @@ Live site: <https://university-cs-docs.vercel.app>
 | I | CSI131 Discrete Structures I, CSI141 Programming Principles, CSI161 Introduction to Computing, MAT111 Introductory Mathematics I, COM141 Communication and Academic Literacy Skills | Work in progress |
 | II | CSI132 Discrete Structures II, CSI142 Object-Oriented Programming, MAT122 Introductory Mathematics II, STA122 Introductory Concepts of Probability, COM142 Academic Writing | Work in progress |
 | III | CSI213 Discrete Structures III, CSI243 Functional Programming, CSI247 Data Structures, MAT221 Calculus II, MGT202 Management | Available |
+| IV | CSI251 Computer Architecture, CSI262 Database Concepts | Available |
 | V | CSI323 Algorithms (also holds the hash tables, trees and graphs that moved out of CSI247) | Work in progress |
 
 Semesters I, II and V are marked as work in progress on the site. Do not rely on them as your only exam resource, and check every topic against current lectures and the official course outline.
@@ -145,7 +146,7 @@ components/             React components, registered globally for MDX (see compo
   callouts/ interactive/ layouts/ learning/ math/ visuals/
   interactive/lazy.tsx    the large interactive components, each loaded only by the pages that use it
 content/
-  docs/                 MDX pages, by semester and course (sem1/, sem2/, sem3/, sem5/)
+  docs/                 MDX pages, by semester and course (sem1/ to sem5/)
   quiz-data/            Quiz questions kept out of the MDX files
   practice-data/        Practice questions with marks and model answers
   flashcard-data/       Flashcard decks
