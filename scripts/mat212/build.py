@@ -47,12 +47,20 @@ def math(s):
     s=s.replace(r'\(','').replace(r'\)','').replace('~',r'\quad ')
     s=re.sub(r'_([A-Za-z])_',r'\1',s)
     s=re.sub(r'([a-zA-Z]{3,}(?: [a-zA-Z]{2,})*)(?![a-zA-Z])',lambda m:m[0] if m.start() and s[m.start()-1] in '\\{' else r'\text{'+m[0]+'}',s)
+    return typeset(s)
+
+def typeset(s):
+    s = s.replace('−', '-').replace('→', r'\to ')
+    # Leave existing text and commands alone, including words in multiword labels.
+    words = r'so|or|if|is|for|an|and|with|then|to|of|in|on|as|becomes|reduces|where|gives|yes|scalar|matrix|which|means'
+    pattern = r'\\text\{[^{}]*\}|\\[a-zA-Z]+|\b(' + words + r')\b'
+    s = re.sub(pattern, lambda m: r'\text{' + m[1] + '}' if m[1] else m[0], s)
     return s.replace(r'|\text{ccc}', '|ccc')
 
 def inline(s):
     s=re.sub(r'\{[rgbo]:([^{}]*)\}',r'\1',s)
     s=re.sub(r'\{[0-9]+%\}','',s)
-    s=re.sub(r'\\\((.*?)\\\)|'+fraction+'|'+macro+r'|[a-zA-Z0-9λ][_^]\{[^{}]*\}',lambda m:' $'+(m[1] or math(m[0]))+'$ ',s)
+    s=re.sub(r'\\\((.*?)\\\)|'+fraction+'|'+macro+r'|[a-zA-Z0-9λ][_^]\{[^{}]*\}',lambda m:' $'+(typeset(m[1]) if m[1] else math(m[0]))+'$ ',s)
     parts=s.split('$')
     for i in range(0,len(parts),2):
         parts[i]=parts[i].replace('{','&#123;').replace('}','&#125;').replace('<','&lt;').replace('>','&gt;')
@@ -252,63 +260,19 @@ def assessment(n):
     save(Path('content/practice-data')/slug/'questions.json',dict(groups=groups))
     page(dest/'questions','Practice',f'Work through {title.lower()} with full solutions.',body)
 
-def clean(s):
-    return re.sub(r'\s+',' ',re.sub(r'[*_\\$~{}]','',s)).strip()
+endings = json.loads(Path(__file__).with_name('endings.json').read_text())
 
-def footer(n,sections):
-    lines=[l.removeprefix('= ') for _,_,body in sections for l in body.splitlines() if 35<len(l)<280 and re.match('^(= )?[A-Z*]',l) and l.endswith('.') and not re.search(r'::|chapter|\*\*\d|[<>]|\\{2}',l,re.I)]
-    lines=[l for l in lines if not l.startswith(('**Worked','**The steps','**The facts','**The theorem','**Step','**Check'))]
-    lines.sort(key=lambda l:0 if '**' in l or ' means ' in l else 1)
-    words=lambda s:set(re.findall('[a-z]{4,}',s.lower()))-set('that this what with have from these those your when find they then each their there which number only'.split())
-    terms=words(' '.join(h for h,_,_ in sections))
-    def relevance(s):
-        return len(terms & words(s))
-    cards=sorted(bank('cards',n),key=lambda c:-relevance(c['front']+' '+c['back']))
-    lines.sort(key=lambda s:-relevance(s))
-    summary=inline(lines[0]) if lines else cards[0]['back']
-    condensed=[]
-    for heading,_,section in sections:
-        entries=re.findall(r'^(means|method|formula|symbols|theorem) :: (.+)$',section,re.M)
-        if entries:
-            condensed.append('**'+heading+'**\n\n'+'\n\n'.join('- '+{'means':'Meaning','formula':'Formula','symbols':'Notation','method':'Steps','theorem':'Result'}[key]+' — '+inline(text) for key,text in entries))
-    if condensed:
-        summary='\n\n'.join(condensed)
-    cautions=[
-        'Check the answer in every original equation. A pair that solves just one equation can lie anywhere on its line.',
-        'Check the inside sizes before multiplying. A product in one order can exist even when the reverse product does not.',
-        'Keep the order of the factors. In AX = B, multiplying on the right puts the inverse next to X instead of A.',
-        'A row swap changes the sign of the determinant. Count the swaps before you report the final value.',
-        'Subtract the starting point from the end point. Swapping them reverses the arrow.',
-        'Check that the zero vector belongs to the set before testing addition and scaling. Passing the zero test alone is insufficient.',
-        'Use the given vectors as columns. A pivot in every column still leaves some targets out if a row has no pivot.',
-        'When testing independence, set the right side to zero. A single nonzero choice of coefficients that gives zero proves dependence.',
-        'Spanning alone leaves room for extra vectors. Check independence before calling a spanning set a basis.',
-        'Read pivot positions from the reduced matrix, then take the corresponding columns from the original matrix.',
-        'Check the image of zero first. Getting zero rules out one mistake, but you still have to check addition and scaling.',
-        'Keep the spaces straight. The kernel consists of inputs and the range consists of outputs.',
-        'Write the images of the basis vectors as columns in the order of the basis. Swapping two columns changes the rule.',
-        'The zero vector solves every homogeneous system. An eigenvector must be nonzero.',
-        'Match each column of P with the eigenvalue in the same position on the diagonal of D. Check AP = PD.'
-    ]
-    warning=next((inline(l) for l in lines[1:] if re.search(r'\b(never|must|cannot|careful|wrong|forget|unless)\b',l) and not l.startswith(('It ','This ','These ','They ','So ','Then '))),cautions[n-1])
-    checks=[]
-    for l in lines:
-        m=re.search(r'\*\*([^*]{2,38})\*\*',l)
-        if m and len(l)<165 and len(m[1])>=4 and not m[1].endswith('.') and not re.search(r'[\\{}$]',m[1]) and len(checks)<3:
-            checks.append(('Which words complete this statement? '+clean(l.replace(m[0],'…')),inline(l)))
-    for c in cards:
-        if len(checks)>=3:break
-        checks.append((c['front'],c['back']))
-    if n==1 and sections[-1][0]=='Substitution' and sections[0][1]=='':
-        summary='The intersection gives the pair that works in both equations. Substitution finds it by replacing one letter with an equal expression.'
-        checks=[('Why set the two expressions for y equal?', 'At the crossing both lines have the same y for the same x.'),('Once x = 3, how do you recover y?', 'Use the first equation. Subtract 3 from 5 to get 2.'),('Does (3, 2) also satisfy the second equation?', 'Yes. Twice 3 plus three times 2 gives 12.')]
-    if n==3 and sections[0][0]=='The inverse matrix':
-        summary='Multiplying by the inverse on the left turns the coefficient matrix into the identity. The same row operations turn the identity beside it into the inverse.'
-        checks=[('Why multiply on the left?', 'The inverse must sit next to A to undo it.'),('What does the left half become?', 'It becomes the identity matrix.'),('How can you check the right half?', 'Multiply the original matrix by it. You should get the identity.')]
-    if n==5 and sections[0][0]=='Arrows and the dot product':
-        warning='Before dividing by a length, check that the vector is nonzero. The zero vector has no direction to keep.'
-        summary='The dot product tests for a right angle. A normal vector supplies the coefficients of a plane, and a point on the plane fixes the constant.'
-        checks=[('What dot product means two nonzero vectors are perpendicular?', 'Zero.'),('Which sides should you use to check the angle at A?', 'Use AB and AC, both starting at A.'),('Where does (3, 2) project onto the horizontal axis?', 'At (3, 0). The gap points straight up.')]
+def check_question(question, answer):
+    prompt = dumps(question)
+    if '$' in question:
+        prompt = '<MathText text={' + prompt + '} />'
+    return '<CheckQuestion question={' + prompt + '}>\n\n' + answer + '\n\n</CheckQuestion>'
+
+def footer(key):
+    ending = endings[key]
+    warning = ending['mistake']
+    summary = '\n'.join('- ' + point for point in ending['summary'])
+    checks = ending['checks']
     return f"""## Common mistakes
 
 <Callout type="mistake">
@@ -329,7 +293,7 @@ def footer(n,sections):
 
 <CheckQuestions>
 
-"""+'\n\n'.join('<CheckQuestion question={'+dumps(q)+'}>\n\n'+a+'\n\n</CheckQuestion>' for q,a in checks)+'\n\n</CheckQuestions>'
+"""+'\n\n'.join(check_question(q, a) for q,a in checks)+'\n\n</CheckQuestions>'
 
 # Resolve the original book numbering against the order of its headings.
 def references(body,book):
@@ -356,6 +320,8 @@ page(course/'index','Course Overview','Solve linear systems and use matrices to 
 
 Start with two equations in two unknowns. The same elimination you use to find their solution tells you which vectors you can reach, what a transformation loses and when you can undo it.
 
+<MathClip name="course-intro" />
+
 <CourseChapterIndex course="MAT212" base="{base}" />
 
 ## Assessment
@@ -380,7 +346,37 @@ Where do you put the images of the standard basis vectors?|How do you recover an
 Which arrows stay on their original line?|How can you find a scale factor without knowing the vector?|What happens when two roots coincide?|Why does the characteristic equation have to be zero?|How many independent eigenvectors come from a repeated root?|How do the coefficients relate to the trace and determinant?
 How does changing coordinates simplify a power?|When do you have enough eigenvectors to change basis?|What stays the same when you change the basis?|How do you use the diagonal matrix to compute a high power?""".splitlines()
 origins={}
+descriptions = [
+    'Solve simultaneous equations by elimination and use pivots to count solutions.',
+    'Add and multiply matrices and track how the order of operations affects the result.',
+    'Find the matrix that undoes a calculation and use it to solve equations.',
+    'Calculate determinants to measure area changes and test whether a matrix has an inverse.',
+    'Add and scale vectors and use dot products to find angles and distances.',
+    'Test whether sums and scalar multiples stay inside a given set.',
+    'Find which targets you can reach by adding multiples of given vectors.',
+    'Test whether one vector can be written using the others.',
+    'Choose independent vectors that span a space and use them to describe its elements.',
+    'Find bases for the row, column and null spaces and calculate their dimensions.',
+    'Decide whether a rule preserves sums and scalar multiples and find its matrix.',
+    'Find the inputs a linear map sends to zero and the outputs it can reach.',
+    'Build a matrix from known images and convert coordinates between bases.',
+    'Find directions a matrix keeps on the same line and calculate their scale factors.',
+    'Use a basis of eigenvectors to calculate powers of a matrix.',
+]
 index=[]
+lesson_clips = {
+    (2,3): ['noncommuting'],
+    (5,1): ['same-vector-moved'],
+    (5,2): ['opposite-and-parallel'],
+    (5,3): ['dot-product-sign'],
+    (7,1): ['span-grows'],
+    (7,2): ['same-span-different-vectors'],
+    (9,1): ['same-vector-two-bases'],
+    (10,1): ['row-picture-column-picture'],
+    (10,5): ['transpose-rank'],
+    (14,2): ['eigen-search'],
+    (15,4): ['powers-settle'],
+}
 used=set()
 for chapter in kit['chapters']:
     n=chapter['n']
@@ -392,7 +388,7 @@ for chapter in kit['chapters']:
     if n==5:
         goals.append('Use the dot product for lengths, angles, projections and distances')
     desc=method.splitlines()[2].split('. ')[0]+'.'
-    index.append(dict(slug=topics[n],title=title,description=desc.replace('**','')))
+    index.append(dict(slug=topics[n],title=title,description=descriptions[n-1]))
     prereq='Nothing beyond the start of the course' if n==1 else kit['chapters'][n-2]['title']
     overview=desc+' '+method.splitlines()[2].partition('. ')[2].replace('This chapter','This topic')+'\n\n'+items('LearningObjectives',goals[:6])+'\n\n'+items('Prerequisites',[prereq])+'\n\n## Pages in this topic\n\n| Page | Question |\n| --- | --- |'
     slugs=[]
@@ -402,6 +398,17 @@ for chapter in kit['chapters']:
         if name in ['Questions to try','What the question is asking for']:
             name+=' · '+path.stem[3:].replace('-',' ')
         slug=f'{j:02}-'+re.sub('[^a-z0-9]+','-',name.lower()).strip('-')
+        name = {
+            (1,10): 'Classifying systems with a parameter',
+            (1,14): 'Testing for nonzero solutions',
+            (2,5): 'Choosing the order of matrix products',
+            (3,5): 'Checking and using inverses',
+            (4,5): 'Choosing a determinant method',
+            (9,2): 'Finding bases and coordinates',
+            (10,4): 'Finding bases for the three spaces',
+            (12,2): 'Testing injectivity and surjectivity',
+            (15,2): 'Testing for diagonalisation',
+        }.get((n,j), name)
         slugs.append(slug)
         url=topic(n)+'/notes/'+slug
         question=questions[n-1].split('|')[j-1]
@@ -417,18 +424,24 @@ for chapter in kit['chapters']:
         body=items('LearningObjectives',ranked[:max(3,min(len(ranked),5) if j==1 else 3)])
         for h,raw,r in group:
             if raw:
-                body+='\n\n## '+h
-                anchor=re.sub(r'[^\w -]','',h.lower()).replace(' ','-')
-                ledger.append(f'| {path.relative_to(src)} · {raw} | [{h}]({url}#{anchor}) | Converted |')
+                heading = question if h == name else h
+                body+='\n\n## '+heading
+                anchor=re.sub(r'[^\w -]','',heading.lower()).replace(' ','-')
+                ledger.append(f'| {path.relative_to(src)} · {raw} | [{heading}]({url}#{anchor}) | Converted |')
             body+='\n\n'+render(r.splitlines())
             if h in clips and h not in used and (h!='Coordinates' or n==9):
                 used.add(h)
                 if clips[h]=='projection':
                     body+='\n\n### Projection onto a line\n\nFor a nonzero direction $u$, write the closest point to $v$ as $tu$. The gap is perpendicular to the line, so $(v-tu)\\cdot u=0$. Solving gives $t=(v\\cdot u)/(u\\cdot u)$. For $v=(3,2)$ and $u=(1,0)$, the point is $(3,0)$.'
                 body+=f'\n\n<MathClip name="{clips[h]}" />'
-        body+='\n\n'+footer(n,group)
+        for clip in lesson_clips.get((n,j), []):
+            body += f'\n\n<MathClip name="{clip}" />'
+        key = topics[n] + '/' + slug
+        if any('$' in q for q, _ in endings[key]['checks']):
+            body = "import { MathText } from '@/components/interactive/math-text';\n\n" + body
+        body += '\n\n' + footer(key)
         origins[dest/'notes'/(slug+'.mdx')]=book
-        page(dest/'notes'/slug,('Concepts' if book=='concepts' else 'Methods')+' · '+name,f'{chapter["title"]}: {", ".join(heads)}.',body)
+        page(dest/'notes'/slug,name,f'{chapter["title"]}: {", ".join(heads)}.',body)
     meta(dest/'notes','Notes',slugs)
     overview+=f'\n| [Review]({topic(n)}/review) | Can you explain the ideas and spot a wrong answer? |\n| [Practice]({topic(n)}/questions) | Can you solve a full problem and check the result? |'
     origins[dest/'index.mdx']='methods'

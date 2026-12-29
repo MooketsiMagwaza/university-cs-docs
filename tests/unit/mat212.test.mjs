@@ -32,7 +32,7 @@ test('Both books, navigation and clip references', () => {
   }
   const names = [...all.matchAll(/<MathClip name="([^"]+)" \/>/g)].map(m=>m[1]);
   assert.deepEqual(names.sort(), Object.keys(json('content/figure-data/mat212-clips.json')).sort());
-  assert.equal(names.length, 17);
+  assert.equal(new Set(names).size, names.length);
   const drawings = json('content/figure-data/mat212.json');
   for (const key of Object.keys(json(src+'/pictures.json'))) {
     const id = key.replaceAll('_','-');
@@ -76,4 +76,33 @@ test('Render the converted mathematics', () => {
   check([kit.cards,kit.questions,...data('practice'),...data('quiz')]);
   console.log(total, counts);
   for (const count of Object.values(counts)) assert.ok(count>=10);
+});
+
+test('Each lesson has a complete ending and three distinct checks', () => {
+  const endings = json('scripts/mat212/endings.json');
+  const root = 'content/docs/sem4/mat212/';
+  const lessons = globSync(root + '*/notes/*.mdx');
+  assert.equal(lessons.length, 96);
+  assert.equal(Object.keys(endings).length, lessons.length);
+  const seen = new Set();
+  for (const file of lessons) {
+    const key = file.slice(root.length, -4).replace('/notes/', '/');
+    const { mistake, summary, checks } = endings[key];
+    const body = read(file);
+    assert.doesNotMatch(body, /^title: "(Concepts · |Methods · |Questions to try|What the question is asking for)/m);
+    assert.ok(mistake && body.includes(mistake), key);
+    assert.ok(summary.length >= 2 && summary.length <= 4);
+    for (const point of summary) assert.ok(point && body.includes('- ' + point));
+    assert.equal(checks.length, 3);
+    assert.equal(body.match(/<CheckQuestion question=/g)?.length, 3);
+    for (const [question, answer] of checks) {
+      assert.ok(question && answer && !seen.has(question), question);
+      seen.add(question);
+      assert.ok(body.includes(JSON.stringify(question)), key);
+      assert.ok(body.includes(answer), key);
+      for (const [, math] of (question + ' ' + answer).matchAll(/\$([^$]+)\$/g)) {
+        katex.renderToString(math, { throwOnError: true });
+      }
+    }
+  }
 });
