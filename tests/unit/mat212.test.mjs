@@ -8,7 +8,7 @@ const read = file => readFileSync(file, 'utf8');
 const json = file => JSON.parse(read(file));
 const src = 'scripts/mat212/source';
 const kit = json(src + '/kit.json');
-const pages = globSync('content/docs/sem4/**/*.mdx').map(read);
+const pages = globSync('content/docs/sem4/mat212/**/*.mdx').map(read);
 const all = pages.join('\n');
 const ledger = read('docs/plans/mat212-migration.md');
 
@@ -40,7 +40,7 @@ test('Both books, navigation and clip references', () => {
   }
 });
 
-const data = kind => globSync('content/'+kind+'-data/sem4/**/*.json').map(json);
+const data = kind => globSync('content/'+kind+'-data/sem4/mat212/**/*.json').map(json);
 test('Recall and practice preserve identifiers and answer keys', () => {
   const cards = [...all.matchAll(/<FlashcardDeck cards=\{(.*)\} \/>/g)].flatMap(m=>JSON.parse(m[1]));
   assert.deepEqual(cards.map(c=>c.id).sort(),kit.cards.map(c=>c.id).sort());
