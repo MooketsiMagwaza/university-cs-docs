@@ -4,6 +4,30 @@ import { ArrowRight } from 'lucide-react';
 type Topic = { slug: string; title: string; description: string };
 
 const courseTopics: Record<string, Topic[]> = {
+  CSI251: [
+    { slug: '01-inside-the-computer', title: '1. Inside the Computer', description: 'Trace a checkout across the bus, distinguish a location from its contents, and explain how a stored program changes the job.' },
+    { slug: '02-data-representation', title: '2. Data Representation', description: 'Convert between binary and hex, check a signed sum for overflow, and trace the effect of a shift.' },
+    { slug: '03-main-memory', title: '3. Main Memory', description: 'Count address bits, build banks from smaller chips, and locate a word in an interleaved memory.' },
+    { slug: '04-the-processor-at-work', title: '4. The Processor at Work', description: 'Trace a fetch through the registers, explain how control signals sequence a sum, and resume a program after an interrupt.' },
+    { slug: '05-marie-programming', title: '5. MARIE Programming', description: 'Trace a MARIE branch, assemble a symbolic address, and follow an indirect load through a loop.' },
+    { slug: '06-instruction-sets-and-addressing', title: '6. Instruction Sets and Addressing', description: 'Calculate effective addresses, evaluate postfix expressions, and trace a call on the 8086.' },
+    { slug: '07-performance-and-pipelining', title: '7. Performance and Pipelining', description: 'Calculate time from cycles and clock rate, draw a pipeline schedule, and compare speedup with cost.' },
+    { slug: '08-cache-and-virtual-memory', title: '8. Cache and Virtual Memory', description: 'Split an address into cache fields, calculate average access time, and trace a virtual address to RAM.' },
+    { slug: '09-input-output-and-storage', title: '9. Input, Output and Storage', description: 'Compare polling with DMA, estimate disk delay, and explain how parity protects a stripe.' },
+    { slug: '10-multiprocessors', title: '10. Multiprocessors', description: 'Classify a parallel workload, trace two updates to shared data, and calculate parallel efficiency.' },
+  ],
+  CSI262: [
+    {"slug":"01-introduction-to-databases","title":"Introduction to Databases","description":"Compare file storage with a shared database and trace a query through the DBMS."},
+    {"slug":"02-the-entity-relationship-model","title":"The Entity-Relationship Model","description":"Draw entities, attributes and relationships and show which links are required."},
+    {"slug":"03-er-design-choices","title":"ER Design Choices","description":"Choose between an attribute, an entity and a relationship when modelling a fact."},
+    {"slug":"04-the-relational-model","title":"The Relational Model","description":"Identify keys and check whether a row satisfies the constraints on a table."},
+    {"slug":"05-mapping-er-diagrams-to-tables","title":"Mapping ER Diagrams to Tables","description":"Turn each relationship into tables and foreign keys using its cardinality."},
+    {"slug":"06-relational-algebra","title":"Relational Algebra","description":"Combine selection, projection and joins to answer questions about sets of rows."},
+    {"slug":"07-sql","title":"SQL","description":"Write SQL to change records, join tables and calculate totals for each group."},
+    {"slug":"08-normalization","title":"Normalization","description":"Use functional dependencies to split a table without losing facts."},
+    {"slug":"09-example-databases","title":"Example Databases","description":"Follow each business rule from a sample database to its keys and queries."},
+    {"slug":"10-exam-practice","title":"Exam Practice","description":"Practise key selection, ER modelling, SQL and normalization on a student-written mock paper."},
+  ],
   MAT212: [
     {"slug": "01-linear-systems", "title": "Systems of linear equations", "description": "Solve simultaneous equations by elimination and use pivots to count solutions."},
     {"slug": "02-matrix-algebra", "title": "Matrix algebra", "description": "Add and multiply matrices and track how the order of operations affects the result."},
@@ -20,18 +44,6 @@ const courseTopics: Record<string, Topic[]> = {
     {"slug": "13-matrix-of-a-transformation", "title": "Matrices of transformations", "description": "Build a matrix from known images and convert coordinates between bases."},
     {"slug": "14-eigenvalues", "title": "Eigenvalues and eigenvectors", "description": "Find directions a matrix keeps on the same line and calculate their scale factors."},
     {"slug": "15-diagonalisation", "title": "Diagonalisation", "description": "Use a basis of eigenvectors to calculate powers of a matrix."},
-  ],
-  CSI262: [
-    {"slug":"01-introduction-to-databases","title":"Introduction to Databases","description":"Sales and Contracts both store an address. What already exists?"},
-    {"slug":"02-the-entity-relationship-model","title":"The Entity-Relationship Model","description":"How do you draw the students as a set?"},
-    {"slug":"03-er-design-choices","title":"ER Design Choices","description":"Only the spelling of a town matters. How should a single town name be stored on a branch?"},
-    {"slug":"04-the-relational-model","title":"The Relational Model","description":"Add a column to a relation. Which count rises?"},
-    {"slug":"05-mapping-er-diagrams-to-tables","title":"Mapping ER Diagrams to Tables","description":"Many employees share one department. Where does the department reference go?"},
-    {"slug":"06-relational-algebra","title":"Relational Algebra","description":"Keep sailors older than 40. Which operation filters them?"},
-    {"slug":"07-sql","title":"SQL","description":"Which clause rejects individual low salaries before grouping?"},
-    {"slug":"08-normalization","title":"Normalization","description":"A course cannot be recorded until a student enrols. Which problem appears?"},
-    {"slug":"09-example-databases","title":"Example Databases","description":"Two sponsored students share a name. Which field should distinguish them?"},
-    {"slug":"10-exam-practice","title":"Exam Practice","description":"The question asks for every minimal identifier. What should you list?"},
   ],
   COM141: [
     { slug: '01-university-learning', title: '1. University Learning', description: 'University expectations, independent learning, practical study habits, time management, goals, and using academic support systems.' },
