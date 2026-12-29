@@ -1,0 +1,287 @@
+---
+title: "The Problem with a Wide Table"
+description: "Find anomalies, compute closure and test a determinant."
+---
+
+<LearningObjectives items={["Find anomalies", "Compute closure", "Test a determinant"]} />
+
+## 1. The Problem with a Wide Table
+
+<p>Imagine keeping your class timetable in a single sheet. Each row holds the module, the lecturer, the lecturer's office, the room and the time. It works, and it is easy to read.</p>
+
+<p>Then your lecturer moves office. Her office number appears on every row for every one of her modules, so you have to find and change them all. Miss one row and your sheet now claims she is in two offices at once.</p>
+
+<Callout type="analogy" title={"In plain words"}>
+
+<p>The sheet is not broken; it is <strong>repeating itself</strong>. Every repetition is another place that can disagree with the others. The cure is not to be more careful — people are never careful enough — but to rearrange the sheet so there is only one place to change.</p>
+
+</Callout>
+
+<p>That rearranging has a name.</p>
+
+<KeyTerm title={"Normalization"}>
+
+<p>A method for examining tables, finding the repetition in them, and splitting them into smaller tables so that <strong>each fact is stored in exactly one place</strong>.</p>
+
+</KeyTerm>
+
+<Callout title={"Where it fits"}>
+
+<p>It comes after <a href="/docs/sem4/csi262/05-mapping-er-diagrams-to-tables">chapter 5</a>. The diagram gave you tables; normalization checks them. It also catches problems that an ER diagram <strong>cannot</strong> show, which is the limitation you met at the end of <a href="/docs/sem4/csi262/03-er-design-choices">chapter 3</a>.</p>
+
+</Callout>
+
+### Where the Problem Comes From
+
+<p>Look at a table that mixes facts about employees, projects and hours worked.</p>
+
+<p><strong>EMP_PROJ:</strong></p>
+
+<table>
+<thead>
+<tr>
+<th>EmpNo</th>
+<th>ProjNo</th>
+<th>Ename</th>
+<th>Pname</th>
+<th>No_hours</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>E1</td>
+<td>P1</td>
+<td>Amo</td>
+<td>Payroll</td>
+<td>10</td>
+</tr>
+<tr>
+<td>E2</td>
+<td>P1</td>
+<td>Bame</td>
+<td>Payroll</td>
+<td>5</td>
+</tr>
+<tr>
+<td>E1</td>
+<td>P2</td>
+<td>Amo</td>
+<td>Website</td>
+<td>8</td>
+</tr>
+</tbody>
+</table>
+
+<p>"Project P1 is called Payroll" is written twice, and "E1 is called Amo" is written twice. This repetition is <strong>redundancy</strong>, and it causes three problems called <strong>update anomalies</strong>.</p>
+
+### The Three Anomalies
+
+<ul>
+<li><strong>Update anomaly:</strong> To rename project P1 you must change <strong>every</strong> row that mentions it. Miss one and the database says P1 has two names.</li>
+<li><strong>Insertion anomaly:</strong> A new project with no staff yet cannot be added. <code>EmpNo</code> is part of the primary key, so it cannot be <code>null</code>.</li>
+<li><strong>Deletion anomaly:</strong> If E1 stops working on P2, deleting that row also deletes the only record that P2 is called Website.</li>
+</ul>
+
+<p>The same happens with <code>VideoTape(VideoID, Purchased, Title, Genre, Length)</code>: the genre and length of a film are repeated for every copy the shop owns.</p>
+
+### Decomposition and Lossless Join
+
+<KeyTerm title={"Decomposition"}>
+
+<p>Splitting one table's columns across two or more smaller tables.</p>
+
+</KeyTerm>
+
+<p>A split has to be safe. Joining the pieces back together must give you <strong>exactly</strong> the rows you started with: no fewer, and no extra ones that were never true.</p>
+
+<KeyTerm title={"Lossless-join decomposition"}>
+
+<p>A split such that joining the resulting tables reproduces exactly the original rows. Any split that invents rows has lost information, however complete the pieces look.</p>
+
+</KeyTerm>
+
+<p>A careless split can <strong>invent</strong> rows. Start with two different people who are both called Amo:</p>
+
+<table>
+<thead>
+<tr>
+<th>staffNo</th>
+<th>name</th>
+<th>branchNo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1</td>
+<td>Amo</td>
+<td>B1</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>Amo</td>
+<td>B2</td>
+</tr>
+</tbody>
+</table>
+
+<p>Split it into <code>(staffNo, name)</code> and <code>(name, branchNo)</code>, then join on <code>name</code>:</p>
+
+<table>
+<thead>
+<tr>
+<th>staffNo</th>
+<th>name</th>
+<th>branchNo</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>S1</td>
+<td>Amo</td>
+<td>B1</td>
+</tr>
+<tr>
+<td>S1</td>
+<td>Amo</td>
+<td>B2</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>Amo</td>
+<td>B1</td>
+</tr>
+<tr>
+<td>S2</td>
+<td>Amo</td>
+<td>B2</td>
+</tr>
+</tbody>
+</table>
+
+<p>Two rows are false. These <strong>spurious rows</strong> mean information was lost: we no longer know who works where. A split is safe when the shared column is a <strong>key of at least one of the pieces</strong>. Here <code>name</code> is a key of neither.</p>
+
+### Dependency Preservation
+
+<p>A split <strong>preserves dependencies</strong> if every rule can still be checked by looking at one table, without joining. This is highly desirable, but BCNF cannot always achieve it (section 4). Lossless join, by contrast, is essential.</p>
+
+## 2. Functional Dependencies
+
+<p>Normalization is driven by <strong>functional dependencies</strong>, so understand these first.</p>
+
+<p>Here is the idea before the symbols. If I tell you a student number, you can tell me that student's name. If I tell you a name, you cannot reliably tell me the number, because two students may share a name. The first works in one direction only, and that one-way street is what a functional dependency records.</p>
+
+<KeyTerm title={"Functional dependency"}>
+
+<p>Written <em>X</em> → <em>Y</em>, and read "<em>X</em> determines <em>Y</em>". It means that <strong>any two rows with the same value of <em>X</em> must have the same value of <em>Y</em></strong>. <em>X</em> is called the <strong>determinant</strong> and <em>Y</em> the <strong>dependent</strong>.</p>
+
+</KeyTerm>
+
+<p><strong>Example:</strong> <code>staffNo</code> → <code>sName</code> is true, because a staff number belongs to one person, who has one name. The reverse, <code>sName</code> → <code>staffNo</code>, is false, because two people may share a name.</p>
+
+<Callout type="caution" title={"Watch out"}>
+
+<p>A dependency is a <strong>rule about the real world</strong>, not a pattern you spot in today's rows. Data can <strong>disprove</strong> one, by showing two rows that break it, but no amount of data can prove one. Ask whether it must always hold, not whether it happens to hold now.</p>
+
+</Callout>
+
+### Types of Dependency
+
+<p><strong>Trivial:</strong> <em>Y</em> is already part of <em>X</em>, as in <code>&#123;staffNo, sName&#125;</code> → <code>sName</code>. It is always true and tells us nothing.</p>
+
+<p><strong>Full:</strong> <em>Y</em> needs <strong>all</strong> of <em>X</em>. In <code>(EmpNo, ProjNo)</code> → <code>No_hours</code>, you must know both the employee and the project to know the hours.</p>
+
+<p><strong>Partial:</strong> <em>Y</em> needs only <strong>part</strong> of <em>X</em>. <code>(EmpNo, ProjNo)</code> → <code>Ename</code> holds, but <code>EmpNo</code> alone is enough.</p>
+
+<p><strong>Transitive:</strong> A chain <em>A</em> → <em>B</em> → <em>C</em>, where <em>B</em> does not determine <em>A</em>. For a video copy, <code>VideoID</code> → <code>Title</code> and <code>Title</code> → <code>Genre</code>. So <code>Genre</code> depends on <code>VideoID</code> only <strong>indirectly</strong>, through <code>Title</code>.</p>
+
+### Attribute Closure (X+)
+
+<p>Dependencies chain together. If a student number gives you the course code, and the course code gives you the lecturer, then the student number gives you the lecturer as well, two steps along. Closure is the bookkeeping for following every chain to its end.</p>
+
+<KeyTerm title={"Attribute closure"}>
+
+<p>The closure of <em>X</em>, written <em>X</em><sup>+</sup>, is the set of <strong>all</strong> attributes that can be determined from <em>X</em> by applying the functional dependencies repeatedly. In plain terms: <em>"if I know X, what else can I work out?"</em></p>
+
+</KeyTerm>
+
+<p>You need it to find keys.</p>
+
+<ol>
+<li>Start with the attributes in <em>X</em>.</li>
+<li>Look at each dependency <em>A</em> → <em>B</em>. If you already have everything in <em>A</em>, add <em>B</em> to your collection.</li>
+<li>Keep going round until nothing new can be added.</li>
+</ol>
+
+<p>If <em>X</em><sup>+</sup> contains <strong>every</strong> attribute of the relation, then <em>X</em> is a <strong>superkey</strong>. If, in addition, removing any attribute from <em>X</em> stops this being true, <em>X</em> is a <strong>candidate key</strong>.</p>
+
+### Worked Example: Finding Candidate Keys
+
+<pre>R(A, B, C, D, E)
+F = &#123; A → B,   BC → D,   D → E &#125;</pre>
+
+<p><strong>Step 1: see where each attribute appears.</strong> An attribute that is <strong>never on a right-hand side</strong> cannot be worked out from anything else. So you must already know it: it belongs to every key.</p>
+
+<table>
+<thead>
+<tr>
+<th>Where it appears</th>
+<th>Attributes</th>
+<th>What it means</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Never on a right-hand side</td>
+<td>A, C</td>
+<td>Must be in <strong>every</strong> candidate key</td>
+</tr>
+<tr>
+<td>On both sides</td>
+<td>B, D</td>
+<td>Add only if A and C are not enough</td>
+</tr>
+<tr>
+<td>Only on a right-hand side</td>
+<td>E</td>
+<td>Never needed in a key</td>
+</tr>
+</tbody>
+</table>
+
+<p><strong>Step 2: compute the closure of &#123;A, C&#125;.</strong></p>
+
+<pre>start           &#123;A, C&#125;
+A → B  applies  &#123;A, B, C&#125;           (we have A)
+BC → D applies  &#123;A, B, C, D&#125;        (we now have B and C)
+D → E  applies  &#123;A, B, C, D, E&#125;     (we now have D)</pre>
+
+<p>Everything has been reached, so &#123;A, C&#125; is a superkey.</p>
+
+<p><strong>Step 3: check that nothing can be removed.</strong> &#123;A&#125;<sup>+</sup> = &#123;A, B&#125; and &#123;C&#125;<sup>+</sup> = &#123;C&#125;. Neither reaches everything, so <strong>&#123;A, C&#125; is a candidate key</strong>. Every key must contain A and C, so it is the only one.</p>
+
+<p><strong>Extension:</strong> If <em>F</em> also had E → A, then A could be worked out, and only C would be compulsory. C needs a partner that leads to everything, giving four candidate keys: &#123;A, C&#125;, &#123;B, C&#125;, &#123;C, D&#125; and &#123;C, E&#125;.</p>
+
+## Common mistakes
+
+<Callout type="mistake">
+
+Can one sample prove a dependency? It can refute one with a violating pair. The guarantee comes from the rules.
+
+</Callout>
+
+## Summary
+
+<Callout type="key">
+
+Course details can vanish with the student link. Include the starting attributes themselves. Stop when a complete pass adds nothing.
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Can one sample prove a dependency?"}>It can refute one with a violating pair. The guarantee comes from the rules.</CheckQuestion>
+<CheckQuestion question={"What disappears with the last enrolment in a wide table?"}>Course details can vanish with the student link.</CheckQuestion>
+<CheckQuestion question={"How do you start a closure?"}>Include the starting attributes themselves.</CheckQuestion>
+<CheckQuestion question={"When do you stop applying dependencies?"}>Stop when a complete pass adds nothing.</CheckQuestion>
+</CheckQuestions>

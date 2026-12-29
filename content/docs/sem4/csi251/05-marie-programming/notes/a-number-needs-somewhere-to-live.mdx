@@ -1,0 +1,253 @@
+---
+title: "A number needs somewhere to live"
+description: "Which instruction starts a fresh sum from Zero? Load Zero. It replaces the old AC with the stored zero."
+---
+
+<LearningObjectives items={["Trace a MARIE branch", "Assemble a symbolic address", "Follow an indirect load through a loop"]} />
+
+<p>The checkout program can do one thing: add 1 and show the result. Now the librarian wants more. How many more books may this reader take? What is the fine on a book that is three days late? How many went out this week?</p>
+<p>Each question needs something the checkout program cannot do: choose, repeat, or walk along a list. We will write a program for each, and bring in a new instruction only when the ones we have are not enough.</p>
+
+
+<p>First, a promise to settle. In <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> the instruction said "add 1", with the 1 inside it. In MARIE we had to put the 1 in location 041 and write <code>Add&nbsp;041</code>. Why not write <code>Add&nbsp;1</code>?</p>
+<p>Look at the word you would get. The opcode is 3 and the other 12 bits are 001, so the word is 3001. That is also the word for "add whatever is in location 001".<br />The bits are identical, and the processor can read them only one way. MARIE's <code>Add</code> always reads them as an address.</p>
+<p>To have both, the machine would need a second opcode meaning "add the number itself". Four bits allow only 16 opcodes, and the designers kept the machine small. One <code>Add</code> is enough, because any number can be given a location.<br />The price is an extra trip to memory each time the number is used. Many real machines do have the second kind of instruction, and <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a> compares the two.</p>
+
+
+
+### A program with names in it
+
+
+<p>A reader may have 5 books at once. The librarian types how many this reader has now, and the kiosk shows how many more can go out. On paper that is 5 − loans.</p>
+<p>We need the typed number, so here is the first new instruction. <code>Input</code>, opcode 5, waits for a value in InREG and copies it into the AC. The keyboard here is set to send a number and not a character. <code>Halt</code>, opcode 7, stops the machine.<br />Writing addresses by hand soon goes wrong, so we also give locations names and leave the numbers for later:</p>
+<pre><code>{"            ORG 100\n100         Input           5000   / how many books this reader has\n101         Store Loans     2107   / keep it safe\n102         Load Limit      1106\n103         Subt Loans      4107   / limit − loans\n104         Output          6000\n105         Halt            7000\n106  Limit, DEC 5           0005\n107  Loans, DEC 0           0000"}</code></pre>
+<p>The last two lines are not instructions. They put the numbers 5 and 0 in memory before the program starts, and <code>DEC</code> says that the number is written in decimal. A name in front of a comma, such as <code>Limit,</code>, is a <dfn>label</dfn>: it stands for the address of that line.</p>
+<p>The number at the start of each line is its address. <code>ORG&nbsp;100</code> says "start at address 100", and each line takes the next word of memory. The words on the right are what MARIE will really hold, and whatever follows a <code>/</code> is a comment.</p>
+<p>Suppose the librarian types 2. Each row shows the state after that instruction, up to the one before <code>Output</code>:</p>
+<table>
+<thead><tr><th>What has just finished</th><th>PC</th><th>AC</th><th>Loans</th></tr></thead>
+<tbody>
+<tr><td>100: <code>Input</code></td><td>101</td><td>0002</td><td>0000</td></tr>
+<tr><td>101: <code>Store Loans</code></td><td>102</td><td>0002</td><td><strong>0002</strong></td></tr>
+<tr><td>102: <code>Load Limit</code></td><td>103</td><td><strong>0005</strong></td><td>0002</td></tr>
+<tr><td>103: <code>Subt Loans</code></td><td>104</td><td><strong>0003</strong></td><td>0002</td></tr>
+</tbody>
+</table>
+<p>Why store the 2, only to use it two lines later? <code>Subt</code> has a fixed order, AC minus memory. We want 5 − 2, so the 5 must be in the AC and the 2 must be in memory.</p>
+
+
+
+### Leaving out the last line
+
+
+<p>Suppose we forget <code>Halt</code>. The processor has no idea that the program is over. The PC holds 105, and it fetches whatever is there, which is now the 5 we called Limit.<br />As an instruction, 0005 has opcode 0. That is a real one, which we will meet later: it writes over location 005 and jumps to 006. From there on, the kiosk runs whatever happens to be lying in memory.</p>
+<p>So data goes after <code>Halt</code>, where the PC never arrives. <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> warned that memory does not know an instruction from a number, and this is what that can cost.</p>
+<details><summary><p>The program above is run with 7 typed in. What is in the AC at the end, and what would the librarian like to see?</p>
+</summary>5 − 7 = −2, stored as FFFE. The reader is already over the limit, so a sensible kiosk should show 0. Nothing in the program can tell that −2 needs different treatment from 3.</details>
+
+
+
+<h2 id="section-1">Choosing between two actions</h2>
+
+
+<p>The kiosk should show 5 − loans, but never less than 0. So sometimes one more step is needed, "make it 0", and sometimes not.<br />Every instruction so far does the same thing whatever the AC holds. <code>Jump</code> always jumps. We need one that looks at the AC first.</p>
+
+
+
+### Skip one, or do not
+
+
+<p>The obvious design is "jump to X if the AC is negative". But we also want to ask about zero and about positive, and that takes at least two bits to say which. With a 4-bit opcode, only 10 bits would be left for X, and 10 bits cannot reach all 4096 locations.</p>
+<p>MARIE splits the job. <code>Skipcond</code>, opcode 8, asks the question and needs no address, because it can do only one thing with the answer: skip the next instruction or not. If a long way has to be covered, the next instruction is a <code>Jump</code>.</p>
+<p>The question is in bits 11 and 10, the first two of the twelve:</p>
+<table>
+<thead><tr><th>Instruction</th><th>Word</th><th>Bits 11, 10</th><th>Skips the next instruction if</th></tr></thead>
+<tbody>
+<tr><td><code>Skipcond 000</code></td><td>8000</td><td>00</td><td>AC &lt; 0</td></tr>
+<tr><td><code>Skipcond 400</code></td><td>8400</td><td>01</td><td>AC = 0</td></tr>
+<tr><td><code>Skipcond 800</code></td><td>8800</td><td>10</td><td>AC &gt; 0</td></tr>
+</tbody>
+</table>
+<p>So 400 does not mean "location 400" or "is it 400?". It is the hex digit 4, or 0100, whose first two bits are 01.<br />Skipping is cheap. The PC has already moved on once during the fetch, and <code>Skipcond</code> moves it on once more: <code>PC&nbsp;←&nbsp;PC&nbsp;+&nbsp;1</code>.</p>
+<p>In register transfers, then, the control unit looks at bits 11 and 10 of the IR, looks at the AC, and either adds 1 to the PC or does nothing:</p>
+<table><tbody><tr><td>if IR[11–10] = 00</td><td>if AC &lt; 0 then <code>PC ← PC + 1</code></td></tr><tr><td>if IR[11–10] = 01</td><td>if AC = 0 then <code>PC ← PC + 1</code></td></tr><tr><td>if IR[11–10] = 10</td><td>if AC &gt; 0 then <code>PC ← PC + 1</code></td></tr></tbody></table>
+<p>When the condition is false no register changes, so the PC keeps the address that the fetch left in it. If an exam asks for the RTN of <code>Skipcond</code>, give all three lines, because the instruction is incomplete without the meaning of each pair of bits.<br />None of this needs a subtraction. A word below zero has a 1 in its first bit, and zero is the word with no 1 anywhere, so the AC itself already shows the answer.</p>
+<p>You may meet two other versions. Some slides print 11 for the "AC &gt; 0" test, but the bits are 10, as the word 8800 shows. Older books write <code>Skipcond&nbsp;01</code> for what we write as <code>Skipcond&nbsp;400</code>.</p>
+
+
+
+### Showing 0 in place of −2
+
+
+<p>One more instruction helps. <code>Clear</code>, opcode A, puts 0 in the AC without a trip to memory. To keep the listing short, the 7 is already in Loans, and the data is printed beside the instructions. The addresses show that it still comes after <code>Halt</code>:</p>
+<pre><code>{"           ORG 100\n100        Load Limit    1107\n101        Subt Loans    4108\n102        Skipcond 000  8000  / below zero? then skip the jump\n103        Jump Show     9105\n104        Clear         A000  / make it 0\n105  Show, Output        6000  │ 107  Limit, DEC 5    0005\n106        Halt          7000  │ 108  Loans, DEC 7    0007"}</code></pre>
+<p>Read lines 102 to 104 together. "If it is below zero, skip the jump, so clear it. Otherwise take the jump, over the <code>Clear</code>." Both ways meet again at Show. <a href="/docs/sem4/csi251/05-marie-programming/notes/a-number-needs-somewhere-to-live#fig-mp-skip">the figure</a> puts the two readers side by side.</p>
+
+
+<div id="fig-mp-skip"><SvgFigure src="sem4/csi251/book" id="fig-mp-skip">The same three lines, for a reader with 7 books and a reader with 2. The PC after <code>Skipcond</code> decides which of them run.</SvgFigure></div>
+
+
+<p>For 7 loans the AC holds FFFE, which is −2, and the PC moves on from 103 to 104. The jump is never fetched. For 2 loans the AC holds 0003, the PC stays at 103, and the jump takes it to 105.</p>
+<Callout type="caution" title="The next line is the answer 'no'">The line straight after <code>Skipcond</code> runs when the condition is <strong>false</strong>. After <code>Skipcond&nbsp;000</code>, a negative AC does <em>not</em> run the next line. Say it in full each time: "if negative, skip".</Callout>
+
+
+
+### Something for each answer
+
+
+<p>Staff may take 20 books and everybody else 5. Type holds 1 for staff. Now there is work to do on both sides, an <em>if</em> and an <em>else</em>.</p>
+<p>There is also no instruction for "is Type equal to 1?". Only the AC can be tested, and only against zero. So subtract first: Type − 1 is zero exactly when Type is 1. Any comparison of two numbers becomes a subtraction and a question about the sign or zero.</p>
+<pre><code>{"           ORG 120\n120        Load Type     1129  / 1 means staff\n121        Subt One      412A\n122        Skipcond 400  8400  / is Type equal to 1?\n123        Jump Else     9126  │ data\n124        Load Twenty   112B  │ 129  Type,   DEC 1    0001\n125        Jump Done     9127  │ 12A  One,    DEC 1    0001\n126  Else, Load Five     112C  │ 12B  Twenty, DEC 20   0014\n127  Done, Store Limit   212D  │ 12C  Five,   DEC 5    0005\n128        Halt          7000  │ 12D  Limit,  DEC 0    0000"}</code></pre>
+<p>Follow both routes. If Type is 1, the AC is 0 at the test, so 123 is skipped and 124, 125 and 127 run. If Type is 0, the AC is −1, so 123, 126 and 127 run.</p>
+<p>The line that people forget is <code>Jump&nbsp;Done</code> at 125. Without it, a member of staff gets 20 in the AC and then runs straight on into <code>Load&nbsp;Five</code>.<br />A processor does not see an <em>if</em> part and an <em>else</em> part. It sees lines, and goes to the next one unless told otherwise.</p>
+
+
+### Six questions from three
+
+
+<p>Java has six ways to compare two numbers, and <code>Skipcond</code> can ask only three questions. After <code>Load&nbsp;A</code> and <code>Subt&nbsp;B</code> it can tell you whether A is below B, equal to B or above B.<br />So what do you do with “order more if there are 2 copies <em>or fewer</em>”?</p>
+<p>Turn the question round. If A is not above B, it must be B or less, so "is A ≤ B?" is the question "is A &gt; B?" with the two answers exchanged. You ask the one that the machine understands and swap the routes.<br />The line after <code>Skipcond</code> belongs to the answer "no". So this time that line must jump to the "yes" part, and what comes after it is the "no" part.</p>
+<table>
+<thead><tr><th>In Java</th><th>After <code>Load A</code>, <code>Subt B</code></th><th>The line it may skip</th><th>The lines after that</th></tr></thead>
+<tbody>
+<tr><td><code>a == b</code></td><td><code>Skipcond 400</code></td><td><code>Jump No</code></td><td>what to do for "yes"</td></tr>
+<tr><td><code>a &lt; b</code></td><td><code>Skipcond 000</code></td><td><code>Jump No</code></td><td>what to do for "yes"</td></tr>
+<tr><td><code>a &gt; b</code></td><td><code>Skipcond 800</code></td><td><code>Jump No</code></td><td>what to do for "yes"</td></tr>
+<tr><td><code>a != b</code></td><td><code>Skipcond 400</code></td><td><code>Jump Yes</code></td><td>what to do for "no"</td></tr>
+<tr><td><code>a &gt;= b</code></td><td><code>Skipcond 000</code></td><td><code>Jump Yes</code></td><td>what to do for "no"</td></tr>
+<tr><td><code>a &lt;= b</code></td><td><code>Skipcond 800</code></td><td><code>Jump Yes</code></td><td>what to do for "no"</td></tr>
+</tbody>
+</table>
+<p>The lower half uses the same three numbers as the upper half. Do not learn it as six rules: find the opposite of the question, and ask whether that one is in the top three.</p>
+<p>The test is only as good as the subtraction before it. Compare 30&nbsp;000 with −10&nbsp;000. The difference is 40 000, which does not fit in 16 bits of two's complement. It is stored as 9C40, and that reads as −25 536, so MARIE would say that 30 000 is the smaller.<br />This is the overflow of <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a>. The counts of a library are far too small to cause it.</p>
+
+
+
+### Two conditions at once
+
+
+<p>A reader may renew a book if it has been renewed fewer than 3 times <em>and</em> nobody else is waiting for it. In Java this is one line with <code>&amp;&amp;</code> in it. Here the AC can be asked one thing at a time, so there will be two tests.</p>
+<p>What saves work is that a "no" to either question settles the matter. Both tests can therefore jump to the same place, and the "yes" part is reached only by getting past both. Let the program show 1 for yes and 0 for no. <a href="/docs/sem4/csi251/05-marie-programming/notes/a-number-needs-somewhere-to-live#fig-mp-both">the figure</a> is the plan.</p>
+
+
+<div id="fig-mp-both"><SvgFigure src="sem4/csi251/book" id="fig-mp-both">Two tests in a row. Each "no" leads to the same place, and only two "yes" answers reach the 1.</SvgFigure></div>
+
+
+<p>Waiting needs no subtraction, because "nobody" is zero already, and <code>Skipcond&nbsp;400</code> can look at it directly.</p>
+<pre><code>{"           ORG 100\n100        Load Renewals  110C\n101        Subt Three     410E\n102        Skipcond 000   8000  / fewer than 3?\n103        Jump No        9109  / no: stop asking\n104        Load Waiting   110D\n105        Skipcond 400   8400  / nobody waiting?\n106        Jump No        9109\n107        Load One       110F  / both are true\n108        Jump Show      910A │ 10C  Renewals, DEC 2  0002\n109  No,   Clear          A000 │ 10D  Waiting,  DEC 0  0000\n10A  Show, Output         6000 │ 10E  Three,    DEC 3  0003\n10B        Halt           7000 │ 10F  One,      DEC 1  0001"}</code></pre>
+<p>Try four readers on it, one for each way the two answers can fall:</p>
+<table>
+<thead><tr><th>Renewals</th><th>Waiting</th><th>AC at 102</th><th>AC at 105</th><th>Shown</th></tr></thead>
+<tbody>
+<tr><td>2</td><td>0</td><td>FFFF (−1), skip</td><td>0000, skip</td><td>1</td></tr>
+<tr><td>2</td><td>1</td><td>FFFF (−1), skip</td><td>0001, no skip</td><td>0</td></tr>
+<tr><td>3</td><td>0</td><td>0000, no skip</td><td>never asked</td><td>0</td></tr>
+<tr><td>5</td><td>4</td><td>0002, no skip</td><td>never asked</td><td>0</td></tr>
+</tbody>
+</table>
+<p>In the last two rows the program never looks at Waiting. Java does the same: if the left side of <code>&amp;&amp;</code> is false, the right side is not worked out at all, and now you can see why that is the natural way to build it.<br />For "or" the plan is turned over. The first "yes" goes straight to the "yes" part, and only two "no" answers in a row reach the other.</p>
+
+
+
+
+
+
+
+
+<h2 id="section-2">Going round again</h2>
+
+
+<p>A late book costs P4 a day. Three days late is 3 × 4, but MARIE has no multiply instruction. It can add, so write <code>Add&nbsp;Rate</code> three times.<br />That works for three days. The next book may be ten days late, and the number is only known while the program runs.</p>
+<p>So the program must repeat the same line as many times as Days says. <code>Jump</code> can go backwards as easily as forwards, and <code>Skipcond</code> can get us out. Together they make a <dfn>loop</dfn>: instructions that are repeated until a test says stop.</p>
+<pre><code>{"           ORG 100\n100  Loop, Load Days     110D\n101        Skipcond 800  8800  / any days left?\n102        Jump Done     910A  / no: leave the loop\n103        Load Fine     110F\n104        Add Rate      310E  / one more day's fine\n105        Store Fine    210F\n106        Load Days     110D\n107        Subt One      4110  / one day fewer to charge\n108        Store Days    210D  │ data\n109        Jump Loop     9100  │ 10D  Days, DEC 3    0003\n10A  Done, Load Fine     110F  │ 10E  Rate, DEC 4    0004\n10B        Output        6000  │ 10F  Fine, DEC 0    0000\n10C        Halt          7000  │ 110  One,  DEC 1    0001"}</code></pre>
+<p>Two values have to survive from one turn to the next, the fine so far and the days left. One AC cannot hold both, so each turn brings them in from memory, changes them and puts them back.<br /><a href="/docs/sem4/csi251/05-marie-programming/notes/a-number-needs-somewhere-to-live#fig-mp-loop">the figure</a> shows the route. Follow it for the first turn, and check it against the trace below.</p>
+
+
+<div id="fig-mp-loop"><SvgFigure src="sem4/csi251/book" id="fig-mp-loop">The way out is tested at the top, before anything is added.</SvgFigure></div>
+
+
+<table>
+<thead><tr><th>What has just finished</th><th>PC</th><th>AC</th><th>Fine</th><th>Days</th></tr></thead>
+<tbody>
+<tr><td>100: <code>Load Days</code></td><td>101</td><td>0003</td><td>0000</td><td>0003</td></tr>
+<tr><td>101: <code>Skipcond 800</code></td><td>103</td><td>0003</td><td>0000</td><td>0003</td></tr>
+<tr><td>103: <code>Load Fine</code></td><td>104</td><td><strong>0000</strong></td><td>0000</td><td>0003</td></tr>
+<tr><td>104: <code>Add Rate</code></td><td>105</td><td><strong>0004</strong></td><td>0000</td><td>0003</td></tr>
+<tr><td>105: <code>Store Fine</code></td><td>106</td><td>0004</td><td><strong>0004</strong></td><td>0003</td></tr>
+<tr><td>106: <code>Load Days</code></td><td>107</td><td><strong>0003</strong></td><td>0004</td><td>0003</td></tr>
+<tr><td>107: <code>Subt One</code></td><td>108</td><td><strong>0002</strong></td><td>0004</td><td>0003</td></tr>
+<tr><td>108: <code>Store Days</code></td><td>109</td><td>0002</td><td>0004</td><td><strong>0002</strong></td></tr>
+<tr><td>109: <code>Jump Loop</code></td><td>100</td><td>0002</td><td>0004</td><td>0002</td></tr>
+</tbody>
+</table>
+<p>After that only the values change. The second turn leaves Fine at 0008 and Days at 0001, and the third leaves 000C and 0000.<br />On the fourth visit to 101 the AC holds 0. That is not above zero, so the jump at 102 is not skipped, and it leads out to Done. The kiosk shows 000C, which is P12.</p>
+<p>How much work was that? The listing has 13 instructions, but the processor carried out 33: nine on each of the three turns, then six more to test for the last time, leave and show the answer. For <em>n</em> days it carries out 9<em>n</em> + 6.<br />So a book ten days late takes 96, although the program is not one line longer. The length of a program says little about how long it runs, and <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> will need that difference.</p>
+<p>The test comes before the adding on purpose. A book returned on time has Days = 0, and the loop leaves at once with a fine of 0. Put the test at the bottom and that reader pays for a day.</p>
+<p>The program has one weakness. Run it a second time and it shows 12 for everybody, because Days is still 0 and Fine still holds 12. A program that will be used again must set its own starting values before the loop, here with <code>Clear</code> and <code>Store&nbsp;Fine</code>, and with <code>Input</code> and <code>Store&nbsp;Days</code> for the new book.</p>
+
+
+
+### A loop that counts up
+
+
+<p>Some libraries charge more the longer you wait: P1 for the first day, P2 for the second, P3 for the third. Five days cost 1 + 2 + 3 + 4 + 5 = P15. In Java you would reach for a <code>for</code>:</p>
+<pre><code>{"fine = 0;\nfor (day = 1; day <= days; day++) fine = fine + day;"}</code></pre>
+<p>Before turning that into MARIE, ask what has to be remembered between turns. The fine so far, as before. But the amount to add is different on every turn, so there must also be a Day that goes 1, 2, 3, and Days itself must stay as it is, because Day is compared with it each time.</p>
+<p>A <code>for</code> packs four jobs into one line, and MARIE needs them spread out in the order in which they happen: start Day at 1, test it, do the body, then step Day on and go back to the <em>test</em>. The start must be above the label, or Day would go back to 1 for ever.<br />The test is <code>day&nbsp;&lt;=&nbsp;days</code>, one of the three that need turning round. Its opposite is "day &gt; days", which means leave. <a href="/docs/sem4/csi251/05-marie-programming/notes/a-number-needs-somewhere-to-live#fig-mp-for">the figure</a> has the four jobs in their new order.</p>
+
+
+<div id="fig-mp-for"><SvgFigure src="sem4/csi251/book" id="fig-mp-for">The four parts of the <code>for</code>, in the order in which they happen. The way back goes to the test and never to the start.</SvgFigure></div>
+
+
+<pre><code>{"           ORG 100\n100        Clear         A000\n101        Store Fine    2115\n102        Load One      1116\n103        Store Day     2114  / day = 1\n104  Loop, Load Day      1114\n105        Subt Days     4113\n106        Skipcond 800  8800  / day > days? leave\n107        Jump Body     9109\n108        Jump Done     9110\n109  Body, Load Fine     1115\n10A        Add Day       3114  / fine = fine + day\n10B        Store Fine    2115\n10C        Load Day      1114\n10D        Add One       3116  / day = day + 1\n10E        Store Day     2114\n10F        Jump Loop     9104 │ 113  Days, DEC 5  0005\n110  Done, Load Fine     1115 │ 114  Day,  DEC 0  0000\n111        Output        6000 │ 115  Fine, DEC 0  0000\n112        Halt          7000 │ 116  One,  DEC 1  0001"}</code></pre>
+<p>There is no line for the end of the body, as a closing bracket would be in Java. The jump at 10F does that work. For Days = 5, here is what the test finds each time:</p>
+<table>
+<thead><tr><th>Test</th><th>Day</th><th>AC = Day − Days</th><th>Goes to</th><th>Fine so far</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>1</td><td>FFFC (−4)</td><td>Body</td><td>0</td></tr>
+<tr><td>2</td><td>2</td><td>FFFD (−3)</td><td>Body</td><td>1</td></tr>
+<tr><td>3</td><td>3</td><td>FFFE (−2)</td><td>Body</td><td>3</td></tr>
+<tr><td>4</td><td>4</td><td>FFFF (−1)</td><td>Body</td><td>6</td></tr>
+<tr><td>5</td><td>5</td><td>0000 (0)</td><td>Body</td><td>10</td></tr>
+<tr><td>6</td><td>6</td><td>0001 (1)</td><td>Done</td><td>15</td></tr>
+</tbody>
+</table>
+<p>Five turns need six tests, since the last one is the test that says stop. The program shows 15. For 10 days it shows 55, and for 0 days it shows 0, because the very first test finds 1 &gt; 0 and leaves.<br />It has also cured the weakness of the first program. Lines 100 to 103 set Fine and Day afresh, and Days is never changed, so it can run twice and give the same answer.</p>
+
+
+
+### Going on until somebody says stop
+
+
+<p>Both loops knew their number of turns before they began. Now a van brings back boxes of books, and the librarian types the number in each box as it comes off. She does not know how many boxes there are until the last one is out, so there is nothing to put in a counter.</p>
+<p>She has to <em>say</em> that she has finished, and the only thing she can send is a number. So choose one that can never be a real answer. Nobody unloads a box with 0 books in it, so a typed 0 can mean "that was the last".<br />A value kept for this purpose is called a <dfn>sentinel</dfn>, an old word for a guard.</p>
+<p>The only thing to remember between turns is the total. Each turn reads a number, asks whether it is 0, and if not adds it in and goes back for another.</p>
+<pre><code>{"           ORG 100\n100  Next, Input         5000\n101        Skipcond 400  8400  / was it 0?\n102        Jump Keep     9104\n103        Jump Done     9107\n104  Keep, Add Total     310A  / typed number + total\n105        Store Total   210A\n106        Jump Next     9100\n107  Done, Load Total    110A\n108        Output        6000\n109        Halt          7000 │ 10A  Total, DEC 0  0000"}</code></pre>
+<p>Look at line 104. Every loop so far began its body by loading the running total, and here that would be a mistake. The typed number exists nowhere except in the AC, and <code>Load&nbsp;Total</code> would write over it.<br />Adding works in either order, so leave the typed number where it is and add the total to <em>it</em>. With 3, 1, 4 and 0 typed in:</p>
+<table>
+<thead><tr><th>Typed</th><th>AC at 101</th><th>Goes to</th><th>Total afterwards</th></tr></thead>
+<tbody>
+<tr><td>3</td><td>0003</td><td>Keep</td><td>0003</td></tr>
+<tr><td>1</td><td>0001</td><td>Keep</td><td>0004</td></tr>
+<tr><td>4</td><td>0004</td><td>Keep</td><td>0008</td></tr>
+<tr><td>0</td><td>0000</td><td>Done</td><td>0008</td></tr>
+</tbody>
+</table>
+<p>The van brought 8 books. The test comes straight after the reading and before the adding, so the 0 is never treated as a box.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Which instruction starts a fresh sum from Zero? Load Zero. It replaces the old AC with the stored zero.</Callout>
+
+## Summary
+
+<Callout type="key">Load Zero. It replaces the old AC with the stored zero. Add Term. It combines the old AC and the term. 400. This code checks equality with zero. 800. Seven is strictly positive.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which instruction starts a fresh sum from Zero?"}>Load Zero. It replaces the old AC with the stored zero.</CheckQuestion>
+<CheckQuestion question={"Which adds the next term without losing the running total?"}>Add Term. It combines the old AC and the term.</CheckQuestion>
+<CheckQuestion question={"Which Skipcond test succeeds for AC equal to zero?"}>400. This code checks equality with zero.</CheckQuestion>
+<CheckQuestion question={"Which succeeds for AC equal to seven?"}>800. Seven is strictly positive.</CheckQuestion>
+</CheckQuestions>

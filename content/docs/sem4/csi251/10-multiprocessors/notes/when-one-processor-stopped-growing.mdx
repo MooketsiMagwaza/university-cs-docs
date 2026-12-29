@@ -1,0 +1,273 @@
+---
+title: "When one processor stopped growing"
+description: "One instruction adds corresponding elements across many lanes. Which class fits? SIMD. The lanes obey one instruction stream."
+---
+
+<LearningObjectives items={["Classify a parallel workload", "Trace two updates to shared data", "Calculate parallel efficiency"]} />
+
+<p>Four disks with four arms served the library faster than one good disk. So take the report that keeps one processor busy for an hour, and give it to four. Is it done in a quarter of an hour?<br />You have shared work with other people, so you may already doubt it. Somebody hands out the pages, somebody finishes last, and two people write on the same line. Processors have the same troubles, and each one has shaped a kind of machine.</p>
+
+<p>Why not wait for a faster processor? For about thirty years that worked. Then every way of growing ran out at about the same time.<br />Thinner pipeline stages were eaten up by the registers between them. Ordinary programs offered only a few independent instructions at once. And a faster processor spent more of its time waiting for memory.</p>
+<p>That left a faster clock, and there the trouble is heat. Faster switching needs a higher voltage, so heat grows much faster than speed: as a rough rule, with the cube of the clock rate. Start from one processor with work 1 and heat 1:</p>
+<table><tbody><tr><td>one, with a clock 20% faster</td><td>work 1.2, heat 1.2<sup>3</sup> = 1.73</td></tr><tr><td>two, each 20% slower</td><td>work up to 2 × 0.8 = 1.6, heat 2 × 0.8<sup>3</sup> = 1.02</td></tr></tbody></table>
+<p>For about the same heat, two slow processors can do 60% more. In May 2004 Intel cancelled its next, hotter Pentium and turned to chips with two processors.</p>
+<p>A computer with two or more processors that work together is a <dfn>multiprocessor</dfn>. When several sit on one chip, each is called a <dfn>core</dfn> and the chip is <dfn data-ix="Multicore processor">multicore</dfn>.<br />But a second processor is worth nothing if there is only one thing to do. So what kinds of work can be divided?</p>
+
+
+
+<h2 id="section-1">One order for everyone, or an order each</h2>
+
+
+<p>A scanned page of a book is too dark, and 10 must be added to every one of its million dots. That is one operation, wanted on many separate items, and no dot depends on another. This is <dfn>data parallelism</dfn>.</p>
+<p>Meanwhile the library's server has a loan to record, a search to run and a fine to work out. Their instructions can run at the same moment, because none needs the result of another. This is <dfn>instruction parallelism</dfn>.<br /><a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> found it between neighbouring instructions of one program. Between whole jobs, as here, it is also called task parallelism.</p>
+<p>For the page, one control unit can shout "add 10" to a whole row of ALUs. For the server, each processor needs a program counter of its own.</p>
+<p>In 1966 Michael Flynn sorted computers by two questions, and his scheme is called <dfn>Flynn's taxonomy</dfn>. How many streams of instructions are followed at once, and how many streams of data are worked on? A <dfn data-ix="Stream (instruction or data)">stream</dfn> is a sequence, one item after another.<br />Two answers to each question give four classes:</p>
+<ul>
+<li><dfn data-ix="SISD (single instruction, single data)">SISD</dfn>, single instruction stream, single data stream. One thing is done to one value at a time, as in MARIE.</li>
+<li><dfn data-ix="SIMD (single instruction, multiple data)">SIMD</dfn>, single instruction, multiple data. One order is carried out on many values together, as in a vector processor. It suits pictures and sound.</li>
+<li><dfn data-ix="MISD (multiple instruction, single data)">MISD</dfn>, multiple instruction, single data. Several different programs work on the same values. It is rare. The usual example is a spacecraft whose computers all check the same readings.</li>
+<li><dfn data-ix="MIMD (multiple instruction, multiple data)">MIMD</dfn>, multiple instruction, multiple data. Each processor runs its own program on its own data. Multicore chips are here.</li>
+</ul>
+<p><a href="/docs/sem4/csi251/10-multiprocessors/notes/when-one-processor-stopped-growing#fig-mu-flynn">the figure</a> puts the four in a square. Count control units and supplies of data.</p>
+
+
+<div id="fig-mu-flynn"><SvgFigure src="sem4/csi251/book" id="fig-mu-flynn">One control unit or several, one supply of data or several.</SvgFigure></div>
+
+
+
+
+### A million dots and one order
+
+
+<p>You probably own a SIMD machine already. A picture on a screen has about a million dots, and brightening it means adding the same small number to every one of them.<br />Eight cores, doing one addition each at a time, need 125 000 steps. The graphics processor, or <dfn data-ix="Graphics processor (GPU)">GPU</dfn>, behind the screen may have 2048 ALUs. They need 489 steps.</p>
+<p>How can so many ALUs fit on one chip? A core spends most of its space on finding the next instruction, guessing branches and keeping a pipeline full. A GPU shares that cost. Its ALUs work in groups, and the whole group obeys one control unit, which fetches each instruction once for all of them.</p>
+<p>The price appears as soon as the dots need different treatment. Let the program say: if the dot is darker than 50, add 20, and otherwise add 10. Follow four dots through <a href="/docs/sem4/csi251/10-multiprocessors/notes/when-one-processor-stopped-growing#fig-mu-gpu">the figure</a>, where a low number means dark.</p>
+
+
+<div id="fig-mu-gpu"><SvgFigure src="sem4/csi251/book" id="fig-mu-gpu">An <em>if</em> on a SIMD machine. Both answers are worked out, one after the other, and each ALU sits out the one that is not for it.</SvgFigure></div>
+
+
+<p>The group cannot split up, because there is only one order at a time. So it goes through "add 20" with the bright dots switched off, and then through "add 10" with the dark ones switched off.<br />MARIE would have jumped past the half it did not need. Here both halves take time, and on average two of the four ALUs stand idle. So SIMD is superb for the same work on a great many values, and poor at work full of choices.</p>
+<details><summary><p>Eight cores all run the same photo program, each on a different photo. Is this SIMD, because the program is the same?</p>
+</summary><p>No, it is MIMD. Each core has its own program counter, so one may be in a loop that another has finished. In SIMD all the ALUs do the same operation in the same step.<br />Running one program on many sets of data like this is called SPMD, single program, multiple data.</p></details>
+
+
+
+### Where the square runs out
+
+
+<p>The sorting is rough, and papers sometimes ask for its weak points. One of the four boxes is nearly empty, since hardly anybody has built an MISD machine.<br />Real machines also refuse to stay in one box. A laptop is MIMD across its cores, yet each core has SIMD instructions inside it, and the GPU beside them is SIMD in groups and MIMD between the groups.</p>
+<p>The last weak point matters most to us. MIMD covers everything from a phone to a hall full of computers, without saying how they reach memory or how they talk to each other. The rest of the chapter is about that.</p>
+
+
+
+
+
+
+<h2 id="section-2">Several processors around one memory</h2>
+
+
+<p>The easiest way to add processors is to plug them into the bus we already have. This is <dfn>shared memory</dfn>: all the processors use the same memory, with the same addresses.<br />If they are equal, and all reach it in the same time, the machine is a <dfn data-ix="Symmetric multiprocessor (SMP)">symmetric multiprocessor</dfn>, or SMP, as in many laptops.</p>
+<p>The weak point is the one <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> named: a bus carries one item at a time. Suppose each processor wants a word every 10 ns, and one trip, for a word or a block, keeps the bus busy for 10 ns. So one processor already fills it.</p>
+<p><a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a> has the cure. Give each processor a cache of its own, with 95% hits, and only 1 request in 20 goes out to the bus:</p>
+<table><tbody><tr><td>one processor uses the bus</td><td>once every 20 × 10 = 200 ns</td></tr><tr><td>processors that fill the bus</td><td>200 ÷ 10 = 20</td></tr></tbody></table>
+<p>That is a large gain. But a value can now be in several caches at once, and this is the trouble that <a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a> left for us.</p>
+
+
+
+<h2 id="section-3">Two caches and a wrong count</h2>
+
+
+<p>The library's server has two processors. A looks after the scanner at the front door, and B the one at the back. Today's count is in location 40 again, and it is 18. Each processor has a write-back cache, and both have shown the count lately, so both caches hold a copy.</p>
+<p>Now one book is scanned at the front. Later, when that is completely finished, another is scanned at the back. The last column is the number of books really out:</p>
+<table>
+<thead><tr><th>What happens</th><th>A has</th><th>B has</th><th>Memory</th><th>Truth</th></tr></thead>
+<tbody>
+<tr><td>At the start</td><td>18</td><td>18</td><td>18</td><td>18</td></tr>
+<tr><td>Front scan: A reads 18, stores 19</td><td><strong>19</strong></td><td>18</td><td>18</td><td>19</td></tr>
+<tr><td>Asked for the count, B shows <strong>18</strong></td><td>19</td><td>18</td><td>18</td><td>19</td></tr>
+<tr><td>Back scan: B reads 18, stores 19</td><td>19</td><td><strong>19</strong></td><td>18</td><td>20</td></tr>
+<tr><td>Both blocks are written back</td><td>gone</td><td>gone</td><td><strong>19</strong></td><td>20</td></tr>
+</tbody>
+</table>
+<p>Two books went out and the count rose by one. Yet every part did its job: B asked for location 40, the tag matched, the valid bit was 1, and the cache answered.<br />The mistake is in the third row. B was given an 18 that stopped being true the moment A stored 19. A copy that is out of date like this is called <dfn data-ix="Stale copy">stale</dfn>.</p>
+<p>Would write-through have saved us? Memory would then say 19 after the first scan. But B has a hit, so it never looks in memory, and would still read its own 18.<br />A write-through machine needs the same cure as the others: every write must also tell the other caches. That is what we build now.</p>
+
+
+
+### Telling the other caches
+
+
+<p>B lacked the news that location 40 had changed. But all the caches hang on one bus, where everyone hears everything. So let each cache listen to all the traffic, and act when it hears an address that it holds. This is called <dfn data-ix="Snooping (cache)">snooping</dfn>.</p>
+<p>Before A changes its copy, it announces "I am about to write to the block with location 40". B's cache hears that and sets its valid bit for the block to 0. <a href="/docs/sem4/csi251/10-multiprocessors/notes/when-one-processor-stopped-growing#fig-mu-coherence">the figure</a> shows the front scan again with this rule.</p>
+
+
+<div id="fig-mu-coherence"><SvgFigure src="sem4/csi251/book" id="fig-mu-coherence">B's old copy is made useless before the new value exists, so it can never be used by mistake.</SvgFigure></div>
+
+
+<p>In panel 3, B's read finds valid bit 0 and is a miss. A's cache hears the request on the bus. Its own dirty bit is 1, so it knows that memory is out of date, and it supplies the 19. Memory takes the 19 too, and all three agree.<br />When the back scan comes, B announces its own write, A's copy is made invalid, and B stores 20.</p>
+<KeyTerm title="Cache coherence"><dfn>Cache coherence</dfn> means that all the cached copies of a memory location agree, so that a read by any processor gets the value written most recently, whichever processor wrote it.</KeyTerm>
+<p>The rule we used is called <dfn>write-invalidate</dfn>: cancel all the other copies, then write. So a block may have many readers, or one writer, but never both at once.</p>
+<p>The other choice is <dfn>write-update</dfn>, which sends the new value itself to every cache with a copy. But 60 scans at the front then cost 60 messages, even if nobody at the back looks. Write-invalidate sends one if B does not read in between. Most machines invalidate.</p>
+<p>Coherence has a price. If A and B take turns to write, the block travels back and forth, and each visit is a miss.<br />That happens even if A counts in location 40 and B in location 41, because both are in block 10, and whole blocks are cancelled. This is <dfn>false sharing</dfn>. The answers are right but slow, and the cure is to keep the counts in different blocks.</p>
+
+
+
+### The second store is free
+
+
+<p>Go back to the rule: many readers, or one writer, but never both. It says that a cache has to know more about a block than "valid" and "dirty". It has to know whether it may write without asking.<br />So give each block in each cache one of three states:</p>
+<ul>
+<li><dfn data-ix="Shared state (cache)">Shared</dfn>, S: clean, and other caches may have it too. Reading is free. Writing needs an announcement first.</li>
+<li><dfn data-ix="Modified state (cache)">Modified</dfn>, M: changed here, and the only copy that is right. Reading and writing are both free.</li>
+<li><dfn data-ix="Invalid state (cache)">Invalid</dfn>, I: cancelled, or never here. Any use is a miss.</li>
+</ul>
+<p>Now follow block 10 through a morning at the two doors. Both caches start empty, and the 18 is in memory:</p>
+<table>
+<thead><tr><th>What happens</th><th>On the bus</th><th>A</th><th>B</th><th>Location 40 in memory</th></tr></thead>
+<tbody>
+<tr><td>A reads 18</td><td>read</td><td>S</td><td>I</td><td>18</td></tr>
+<tr><td>B reads 18</td><td>read</td><td>S</td><td>S</td><td>18</td></tr>
+<tr><td>A stores 19</td><td>cancel</td><td><strong>M</strong></td><td>I</td><td>18, stale</td></tr>
+<tr><td>A stores 20</td><td><strong>nothing</strong></td><td>M</td><td>I</td><td>18, stale</td></tr>
+<tr><td>B reads 20</td><td>read, and A supplies it</td><td>S</td><td>S</td><td>20</td></tr>
+<tr><td>B stores 21</td><td>cancel</td><td>I</td><td><strong>M</strong></td><td>20, stale</td></tr>
+</tbody>
+</table>
+<p>The fourth row is the prize. A is in state M, so it knows that nobody else holds the block, and it stores without a word on the bus. It could store sixty times more for nothing.<br />In the fifth row B's read ends that. A hands over its 20, both drop to S, and from then on the next writer has to announce itself again.</p>
+<p>Look once more at the first store, though. Suppose B had never read the block. A would be in state S all the same, because S only says that others <em>may</em> have a copy. It would announce "cancel" to a bus where nobody has anything to cancel.<br />Data like that is the common case: most of what a program changes, no other processor ever touches.</p>
+<p>The cure is a fourth state, <dfn data-ix="Exclusive state (cache)">Exclusive</dfn>, E: clean, and the only cached copy. When A's read goes out, the other caches hear it, and if none of them answers "I have it too", A takes the block as E. It may then go to M in silence.<br />Reading a private value and changing it costs two messages with three states, and one with four.</p>
+<p>The first letters of Modified, Exclusive, Shared and Invalid give this scheme its name, the <dfn data-ix="MESI protocol">MESI</dfn> protocol. A protocol is an agreed set of messages and answers. The Pentium of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a> keeps the caches of two processors coherent in this way.</p>
+
+
+
+
+
+
+<h2 id="section-4">Fresh copies, and still wrong</h2>
+
+
+<p>Coherence is now perfect. This time the two books are scanned at the same moment, and each processor does what the kiosk has done since <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a>: read the count into a register, here R2, add 1, store it. The last column is the newest value there is.</p>
+<table>
+<thead><tr><th>What happens</th><th>A's R2</th><th>B's R2</th><th>Location 40</th></tr></thead>
+<tbody>
+<tr><td>A loads the count</td><td>18</td><td></td><td>18</td></tr>
+<tr><td>B loads the count</td><td>18</td><td>18</td><td>18</td></tr>
+<tr><td>Both add 1</td><td>19</td><td>19</td><td>18</td></tr>
+<tr><td>A stores, B's cached copy is cancelled</td><td>19</td><td>19</td><td>19</td></tr>
+<tr><td>B stores</td><td>19</td><td>19</td><td><strong>19, not 20</strong></td></tr>
+</tbody>
+</table>
+<p>It looks like the same fault, but both loads returned the newest value, 18.<br />The trouble is that B was still working with its 18 after A had moved on. Coherence looks after copies in caches. It cannot reach into B's register and cancel a number already collected.</p>
+<p>This is a <dfn>lost update</dfn>: two processors read the same value, both change it, and the second store wipes out the first. It would happen even with no caches at all. One processor must finish the whole rhythm of read, change, write back before the other begins.</p>
+
+
+
+### One at a time
+
+
+<p>Let location 45 say whether anybody is busy with the count, 0 for free and 1 for taken. A processor waits until it finds 0, writes 1, updates the count, and puts 0 back. That is a <dfn>lock</dfn>.</p>
+<p>But if A and B both read location 45 while it holds 0, both write 1 and both walk in. We have only moved the problem from location 40 to location 45.<br />So the hardware offers an instruction that reads a location and writes it in one piece, with nobody able to get in between. Such an operation is called <dfn data-ix="Atomic operation">atomic</dfn>, from the Greek for "cannot be cut".  With an atomic swap, the lock works:</p>
+<pre><code>{"Try:  R1 ← 1\n      swap R1 and M[45]           atomic\n      if R1 is not 0, go to Try   somebody else has the lock\n      R2 ← M[40]\n      R2 ← R2 + 1\n      M[40] ← R2\n      M[45] ← 0                   let the next one in"}</code></pre>
+<p>Suppose A's swap comes first. A gets the 0 and leaves a 1. B's swap gets that 1 and goes round again until A has stored 19 and opened the lock. Then B reads 19 and stores 20.<br />The price is that B waited, and with many processors most would wait.</p>
+<Callout type="caution" title="Two faults that look alike">
+
+<p><strong>Stale copy:</strong> one processor reads an old value from its own cache, even long after the other has finished writing. The hardware cures it, by keeping the caches coherent.</p><p><strong>Lost update:</strong> two processors are in the middle of changing one value together. The programmer cures it, with a lock or an atomic instruction. A coherent machine still needs locks.</p>
+
+</Callout>
+
+
+
+
+
+
+<h2 id="section-5">More roads to memory</h2>
+
+
+<p>Caches let one bus serve about twenty processors, and the coherence messages use some of that. With forty, half are always waiting. Faster memory would not help, because the bus itself carries only one item at a time.</p>
+
+
+
+### A switch at every crossing
+
+
+<p>Give every processor a wire of its own and every memory bank a wire of its own, and let them cross. At each crossing put a switch that can join the two. This is a <dfn>crossbar</dfn>, the second drawing in <a href="/docs/sem4/csi251/10-multiprocessors/notes/when-one-processor-stopped-growing#fig-mu-nets">the figure</a>.</p>
+<p>Processor 0 can read bank 2 while processor 1 reads bank 0, since their paths share no wire. A free processor can always reach a free bank, whatever the others are doing, and a network with that property is called <dfn data-ix="Nonblocking network">non-blocking</dfn>. Two processors that want the same bank must still take turns.</p>
+
+
+<div id="fig-mu-nets"><SvgFigure src="sem4/csi251/book" id="fig-mu-nets">Four ways to join processors (P) and memory (M). In the lower two, every processor has a memory of its own beside it.</SvgFigure></div>
+
+
+<p>The trouble is the number of switches. Eight processors and 8 banks need 8 × 8 = 64 of them, and 64 of each need 4096. Eight times the machine costs sixty-four times the switches.</p>
+
+
+
+### Small switches in stages
+
+
+<p>A railway does not lay a track from every town to every other. It has junctions, and trains share the tracks between them. The same can be done with small switches with two inputs and two outputs, set in columns called stages.<br /><a href="/docs/sem4/csi251/10-multiprocessors/notes/when-one-processor-stopped-growing#fig-mu-omega">the figure</a> joins 8 processors to 8 banks with three stages. This is a <dfn>multistage network</dfn>, and this wiring of it is called an omega network.</p>
+<p>Processor 2 wants bank 6, which is 110 in binary. The first switch looks at the first bit, a 1, and uses its lower output. The second reads the next 1 and goes lower again. The third reads 0 and uses the upper output, which leads to bank 6.<br />Nobody worked out the route in advance. A network in which each switch finds the way from the destination's own address is <dfn data-ix="Self-routing network">self-routing</dfn>.</p>
+
+
+<div id="fig-mu-omega"><SvgFigure src="sem4/csi251/book" id="fig-mu-omega">At each stage one bit of the bank's number chooses the output: 0 for the upper, 1 for the lower.</SvgFigure></div>
+
+
+<p>Now let processor 6 ask for bank 4, 100, at the same moment. Both requests enter the same first switch, and both begin with a 1, so both want its lower output. One has to wait, although they are going to <em>different</em> banks.<br />A network where that can happen is a <dfn data-ix="Blocking network">blocking</dfn> network: two messages may need the same link on the way, even if they end in different places.</p>
+
+
+### Drawing the network yourself
+
+
+<p>You could follow the blue line with a finger. Could you draw it on an empty page, and say whether two other requests would clash? It takes two small facts. The first is what a switch can do, in <a href="/docs/sem4/csi251/10-multiprocessors/notes/when-one-processor-stopped-growing#fig-mu-switch">the figure</a>.</p>
+
+
+<div id="fig-mu-switch"><SvgFigure src="sem4/csi251/book" id="fig-mu-switch">A 2 × 2 switch. Two requests for different outputs always fit. Two for the same output never do.</SvgFigure></div>
+
+
+<p>Set <strong>straight</strong>, the switch sends the upper input to the upper output and the lower to the lower. Set <strong>crossed</strong>, it exchanges them. It can also copy one input to both outputs, which is how one processor sends something to everybody.</p>
+<p>The second fact is the wiring. Number the wires from the top, 000 to 111. Before every stage, the first bit of a wire's number moves to the end: 010 goes to 100, and 110 goes to 101.<br />It is called a shuffle, because it is what a perfect shuffle does to a pack of cards: the pack is cut in half, and the halves are dealt together, one card from each in turn. Wires 100 and 101 enter the same switch, as do any two numbers that differ only in the last bit.</p>
+<p>Inside the switch, the last bit is replaced by the next bit of the destination. So the whole journey is one shuffle and one replacement, three times. Here is processor 2, which is 010, on its way to bank 6, which is 110:</p>
+<table><tbody><tr><td>stage 1</td><td>010 shuffles to 100, the last bit becomes 1: wire 101</td></tr><tr><td>stage 2</td><td>101 shuffles to 011, the last bit becomes 1: wire 011</td></tr><tr><td>stage 3</td><td>011 shuffles to 110, the last bit becomes 0: wire 110, bank 6</td></tr></tbody></table>
+<p>That is the blue line, found without looking at the drawing. It also shows why the trick must work: each stage throws out one bit of where you came from, and puts in one bit of where you are going. After three stages nothing is left of the start.</p>
+<p>A clash can now be found on paper. Write the list of wires for both requests, and if they hold the same wire after the same stage, one has to wait.<br />Processor 6 going to bank 4 starts with 110, shuffled to 101, and the last bit becomes 1: wire 101 after stage 1. Processor 2 was on that wire too, and there is the red line.</p>
+<details><summary><p>Can processor 0 reach bank 5 at the same moment as processor 4 reaches bank 0? What about 1 to bank 3 with 5 to bank 2?</p>
+</summary><p>0 to 5 uses the wires 001, 010, 101. 4 to 0 uses 000, 000, 000. They never hold the same wire after the same stage, so both go at once.<br />1 to 3 uses 010, 101, 011, and 5 to 2 uses 010, 101, 010. They clash after stage 1 and again after stage 2, so one waits, although the banks differ.</p></details>
+<p>Could a cleverer wiring stop the clashes? Count the 12 switches, each with two settings, straight and crossed. That makes 2<sup>12</sup> = 4096 patterns. But 8 processors can ask for 8 different banks in 8 × 7 × 6 × 5 × 4 × 3 × 2 × 1 = 40 320 ways.<br />So about nine requests in ten for "everybody at once" cannot be met in one go, whatever the wiring. Blocking is no slip in the design: 12 switches can do no more, and extra stages would cost more.</p>
+
+
+
+### The bus, the crossbar and the stages
+
+
+<p>In return it is cheaper. Each stage settles one bit, so 8 banks need 3 stages and 64 banks need 6. A small switch has 4 crossings inside it:</p>
+<table><tbody><tr><td>64 processors, crossbar</td><td>64 × 64 = 4096 crossings</td></tr><tr><td>64 processors, multistage</td><td>6 stages × 32 switches × 4 = 768 crossings</td></tr></tbody></table>
+<p>So a multistage network costs less than a crossbar, and is slower, because a message passes 6 switches and not 1, and may be blocked.</p>
+<p>Papers like to set the three side by side. Read the table by columns first, since each column is one bargain:</p>
+<table>
+<thead><tr><th><em>n</em> processors, <em>n</em> banks</th><th>Bus</th><th>Crossbar</th><th>Multistage</th></tr></thead>
+<tbody>
+<tr><td>Requests at once</td><td>1</td><td>up to <em>n</em></td><td>up to <em>n</em>, if none clash</td></tr>
+<tr><td>Crossings for 64</td><td>none</td><td>4096</td><td>768</td></tr>
+<tr><td>Delay on the way</td><td>short, after the queue</td><td>1 switch</td><td>6 switches for 64</td></tr>
+<tr><td>Different banks, can they clash?</td><td>always</td><td>never</td><td>sometimes</td></tr>
+<tr><td>Adding processors</td><td>easy, until it is full</td><td>dear, as <em>n</em><sup>2</sup></td><td>one more stage each time <em>n</em> doubles</td></tr>
+</tbody>
+</table>
+<p>There is a step between the first two columns. Put two buses side by side, and about twice as many processors fit, 40 in our sum. Then every cache must listen to both buses, or it would miss half the news.</p>
+
+## Common mistakes
+
+<Callout type="mistake">One instruction adds corresponding elements across many lanes. Which class fits? SIMD. The lanes obey one instruction stream.</Callout>
+
+## Summary
+
+<Callout type="key">SIMD. The lanes obey one instruction stream. MIMD. Both instruction and data streams vary. UMA. Memory access time is uniform across nodes in the model. NUMA. Access cost depends on the location.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"One instruction adds corresponding elements across many lanes. Which class fits?"}>SIMD. The lanes obey one instruction stream.</CheckQuestion>
+<CheckQuestion question={"Independent workers follow different programs on different data. Which class fits?"}>MIMD. Both instruction and data streams vary.</CheckQuestion>
+<CheckQuestion question={"Which system gives each processor the same cost to shared RAM?"}>UMA. Memory access time is uniform across nodes in the model.</CheckQuestion>
+<CheckQuestion question={"Which makes local RAM quicker than remote RAM?"}>NUMA. Access cost depends on the location.</CheckQuestion>
+</CheckQuestions>

@@ -1,0 +1,249 @@
+---
+title: "From level 0 to level 6"
+description: "At 6000 rpm how long is one revolution? 10 ms. One hundred turns per second give ten milliseconds each."
+---
+
+<LearningObjectives items={["Compare polling with DMA", "Estimate disk delay", "Explain how parity protects a stripe"]} />
+
+<p>You have seen three ways to arrange four or five disks: striping alone, mirroring, and parity dealt out over all of them. The people who study such arrangements gave them numbers, called levels. The paper of 1988 had 1 to 5, and 0 and 6 were added later.</p>
+<p>A list of levels is dull to learn and easy to mix up. It is easier to remember as a chain of complaints: each level was an answer to something that was wrong with the one before. Keep <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/from-level-0-to-level-6#fig-io-raidlevels">the figure</a> beside you as you read. All six arrays store the same blocks, A, B, C and so on.</p>
+
+
+<div id="fig-io-raidlevels"><SvgFigure src="sem4/csi251/book" id="fig-io-raidlevels">Each column is one disk. Count the blue boxes: they are the disks that must move an arm for one small read.</SvgFigure></div>
+
+
+
+
+
+### All speed, or all safety
+
+
+<p><strong>Level 0</strong> is striping and nothing else. Every disk holds data, every arm does useful work, and one failure ruins all the large files. It is not redundant at all, so strictly it has no right to the R in its name.<br />Still, it is the right choice for work that can be repeated, such as the temporary files of a program that sorts a large list.</p>
+<p><strong>Level 1</strong> is mirroring. Every block exists twice, so any disk may break. Reading even gets faster, because either copy will do, and the request can go to the arm that is nearer or less busy.<br />The complaint is the bill: eight disks for the room of four. Can safety be had for less?</p>
+
+
+
+### Cutting the price of safety
+
+
+<p><strong>Level 2</strong> borrowed a method from main memory. Give every bit of a small group its own disk, and add disks with a Hamming code.<br />Such a code is a set of parity bits, each covering a different selection of the data bits, so that together they can tell <em>which</em> bit is wrong. Four data disks need three extra ones, seven disks in place of eight.</p>
+<p>Then somebody noticed that the array was paying for an answer it already had. In memory a bit goes wrong silently, and you need to be told which. A broken disk does not answer, so everyone knows which one it is.<br />If you know <em>where</em> the hole is, one parity bit is enough to fill it, as it was with Naledi's letters. Level 2 was hardly ever sold.</p>
+<p><strong>Level 3</strong> therefore keeps the small pieces, bits or bytes, and has one parity disk for the whole array. Five disks now give the room of four.<br />But look at block B in the figure. It is cut up over all the data disks, so every arm has to move for it, and then for the next block, and the next. The array can do only one thing at a time.</p>
+<p>For one long film that is fine, since all the disks send at once. For a hundred readers' records it is a waste of good arms. Each record needs 13.19 ms, as on a single disk:</p>
+<table><tbody><tr><td>100 records on level 3</td><td>100 × 13.19 ms = 1.32 s</td></tr><tr><td>if four arms could share them</td><td>25 × 13.19 ms = 0.33 s</td></tr></tbody></table>
+
+
+
+### Setting the arms free
+
+
+<p><strong>Level 4</strong> makes that second line come true by changing one thing: a whole block stays on one disk. Reading B moves one arm, and the other three are free for other readers.<br />Now reading is fast and safety is cheap, and the trouble has moved to writing. You met it above: every small write must also read and write the parity, and there is only one disk that has it.</p>
+<p><strong>Level 5</strong> deals the parity out, so that different writes usually need different disks. Nothing else has changed. The fifth disk even helps with reading now, because it holds data too.<br />For many years this was the ordinary choice for a server. The next complaint came from an unexpected side: the disks had grown too large.</p>
+
+
+
+### The hours without a spare
+
+
+<p>One disk of a level 5 array breaks at noon. At ten past, somebody has put a new one in. When is the data safe again?<br />Not yet. The new disk is empty, and every byte on it must be worked out from all the others and written. At best, a 2 TB disk is filled at the full 200 MB/s:</p>
+<table><tbody><tr><td>rebuilding</td><td>2 × 10<sup>12</sup> ÷ (200 × 10<sup>6</sup>) = 10 000 s, or 2.8 hours</td></tr></tbody></table>
+<p>And that is with nothing else to do. An array that goes on serving readers can need a day or more. Until it is done, the parity has been spent, and a second failure loses everything.</p>
+<p>How likely is that? With four disks, three survivors and the steady rate of before, a second one fails within 2.8 hours with a chance of 3 × 2.8 ÷ 300 000, or about 1 in 36 000. That sounds safe.<br />But the disks were bought on the same day, in the same box, and have turned for the same number of hours, so when one is worn out the others are not far behind. And the rebuild reads every one of them from end to end, so a spoiled sector that nobody had noticed is found at the worst possible moment.</p>
+<p>Disks have grown in size much faster than in speed, so this window becomes longer with every generation. What we want is an array that can lose a second disk while the first is being replaced.</p>
+
+
+
+### A second rule
+
+
+<p>We stopped earlier at "two unknown bits and one rule". That tells you what to do: add a second rule. But it has to be a different one. A second copy of the same parity says nothing new.</p>
+<p>One way is to draw the second rule slantwise across the first. Take the smallest case, two data disks with the letters N, a, l and e. <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/from-level-0-to-level-6#fig-io-raiddp">the figure</a> shows it.</p>
+
+
+<div id="fig-io-raiddp"><SvgFigure src="sem4/csi251/book" id="fig-io-raiddp">Two rules that cross. The round marks belong together, and so do the triangles. With two disks gone, each step uses a rule in which only one byte is still unknown.</SvgFigure></div>
+
+
+<p>Disk R holds the parity of each row, as before. Disk D holds a parity along the diagonals, going one row down and one disk to the left, over disks A, B and R.<br />The triangles start at 61 and step to 6C. The round marks start at 4E, leave the grid at the left and come in again at the right, at 09.</p>
+<table><tbody><tr><td>row 0</td><td>4E ⊕ 61 = 2F</td></tr><tr><td>row 1</td><td>6C ⊕ 65 = 09</td></tr><tr><td>first diagonal</td><td>4E ⊕ 09 = 47</td></tr><tr><td>second diagonal</td><td>61 ⊕ 6C = 0D</td></tr></tbody></table>
+<p>Now lose disks A and B together. Row 0 has two unknowns, so it is no help. But the first diagonal has only one, the 4E. Find it, and row 0 has only one unknown as well. That gives 61, which opens the second diagonal, which gives 6C, which opens row 1.<br />The repair goes back and forth between the two rules until nothing is missing:</p>
+<table><tbody><tr><td>1, by diagonal</td><td>47 ⊕ 09 = 4E</td></tr><tr><td>2, by row</td><td>4E ⊕ 2F = 61</td></tr><tr><td>3, by diagonal</td><td>0D ⊕ 61 = 6C</td></tr><tr><td>4, by row</td><td>6C ⊕ 09 = 65</td></tr></tbody></table>
+<p>Any two of the four disks can be lost and brought back in this way. Here that cost two disks for the room of two, but the two extra disks stay two however many data disks there are.</p>
+<p>This arrangement is sold as RAID DP, for "double parity". The usual <strong>level 6</strong> has the same aim. Its second check, the Q in the levels figure, comes from another kind of sum, a Reed-Solomon code, and both checks are dealt out over all the disks.<br />You will not be asked to work out a Q by hand. The idea is the one you have just used: two unknowns need two different rules.</p>
+<details><summary><p>In the same arrangement, disks A and R are lost. Disk B holds 61 and 65, and disk D holds 47 and 0D. Where can you start?</p>
+</summary><p>With the second diagonal. The first has lost both its 4E and its 09, and each row has lost two bytes as well. The second diagonal needs A's lower byte and has everything else.</p>
+<table><tbody><tr><td>A, row 1</td><td>0D ⊕ 61 = 6C</td></tr><tr><td>R, row 1</td><td>6C ⊕ 65 = 09</td></tr><tr><td>A, row 0</td><td>47 ⊕ 09 = 4E</td></tr><tr><td>R, row 0</td><td>4E ⊕ 61 = 2F</td></tr></tbody></table></details>
+
+
+
+### Counting what the arms do
+
+
+<p>Two checks are safer than one, so why does anybody stay with level 5, or even go back to mirrors? Count the work. One of our disks needs 13.19 ms for a small request, so it manages 1000 ÷ 13.19, about 75 of them in a second.</p>
+<p>A small read is one disk operation on any level from 4 up. A small write costs more, and how much depends on the level:</p>
+<ul>
+<li>level 0: 1, writing the data</li>
+<li>level 1: 2, writing both copies</li>
+<li>levels 4 and 5: 4, reading the old data and parity and writing the new</li>
+<li>level 6: 6, the same with two checks</li>
+</ul>
+<p>When there are many small writes, the mirrors of level 1 begin to look good after all: they cost more disks, but only two operations. Use mirrored pairs, and stripe the data over the pairs to keep all arms busy. That is 1 combined with 0, so it is called <strong>level 10</strong>, "one zero".</p>
+<p>Here are arrays with the room of four disks, and for comparison a level 0 with five. The last two columns suppose that there are only small reads, or only small writes:</p>
+<table>
+<thead><tr><th>Level</th><th>Disks</th><th>Small reads a second</th><th>Small writes a second</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>5</td><td>5 × 75 = 375</td><td>375</td></tr>
+<tr><td>4</td><td>5</td><td>4 × 75 = 300</td><td>75 ÷ 2 = 37.5, as each needs the parity disk twice</td></tr>
+<tr><td>5</td><td>5</td><td>5 × 75 = 375</td><td>375 ÷ 4 = 94</td></tr>
+<tr><td>6</td><td>6</td><td>6 × 75 = 450</td><td>450 ÷ 6 = 75</td></tr>
+<tr><td>10</td><td>8</td><td>8 × 75 = 600</td><td>600 ÷ 2 = 300</td></tr>
+</tbody>
+</table>
+<p>Go down the last column. Level 4 writes half as fast as a single disk, and dealing the parity out makes it two and a half times as good. Level 6 gives a little back for its safety. Level 10 leaves them all behind, with eight disks to pay for.</p>
+<p>Real work is a mixture. If 80% of the requests are reads, a request on level 5 costs 0.8 × 1 + 0.2 × 4 = 1.6 operations on average, so five disks serve 375 ÷ 1.6 = 234 requests a second.</p>
+
+
+
+### Which one, then?
+
+
+<p>The table gathers the whole chain. A higher number is a later idea, not always a better one:</p>
+<table>
+<thead><tr><th>Level</th><th>Arrangement</th><th>Space from <em>n</em> disks</th><th>Can lose</th><th>Weakness</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>striping only</td><td><em>n</em></td><td>none</td><td>not safe</td></tr>
+<tr><td>1</td><td>mirrored pairs</td><td><em>n</em> ÷ 2</td><td>1 per pair</td><td>costs double</td></tr>
+<tr><td>2</td><td>bits, with Hamming disks</td><td>4 from 7</td><td>1</td><td>pays for what it knows</td></tr>
+<tr><td>3</td><td>bits or bytes, one parity disk</td><td><em>n</em> − 1</td><td>1</td><td>one request at a time</td></tr>
+<tr><td>4</td><td>blocks, one parity disk</td><td><em>n</em> − 1</td><td>1</td><td>parity disk is busy</td></tr>
+<tr><td>5</td><td>blocks, parity dealt out</td><td><em>n</em> − 1</td><td>1</td><td>slow small writes</td></tr>
+<tr><td>6</td><td>like 5, with two checks</td><td><em>n</em> − 2</td><td>any 2</td><td>writes slower still</td></tr>
+<tr><td>10</td><td>striping over mirrored pairs</td><td><em>n</em> ÷ 2</td><td>1 per pair</td><td>costs double</td></tr>
+</tbody>
+</table>
+<p>Today you will mostly meet 1, 5, 6 and 10. Some course slides still call 3 and 5 the most common, so give those two if a question asks you to go by the slides.</p>
+<p>Ask three things before you choose. Is the data worth protecting? Is it read more than written? Are the pieces small and scattered, or long?</p>
+<p>And remember what no level does. No level is a backup. If somebody deletes the loans file, RAID deletes it faithfully from every disk.</p>
+
+
+
+
+
+
+
+
+<h2 id="section-1">Storage for years</h2>
+
+
+<p>RAID keeps you working when a disk breaks. Against a mistake, a fire or a virus it does nothing, because all its copies are in one place and all of them obey the same orders.<br />A backup must be a separate copy, best of all one that the computer cannot reach. So where does it go?</p>
+
+
+
+### A ribbon hundreds of metres long
+
+
+<p>In February 2011 a fault in new software wiped the mail of some 40 000 Gmail users, from every copy that was on line. Google got it back within days, from tape.<br />Magnetic tape is older than the disk. It is a long plastic ribbon wound up in a cartridge, covered with the same kind of magnetic spots. Why would one of the most modern companies in the world still use it?</p>
+<p>First, what is wrong with it. There is no arm that can jump. To reach something in the middle you must wind past everything before it, and that is <dfn>sequential access</dfn>. A disk, whose arm can go to any track, offers <dfn data-ix="Direct access (storage)">direct access</dfn>.<br />Take a cartridge of 400 GB read at 80 MB/s, a common kind around 2005, and suppose that winding to the right place takes 45 s on average:</p>
+<table><tbody><tr><td>one reader's record</td><td>45 s, over 3000 times as long as the disk's 13 ms</td></tr><tr><td>the whole cartridge</td><td>400 × 10<sup>9</sup> ÷ (80 × 10<sup>6</sup>) = 5000 s, about 83 minutes</td></tr></tbody></table>
+<p>For looking something up it is hopeless. But a nightly copy is not looking anything up. It starts at the beginning and writes to the end, and then the tape never has to search.<br />Once it is moving, tape is fast. A cartridge of the 2021 kind holds 18 TB and takes 400 MB/s, more than a hard disk.</p>
+<p>The other reasons have to do with the shelf. A cartridge is a ribbon in a box, with no motor and no heads of its own, so each byte costs very little. On the shelf it uses no power. And no program can wipe it there, however badly it behaves, which is exactly what saved that mail.<br />The main library's 20 TB of scanned books would fit on 50 of the old cartridges, or 2 of the newer ones.</p>
+
+
+
+### Down, back, and down again
+
+
+<p>How does so much fit on a ribbon little more than a centimetre wide?<br />One way is to write narrow tracks along its whole length. The head writes to the end of the tape, moves over by a hair, and writes the next track on the way back. This is <dfn data-ix="Serpentine recording">serpentine</dfn> recording, because the path winds like a snake, and it is on the left of <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/from-level-0-to-level-6#fig-io-tape">the figure</a>.</p>
+
+
+<div id="fig-io-tape"><SvgFigure src="sem4/csi251/book" id="fig-io-tape">Two answers to the same question. On the left the tape does nearly all the moving, and on the right the heads spin as well.</SvgFigure></div>
+
+
+<p>The other way came from video recorders. The heads sit on a tilted drum that turns quickly while the tape creeps past, and each pass leaves a short slanting stripe. This is <dfn data-ix="Helical scan recording">helical scan</dfn>.<br />It packs the bits tightly, but the machinery is more complicated and the tape rubs against a spinning drum, so both wear faster. The large cartridges of today are serpentine.</p>
+
+
+
+### Read by light
+
+
+<p>The other old friend is the optical disk: CD, DVD and Blu-ray. A small laser shines on the disk and a sensor watches the reflection. The surface has tiny hollows, called <dfn data-ix="Pits and lands (optical disk)">pits</dfn>, and the flat parts between them are <strong>lands</strong>.<br />You might expect a pit to be a 0 and a land a 1. It is not so, as the top of <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/from-level-0-to-level-6#fig-io-pits">the figure</a> shows.</p>
+
+
+<div id="fig-io-pits"><SvgFigure src="sem4/csi251/book" id="fig-io-pits">Above, a track from the side: only the edges are 1s. Below, how closely the turns of the spiral lie, drawn to the same scale.</SvgFigure></div>
+
+
+<p>A long flat stretch looks the same from beginning to end, whether it is high or low. What the sensor sees clearly is the edge, where the reflection changes. So each change is read as a 1, and each step without a change as a 0.<br />The track is not a set of rings, as on a hard disk. It is a single spiral that starts near the centre and runs outwards, because the CD was made for music, which is played from start to end.</p>
+<p>A CD holds about 650 MB of data, a DVD 4.7 GB in one layer and up to 17 GB with two slightly less full layers on both sides, and a Blu-ray disk 25 GB in each layer. All three are the same size in your hand. What changed is the light.<br />The CD uses invisible infrared light, the DVD red, and Blu-ray blue-violet, each with a shorter wavelength than the one before. A shorter wavelength can be focused to a smaller spot, so the pits can be smaller and the turns closer together.</p>
+<p>And why would anyone still use one? A factory presses a whole film onto a disk in a few seconds, like a stamp. The disk is light, needs no power, and nothing touches it while it is read, so a good one lasts for decades.</p>
+<p>Some can be written only once and never changed. They are called WORM, for "write once, read many". That would be a fault in a working drive.<br />For court papers or a bank's old accounts it is the point: nobody can alter them afterwards, not even by order of the director.</p>
+<p>Against it stand size and speed. The 20 TB of scanned books would need 800 Blu-ray layers, and somebody to change the disks.</p>
+
+
+
+### Four kinds side by side
+
+
+<p>The times here are typical figures, and speeds and prices go on changing. What each kind is good at changes far more slowly.</p>
+<table>
+<thead><tr><th></th><th>Hard disk</th><th>Solid-state</th><th>Tape</th><th>Optical disk</th></tr></thead>
+<tbody>
+<tr><td>Time to reach one record</td><td>about 13 ms</td><td>about 0.1 ms</td><td>most of a minute</td><td>about 0.1 s, once it is in the drive</td></tr>
+<tr><td>Long transfers</td><td>fast</td><td>fastest</td><td>fast</td><td>slow</td></tr>
+<tr><td>Cost of a byte</td><td>low</td><td>higher</td><td>lowest, but the drive is dear</td><td>low for pressed copies</td></tr>
+<tr><td>Weak spot</td><td>moving parts</td><td>a limited number of wipes</td><td>no jumping about</td><td>small</td></tr>
+<tr><td>Best for</td><td>large amounts in use</td><td>programs and busy records</td><td>backups and archives</td><td>selling copies, records that must not change</td></tr>
+</tbody>
+</table>
+<p>None of the four has replaced the others. Look down any column: each has a weak spot that another one does not have, and a job that it does best. So a large library owns all four.</p>
+
+
+
+
+
+
+<h2 id="section-2">Will the server keep up?</h2>
+
+
+<p>Back to the disks that have to answer while somebody waits. One long example can use most of what this chapter has built: the three parts of a disk access, the cost of DMA, striping, and the price of a lost disk.</p>
+<div id="ex-io-long">The library's server answers 300 requests a second. Each one reads a record of 8000 bytes from a random place, and each record lies on one disk. The disks turn at 10 000 rpm, seek in 5 ms on average and transfer 100 MB/s. They form a RAID 5 array. The processor runs at 1 GHz and uses DMA, at 1500 cycles for each request. How many disks keep up, even after one fails?</div>
+<p>Begin with a single request on a single disk:</p>
+<table><tbody><tr><td>half a turn</td><td>60 000 ms ÷ 10 000 ÷ 2 = 3 ms</td></tr><tr><td>transfer</td><td>8000 ÷ 10<sup>8</sup> s = 0.08 ms</td></tr><tr><td>one request</td><td>5 + 3 + 0.08 = 8.08 ms</td></tr></tbody></table>
+<p>The processor is no obstacle: 300 × 1500 = 450 000 cycles a second, or 0.045%. The disks are another matter.</p>
+<table><tbody><tr><td>disk work in each second</td><td>300 × 8.08 ms = 2424 ms</td></tr><tr><td>fewest disks</td><td>2424 ÷ 1000 = 2.4, so 3</td></tr><tr><td>with 4 disks, each is busy</td><td>2424 ÷ 4 = 606 ms in each second = 61%</td></tr></tbody></table>
+<p>Three would each be 81% busy, so start with four. In RAID 5 every disk holds some data, so all four share the reading, and 61% looks comfortable.<br />Now one fails. Nothing is lost, but the answers to its 75 requests a second have to be rebuilt, and each rebuild reads <em>all three</em> of the others. So each survivor serves its own 75 and helps with those 75 as well:</p>
+<table><tbody><tr><td>each survivor</td><td>(75 + 75) × 8.08 ms = 1212 ms in each second = 121%</td></tr></tbody></table>
+<p>No disk can be busy for 121% of the time. The records are safe, but the queue grows without end.<br />In a larger array each disk has fewer requests of its own. With five, each has 60, and after a failure 120, or 97% busy. With six, each has 50, then 100, or 81%.</p>
+<p>Five would only just manage, with long queues, since requests do not arrive evenly. Six is the sensible answer. "Can it lose a disk?" and "can it lose a disk and still keep up?" are different questions.</p>
+
+## Common mistakes
+
+<Callout type="mistake">At 6000 rpm how long is one revolution? 10 ms. One hundred turns per second give ten milliseconds each.</Callout>
+
+## Summary
+
+<Callout type="key">
+
+<ul>
+<li>A program reaches a device's data, status and control registers through memory addresses, or through separate port numbers.</li>
+<li>In programmed I/O the processor waits and copies. With interrupts it only copies. With DMA it starts and finishes each block, and with a channel only the whole job. Interrupts fail when events come faster than one can be handled.</li>
+<li>An interrupt controller passes on the most urgent request. A DMA controller needs an address, a count and a direction, and interrupts when the count is 0. Character devices suit interrupts, block devices suit DMA.</li>
+<li>A daisy chain is cheap and unfair, a central arbiter can be fair and needs more wires, and distributed schemes do without a judge.</li>
+<li>A synchronous bus follows a clock and is limited by skew. An asynchronous bus uses a handshake. A block transfer wins the bus once. Most machines have one bus of each kind, with a bridge between them.</li>
+<li>Bandwidth is how much per second, and response time is how long one request takes. Serial links beat parallel ones over any distance, because no bit waits for the slowest wire.</li>
+<li>A hard disk needs seek + half a turn + transfer. Capacity is surfaces × tracks × sectors × bytes, and one cylinder is read without moving the arms.</li>
+<li>A solid-state drive has no arm, so it gains most on scattered reads. It writes to fresh pages and spreads the wipes.</li>
+<li>MTTF is a rate for a crowd of drives, not the life of one. RAID stripes for speed and keeps a mirror or parity for safety. XOR of the remaining disks gives back the lost one, and a second, different check covers a second loss.</li>
+<li>A small write costs 2 disk operations with mirrors, 4 in RAID 5 and 6 in RAID 6.</li>
+<li>RAID is not a backup. Tape is cheap, off line and only good from start to end. Optical disks suit copies and records that must not change.</li>
+</ul>
+<p>We made storage faster by giving the work to several disks at once. What happens if you do the same with the processor itself? That is <a href="/docs/sem4/csi251/10-multiprocessors">Chapter 10</a>.</p>
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"At 6000 rpm how long is one revolution?"}>10 ms. One hundred turns per second give ten milliseconds each.</CheckQuestion>
+<CheckQuestion question={"What is the mean random rotational wait at 6000 rpm?"}>5 ms. A uniformly placed sector is half a turn away on average.</CheckQuestion>
+<CheckQuestion question={"Which level stripes data without redundancy?"}>RAID 0. Every stripe carries data only.</CheckQuestion>
+<CheckQuestion question={"Which level keeps identical mirrored copies?"}>RAID 1. A second copy can answer after a failure.</CheckQuestion>
+</CheckQuestions>

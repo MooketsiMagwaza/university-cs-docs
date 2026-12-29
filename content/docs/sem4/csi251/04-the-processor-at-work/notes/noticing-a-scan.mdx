@@ -1,0 +1,200 @@
+---
+title: "Noticing a scan"
+description: "What requests attention when a scan finishes asynchronously? Interrupt. The device signals completion."
+---
+
+<LearningObjectives items={["Trace a fetch through the registers", "Explain how control signals sequence a sum", "Resume a program after an interrupt"]} />
+
+<p>The cycle as we have it has no ears. The processor fetches what the PC points at, and nothing that happens outside can change that. A book lies under the scanner, and the kiosk is busy adding up this month's late fees.</p>
+
+
+
+### Asking again and again
+
+
+<p>One answer is to make the program ask. The scanner's controller keeps one bit that says "a book is waiting". The program reads that bit, jumps back if it is 0, and reads it again. This is <dfn>polling</dfn>, and waiting in such a loop is called busy waiting.<br />MARIE itself works this way. When it meets the instruction <code>Input</code>, it watches InREG until a value arrives, and then does <code>AC&nbsp;←&nbsp;InREG</code>.</p>
+<p>Suppose somebody scans a book every ten seconds, and the program asks a million times a second. That is ten million questions for one yes, and the late fees wait all that time.</p>
+<p>So ask less often: work on the fees for a minute, then look. Now a reader scans two books during that minute. The controller has room for one, so the second scan covers the first, and a book leaves the library uncounted.<br />Ask too often and you waste the processor. Ask too rarely and you lose books.</p>
+
+
+
+### Being told
+
+
+<p>You do not walk to the front door every minute to see whether anyone is there. You have a bell. Give the scanner's controller a wire to the processor that it can switch on when a book arrives, and let the processor carry on working until then.</p>
+<p>The signal is remembered in a <dfn>status register</dfn>, also called a flag register. Each of its bits is a <dfn>flag</dfn>, an answer to one yes-or-no question. The flag we need here means "somebody wants attention".<br />The carry and overflow reports of <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a> are usually kept as flags in the same place.</p>
+<p>When should the processor look at it? Think about step 5 of <code>Add&nbsp;041</code>. The MAR holds 041, the MBR has just received the 1, and the addition has not happened. Break off there and all of it must be saved.<br />One step later the instruction is finished, and the PC and AC tell the whole story. So a circuit makes the check <em>between</em> instructions, before each fetch.</p>
+<KeyTerm title="Interrupt">An <dfn>interrupt</dfn> is a signal that makes the processor break off from the instructions it is running, after finishing the current one, run a special routine that deals with the event, and then go back to where it was.</KeyTerm>
+<p>The special routine is called an <dfn data-ix="Interrupt handler (interrupt service routine)">interrupt handler</dfn>, or interrupt service routine (ISR). It is an ordinary program. Its instructions are fetched, decoded and executed like any others.</p>
+<p>The loop of <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/one-instruction-from-start-to-finish#fig-pw-cycle">the figure</a> needs very little to give it ears. <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/noticing-a-scan#fig-pw-cycle-int">the figure</a> adds one diamond, at the top, and one box.</p>
+
+
+<div id="fig-pw-cycle-int"><SvgFigure src="sem4/csi251/book" id="fig-pw-cycle-int">The loop with the check in it. The new parts are blue. Nearly every time round, the answer to the new question is "no".</SvgFigure></div>
+
+
+<p>The blue box does not run the handler. It only changes the PC, and the loop goes on as usual. The next fetch then brings in an instruction from somewhere else. The steps in that box are coming up shortly, one at a time.</p>
+<details><summary><p>The scan could be answered sooner if the loop had a second check, between two steps of the same instruction. What would that cost?</p>
+</summary><p>The work would be half done when it was broken off, so the half-finished values in the MAR, the MBR and the IR would have to be saved and put back, as well as the PC and the AC. The processor would also have to remember which step came next. All that, to gain a few ticks.</p></details>
+
+
+
+### Leaving a way back
+
+
+<p>Real MARIE has no interrupts, so let us add them to our copy. The returns program is running. <code>Subt&nbsp;041</code> at location 021 is being carried out when a book is put under the checkout scanner. <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/noticing-a-scan#fig-pw-interrupt">the figure</a> follows what happens.</p>
+
+
+<div id="fig-pw-interrupt"><SvgFigure src="sem4/csi251/book" id="fig-pw-interrupt">The returns program is held between two of its instructions. Nothing in it was written with the scan in mind. The top strip shows when another interrupt would be accepted.</SvgFigure></div>
+
+
+<p>The processor finishes <code>Subt</code>, so the AC holds 001E and the PC holds 022. Then it sees the flag. To start the handler it must put the handler's address in the PC, and that would wipe out 022, the only record of where the returns program had got to.<br />So the 022 is saved first. We will save it in location 000.</p>
+<p>And where is the handler? The scanner, the keyboard and the printer each need a different one. So the machine keeps a list in memory, the <dfn>interrupt vector table</dfn>, with the address of each device's handler at a fixed place. Ours has the scanner's in location 001, which holds 000F.</p>
+<table>
+<thead><tr><th>Purpose</th><th>Step</th><th>PC</th><th>MAR</th><th>MBR</th><th>M[000]</th></tr></thead>
+<tbody>
+<tr><td>before</td><td></td><td>022</td><td>041</td><td>0001</td><td>?</td></tr>
+<tr><td>save the PC</td><td><code>MAR ← 000</code></td><td>022</td><td><strong>000</strong></td><td>0001</td><td>?</td></tr>
+<tr><td></td><td><code>MBR ← PC</code></td><td>022</td><td>000</td><td><strong>0022</strong></td><td>?</td></tr>
+<tr><td></td><td><code>M[MAR] ← MBR</code></td><td>022</td><td>000</td><td>0022</td><td><strong>0022</strong></td></tr>
+<tr><td>find the handler</td><td><code>MAR ← 001</code></td><td>022</td><td><strong>001</strong></td><td>0022</td><td>0022</td></tr>
+<tr><td></td><td><code>MBR ← M[MAR]</code></td><td>022</td><td>001</td><td><strong>000F</strong></td><td>0022</td></tr>
+<tr><td>go there</td><td><code>PC ← MBR</code></td><td><strong>00F</strong></td><td>001</td><td>000F</td><td>0022</td></tr>
+</tbody>
+</table>
+<p>The IR and AC are not touched, so they still hold 4041 and 001E. The control unit does all of this by itself, with no instructions, and supplies the numbers 000 and 001.<br />The next fetch takes an instruction from 00F, and the handler is running. A popular small computer of 1965, the PDP-8, saved its PC in location 0 in the same way.</p>
+
+
+
+### Putting everything back
+
+
+<p>The handler's work is the checkout program at 010 to 013, which begins with <code>Load&nbsp;040</code>. But the AC holds the 001E that the returns program has not stored yet, and <code>Load</code> would destroy it.<br />The PC is saved by the hardware. Any other register the handler uses, it must save itself. So two instructions are wrapped round the old program, and one more at the end:</p>
+<table>
+<thead><tr><th>Address</th><th>Instruction</th><th>Purpose</th></tr></thead>
+<tbody>
+<tr><td>00F</td><td><code>Store 060</code></td><td>save the AC</td></tr>
+<tr><td>010 to 013</td><td>the checkout program</td><td>count the book</td></tr>
+<tr><td>014</td><td><code>Load 060</code></td><td>put the AC back</td></tr>
+<tr><td>015</td><td>return from interrupt</td><td>put the saved address back in the PC</td></tr>
+</tbody>
+</table>
+<p>MARIE has no such last instruction, so we are adding it too. It copies location 000 into the PC, by way of the MAR and MBR, and the next fetch is from 022.<br />The returns program stores its 001E as if nothing had happened. That is the test of a good handler: the interrupted program cannot tell, except that some time has gone.</p>
+<p>A real handler has one more duty. It tells the scanner's controller that the request has been dealt with, so that the controller switches its signal off. Otherwise the same scan would interrupt again after the return.</p>
+
+
+
+### Not now, please
+
+
+<p>Suppose a second book is scanned while the handler is in the middle of <code>Add&nbsp;041</code>. If the processor answered at once, it would save the PC in location 000 again, so 0012 would replace 0022. The way back to the returns program would be lost.</p>
+<p>So the status register has another flag, "interrupts allowed". The hardware switches it off as it enters the handler, and the return instruction switches it on again. A request that comes in between is not refused. It stays pending, which means waiting, and is answered after the return.</p>
+<p>Holding requests back like this is called <dfn data-ix="Masking interrupts">masking</dfn> them, and a request that can be held back is <dfn data-ix="Maskable interrupt">maskable</dfn>. Most devices can wait a few microseconds.<br />A few events cannot. If the power is failing, there may be only moments left to save anything, so that signal is <dfn data-ix="Nonmaskable interrupt">nonmaskable</dfn>: the processor answers it whatever the flag says.</p>
+
+
+
+### When two call at once
+
+
+<p>Switching everything off during a handler is safe, but it is a blunt tool. Suppose the printer's handler is busy sending a long list, and a book is scanned. The scan is urgent, since the next one would cover it. The printer can wait all day.</p>
+<p>So most machines give each kind of interrupt a <dfn data-ix="Priority (of an interrupt)">priority</dfn>. If two requests are waiting, the more urgent one is answered first. And while a handler runs, only requests <em>more</em> urgent than its own may break in.</p>
+<p>Now there can be two ways back to remember, and location 000 can hold only one. Follow <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/noticing-a-scan#fig-pw-nested">the figure</a>. The printer interrupts the returns program, which must continue at 022. The scan arrives when the printer's handler has finished its instruction at 205, so that handler must continue at 206.</p>
+
+
+<div id="fig-pw-nested"><SvgFigure src="sem4/csi251/book" id="fig-pw-nested">A handler interrupted by a more urgent one. Each interrupt puts an address on the pile, and each return takes the top one off.</SvgFigure></div>
+
+
+<p>Keep the addresses in a pile. 022 goes on first, then 206 on top of it. When the scanner's handler ends, it takes the top one, 206, and the printer's handler goes on. When that ends, 022 is on top, and the returns program goes on.<br />The last in is the first out, and that is the right order, because whoever was interrupted last must be continued first. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a> calls such a pile a stack and finds more work for it.</p>
+
+
+
+### Trouble from inside the program
+
+
+<p>The same machinery handles trouble that the program causes itself. An instruction may try to divide by zero, or the IR may hold an opcode that means nothing. There is no sensible result, so the processor leaves the program and runs a handler.</p>
+<p>An event caused by the instruction being carried out is usually called an <dfn>exception</dfn>. Run the program again and it happens at the same place, while a scan may come anywhere. A program can also ask for one on purpose, to get a service from the operating system. That is a <dfn data-ix="Trap (software interrupt)">trap</dfn>, or software interrupt. Many books count traps as exceptions too.<br />You may see division by zero listed as a nonmaskable interrupt, meaning that it cannot be ignored, which is true.</p>
+
+
+
+### Taking the machine back
+
+
+<p>Remember <code>Jump&nbsp;200</code> at location 200, which fetches itself for ever. No scan will help, because after the handler it carries on jumping. It makes no mistake, so there is no exception either. How does anyone ever get the processor back?</p>
+<p>By arranging an interrupt in advance. A <dfn data-ix="Timer interrupt">timer</dfn> is a small circuit that does nothing but interrupt, at a steady rate, say 100 times a second. Its handler belongs to the operating system.<br />So 100 times a second, whatever the running program is doing, the operating system gets the processor for a moment and can decide what happens next. It can stop a program that has hung. The program was not asked, and that is the point.</p>
+<p>It can also save the PC and the other registers of one program, put back those of another, and return into that one. A hundred small turns a second look to you like several programs running at once, even on one processor.</p>
+<p>Ctrl+C works in a similar way. The keyboard interrupts, as it does for every key, its handler sees which keys they were, and the operating system ends the program. Here are the kinds side by side:</p>
+<table>
+<thead><tr><th>Event</th><th>Comes from</th><th>When</th><th>What it is called</th></tr></thead>
+<tbody>
+<tr><td>a scan, a key, the timer</td><td>hardware outside the program</td><td>at any moment</td><td>maskable interrupt: it can be held back</td></tr>
+<tr><td>the power is failing</td><td>hardware outside the program</td><td>at any moment</td><td>nonmaskable interrupt: it cannot</td></tr>
+<tr><td>division by zero, an opcode that means nothing</td><td>the instruction itself</td><td>at the same place in every run with the same data</td><td>exception</td></tr>
+<tr><td>a program asks the operating system for something</td><td>the instruction itself, on purpose</td><td>where the programmer put it</td><td>trap, or software interrupt</td></tr>
+</tbody>
+</table>
+
+
+
+### So is polling always wrong?
+
+
+<p>No. An interrupt has a cost: saving, looking up, restoring and returning. If a device has a new value ready nearly every time you look, asking is cheaper than being called. Asking is also fine for a machine with nothing else to do, such as a microwave waiting for a button.<br />Interrupts earn their cost when events are rare or unpredictable and there is other work to get on with. <a href="/docs/sem4/csi251/09-input-output-and-storage">Chapter 9</a> puts numbers on that.</p>
+
+
+
+
+
+
+
+
+<h2 id="section-1">A scan in the middle of a sum</h2>
+
+
+<div id="ex-pw-long">The kiosk works out how many borrowed books are not overdue. Location 120 holds 0064 (100 books out) and 121 holds 0019 (25 overdue). The program is <code>Load&nbsp;120</code>, <code>Subt&nbsp;121</code>, <code>Store&nbsp;122</code>, in locations 100 to 102. A book is scanned while <code>Load&nbsp;120</code> is being carried out. The count in 040 is 0012, and the handler is the one above. Follow the machine until <code>Store&nbsp;122</code> has finished.</div>
+<p>The scan has to wait for <code>Load&nbsp;120</code>, so first find what that instruction leaves behind: the AC holds 0064 and the PC holds 101. Those two values must survive.<br />Now go one instruction at a time. Each row shows the state <em>after</em> that line, and "on" means interrupts are allowed.</p>
+<table>
+<thead><tr><th>What has just finished</th><th>PC</th><th>AC</th><th>Interrupts</th><th>Memory changed</th></tr></thead>
+<tbody>
+<tr><td>100: <code>Load 120</code></td><td>101</td><td>0064</td><td>on</td><td></td></tr>
+<tr><td>interrupt accepted</td><td>00F</td><td>0064</td><td>off</td><td>M[000] = 0101</td></tr>
+<tr><td>00F: <code>Store 060</code></td><td>010</td><td>0064</td><td>off</td><td>M[060] = 0064</td></tr>
+<tr><td>010: <code>Load 040</code></td><td>011</td><td>0012</td><td>off</td><td></td></tr>
+<tr><td>011: <code>Add 041</code></td><td>012</td><td>0013</td><td>off</td><td></td></tr>
+<tr><td>012: <code>Store 040</code></td><td>013</td><td>0013</td><td>off</td><td>M[040] = 0013</td></tr>
+<tr><td>013: <code>Output</code></td><td>014</td><td>0013</td><td>off</td><td></td></tr>
+<tr><td>014: <code>Load 060</code></td><td>015</td><td>0064</td><td>off</td><td></td></tr>
+<tr><td>015: return from interrupt</td><td>101</td><td>0064</td><td>on</td><td></td></tr>
+<tr><td>101: <code>Subt 121</code></td><td>102</td><td>004B</td><td>on</td><td></td></tr>
+<tr><td>102: <code>Store 122</code></td><td>103</td><td>004B</td><td>on</td><td>M[122] = 004B</td></tr>
+</tbody>
+</table>
+<p>Look at the two rows where the PC is 101. The AC is 0064 in both, so for the program it is as if the seven lines between them never happened.<br />At the end 004B is 4 × 16 + 11 = 75, and 100 − 25 = 75. The sum is right, and the book was counted.</p>
+<p>What if the handler's author had forgotten <code>Store&nbsp;060</code> and <code>Load&nbsp;060</code>? The AC would come back holding 0013, the book count, and <code>Subt&nbsp;121</code> would work on that: 19 − 25 = −6, stored as FFFA.<br />And it would happen only on days when somebody scanned at the wrong moment. Run the program again to look for the fault and it would probably work. Mistakes in handlers are among the hardest to find for that reason.</p>
+
+## Common mistakes
+
+<Callout type="mistake">What requests attention when a scan finishes asynchronously? Interrupt. The device signals completion.</Callout>
+
+## Summary
+
+<Callout type="key">
+
+<ul>
+<li>The PC keeps the place, the IR keeps the orders, the MAR asks memory, the MBR holds what comes and goes, and the AC holds the value being worked on.</li>
+<li>A register is a row of flip-flops. They copy only when the clock ticks, and only if their enable wire is on. A transfer is legal only if the wires for it exist.</li>
+<li>Every instruction starts with <code>MAR&nbsp;←&nbsp;PC</code>, <code>IR&nbsp;←&nbsp;M[MAR]</code>, <code>PC&nbsp;←&nbsp;PC&nbsp;+&nbsp;1</code>, <code>MAR&nbsp;←&nbsp;IR[11–0]</code>. The opcode decides what follows. The checkout takes 6 + 6 + 6 + 5 = 23 steps.</li>
+<li>A transfer is three wires for the sender, three for the taker and two for the ALU. Fixed circuits of AND, OR and NOT gates produce them faster. A control store, read one row for each tick, is easier to change.</li>
+<li>Polling keeps asking. An interrupt lets the device call: finish the instruction, save the PC, look up the handler, run it, return. A more urgent request may interrupt a handler, and then the return addresses are kept in a pile.</li>
+<li>Interrupts come from outside at any moment. Exceptions and traps are caused by the instruction itself. A timer gives the operating system the processor back, whatever the program does.</li>
+</ul>
+<p>You can now run a program by hand. But how do you write one that chooses between two actions, or adds up a list? That is <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>.</p>
+
+</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"What requests attention when a scan finishes asynchronously?"}>Interrupt. The device signals completion.</CheckQuestion>
+<CheckQuestion question={"What repeatedly reads a status flag while waiting?"}>Polling. The program keeps asking whether the scan has finished.</CheckQuestion>
+<CheckQuestion question={"What must be saved to resume at the right instruction?"}>Return PC. It names the next instruction of the interrupted code.</CheckQuestion>
+<CheckQuestion question={"What must be preserved if the handler borrows the running sum register?"}>Old AC. Restoring the accumulator prevents the handler changing the sum.</CheckQuestion>
+</CheckQuestions>

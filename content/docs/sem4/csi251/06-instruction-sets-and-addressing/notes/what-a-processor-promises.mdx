@@ -1,0 +1,222 @@
+---
+title: "What a processor promises"
+description: "Which contract lets the same binary run on two chips? ISA. Both decode the same operations with the same visible effects."
+---
+
+<LearningObjectives items={["Calculate effective addresses", "Evaluate postfix expressions", "Trace a call on the 8086"]} />
+
+<p>What a reader owes is (Fines + Lost) − (Paid + Waived). Worked out in that order, it takes MARIE seven instructions and a spare location for half of the sum. Another machine does it in three instructions and needs no spare location. A third uses eight, and three of those name no value at all.</p>
+<p>The sum is the same on all three. What differs is what one instruction is allowed to say. This chapter follows that choice and others like it, and what each one costs. It ends with programs for the ancestor of the processor in most laptops.</p>
+
+
+<p><a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> told how IBM sold a whole family of computers that ran the same programs, although the machines inside were quite different. A program is only rows of bits. It can move to another model only if every pattern of bits means the same there.</p>
+<p>So the meanings are written down, as an agreement between people who may never meet. Programmers and compiler writers learn from it what they may ask for. Engineers learn what their circuits must deliver. Either side can then change its own work without asking the other.</p>
+<KeyTerm title="Instruction set architecture">An <dfn data-ix="Instruction set architecture (ISA)">instruction set architecture</dfn> (ISA) is everything about a processor that a machine-code program can rely on: its instructions and how they are coded in bits, its registers, the types of data it handles, and how it addresses memory.</KeyTerm>
+<p>A program relies on 3041 meaning "add what is in location 041". It cannot rely on how long that takes, or on whether the control signals are hardwired. Those belong to the organisation.</p>
+
+
+
+### Choices that are hard to take back
+
+
+<p>Once people own programs that use an instruction, removing it breaks them. So the choices are made with care, and each one pulls in two directions:</p>
+<table>
+<thead><tr><th>Decision</th><th>Choices</th><th>What pulls each way</th></tr></thead>
+<tbody>
+<tr><td>Instruction length</td><td>all the same, or varied</td><td>equal lengths are easy to fetch, varied ones waste less memory</td></tr>
+<tr><td>Operations</td><td>few and simple, or many and powerful</td><td>simple circuits against shorter programs</td></tr>
+<tr><td>Operands</td><td>how many are named, and where they live</td><td>each name saves moving values about, but costs bits</td></tr>
+<tr><td>Registers</td><td>1, 8, 16, 32 or more</td><td>more registers mean fewer trips to memory, but longer names</td></tr>
+<tr><td>Data and memory</td><td>sizes and types of data, byte or word addressing, byte order</td><td>more types suit more programs and need more circuits</td></tr>
+<tr><td>Addressing modes</td><td>one, or a dozen</td><td>flexible programs against simple decoding</td></tr>
+</tbody>
+</table>
+<p>A question on the factors in designing an ISA wants four or five of these, with the last column as the explanation. A <em>good</em> ISA is one that is flexible to program and can be built to run fast.</p>
+<p>The operations are much alike everywhere. Open the manual of any processor and its instructions fall into the same few kinds. MARIE has some of them. The Intel 8086, whose programs end this chapter, has them all:</p>
+<table>
+<thead><tr><th>Kind</th><th>What it does</th><th>MARIE</th><th>8086</th></tr></thead>
+<tbody>
+<tr><td>Moving data</td><td>copies a value between memory and a register</td><td><code>Load X</code></td><td><code>mov ax, [bx]</code></td></tr>
+<tr><td>Arithmetic</td><td>adds, subtracts, often multiplies and divides</td><td><code>Add X</code></td><td><code>div bx</code></td></tr>
+<tr><td>Logic</td><td>AND, OR, XOR and NOT on every bit of a register</td><td>none</td><td><code>and al, 0Fh</code></td></tr>
+<tr><td>Shifting bits</td><td>slides the bits left or right</td><td>none</td><td><code>shl bx, 1</code></td></tr>
+<tr><td>Input and output</td><td>exchanges a value with a device</td><td><code>Output</code></td><td><code>in al, 60h</code></td></tr>
+<tr><td>Order of the program</td><td>jumps, calls a subroutine, returns</td><td><code>Jump X</code></td><td><code>loop Next</code></td></tr>
+<tr><td>Control of the machine</td><td>stops it, or holds interrupts back</td><td><code>Halt</code></td><td><code>cli</code></td></tr>
+</tbody>
+</table>
+<p>MARIE's two empty places do not make anything impossible. <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> had no multiply instruction and built one out of <code>Add</code> and a loop. A missing kind of instruction costs time, and a spare one costs opcodes and circuits.</p>
+<p>So every ISA picks from the same list. The first real disagreement is about length.</p>
+
+
+
+<h2 id="section-1">Sixteen bits to say it all</h2>
+
+
+<p>Let us design a machine with 16 registers and 16-bit instructions. We would like <code>Add&nbsp;R1,&nbsp;R2,&nbsp;R3</code> to mean R1 ← R2 + R3.</p>
+<p>Naming one of 16 registers takes 4 bits, and there are three names:</p>
+<table><tbody><tr><td>three register names</td><td>3 × 4 = 12 bits</td></tr><tr><td>left for the opcode</td><td>16 − 12 = 4 bits, so 2<sup>4</sup> = 16 operations</td></tr></tbody></table>
+<p>Each group of bits with one job is a <dfn>field</dfn>, and one field grows only when another shrinks. Ask for 32 registers and three names take 15 bits. One bit is left for the opcode: two operations in all.</p>
+<p>You can read a format the same way. An opcode of 5 bits, a register field of 4 and a memory address of 11 make a 20-bit instruction. It can name 2<sup>5</sup> = 32 operations, 2<sup>4</sup> = 16 registers and 2<sup>11</sup> = 2048 locations.</p>
+
+
+
+### Putting the empty corners to work
+
+
+<p>Sixteen operations are too few, and some waste most of their word. <code>Halt</code> names no register, so it would fill 4 bits and leave 12 idle.<br />One cure is a <dfn>variable-length</dfn> format: <code>Halt</code> gets one byte and an <code>Add</code> gets several. Programs shrink, but the processor cannot tell where the next instruction starts until it has partly decoded this one.</p>
+<p>The other cure keeps every instruction at 16 bits, a <dfn>fixed-length</dfn> format, and uses those wasted bits. Give away only 15 of the 16 opcodes, and let the last one, 1111, mean "the opcode is longer, keep reading". Follow the 1s down <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/what-a-processor-promises#fig-is-expand">the figure</a>.</p>
+
+
+<div id="fig-is-expand"><SvgFigure src="sem4/csi251/book" id="fig-is-expand">Each time the opcode grows by four bits, one register name disappears. The word is always 16 bits long.</SvgFigure></div>
+
+
+<p>With 1111 in front, an instruction with two registers has a second group of 4 bits free for the opcode. Fourteen of its 16 patterns are used there. The other two, 1110 and 1111, lead on to instructions with one register. Opcodes built this way are <dfn data-ix="Expanding opcode">expanding opcodes</dfn>.</p>
+<p>Does it really fit? Count the words that each kind uses up:</p>
+<table><tbody><tr><td>three registers, two registers</td><td>15 × 2<sup>12</sup> = 61 440 and 14 × 2<sup>8</sup> = 3584</td></tr><tr><td>one register, none</td><td>31 × 2<sup>4</sup> = 496 and 16</td></tr><tr><td>altogether</td><td>61 440 + 3584 + 496 + 16 = 65 536 = 2<sup>16</sup></td></tr></tbody></table>
+<p>The 31 is 2 × 16 − 1, because one pattern is given up to lead on to the last kind. So there are 76 operations where there were 16, and not one word is wasted.</p>
+<p>To read such a word, work from the left. F4C1 starts with F, so look at the next digit. It is 4, which is below E, so this is two-register operation number 4, and the registers are C and 1: R12 and R1.</p>
+<p>Something is missing, though: no instruction has room for a 12-bit memory address, so nothing can be loaded or stored by address. <code>Load</code> would have to replace a three-register instruction, since both use up 2<sup>12</sup> words.</p>
+
+
+
+
+
+
+<h2 id="section-2">How many places can one instruction name?</h2>
+
+
+<p>An addition involves three places: two numbers come from somewhere, and the answer goes somewhere. Here is the reader's debt for machines that name three of them, two, one or none.<br />F, L, P, W and X are the memory locations for Fines, Lost, Paid, Waived and the answer.</p>
+<pre><code>{"Three             Two               One               None\nAdd  R1, F, L     Load  R1, F       Load  P           Push F\nAdd  R2, P, W     Add   R1, L       Add   W           Push L\nSubt X, R1, R2    Load  R2, P       Store Temp        Add\n                  Add   R2, W       Load  F           Push P\n                  Subt  R1, R2      Add   L           Push W\n                  Store X, R1       Subt  Temp        Add\n                                    Store X           Subt\n                                                      Pop  X"}</code></pre>
+<p>With three names, the first says where the answer goes. With two, the first has to do both jobs: <code>Add&nbsp;R1,&nbsp;L</code> means R1 ← R1 + M[L], so the old value of R1 is lost.</p>
+<p>With one name, the other number and the answer are always in the accumulator. It can hold only one half of the sum, so the other half waits in <code>Temp</code>.<br />(You could dodge that here by taking away P and then W, but a sum such as (F + L) × (P + W) leaves no way round it.) With none, the numbers come from the top of a pile, as the next section shows.</p>
+<p>This is three-address, two-address, one-address and zero-address code. The count is of what the <em>arithmetic</em> instructions name, so <code>Push&nbsp;F</code> does not spoil the zero.</p>
+<p>Three instructions look better than eight, but they are longer. Let an opcode take 1 byte, a register name 1 and a memory address 2. Then the three take 6 + 6 + 5 = 17 bytes, and the eight take 5 × 3 + 3 × 1 = 18.</p>
+<p>Machines are named after the place where they work: <dfn data-ix="Stack machine">stack</dfn>, <dfn data-ix="Accumulator machine">accumulator</dfn> and <dfn data-ix="General-purpose register machine">general-purpose register</dfn> machines. Accumulator machines came first, when registers were expensive. Nearly every processor made today has general-purpose registers, which a program may use as it likes, because a value kept in one can be used again without a trip to memory.</p>
+
+
+
+<h2 id="section-3">A pile of numbers</h2>
+
+
+<p>How can <code>Add</code> work without being told what to add? There has to be a rule about where the numbers are. Think of a pile of plates: the last one put on is the first one off.<br />A <dfn>stack</dfn> is a list in which values are added and removed at one end only, called the top. To <dfn>push</dfn> is to put a value on the top, and to <dfn>pop</dfn> is to take the top one off.</p>
+<p><code>Add</code> pops two values, adds them and pushes the answer. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/what-a-processor-promises#fig-is-stack">the figure</a> shows the pile after each instruction, with F = 12, L = 30, P = 20 and W = 5.</p>
+
+
+<div id="fig-is-stack"><SvgFigure src="sem4/csi251/book" id="fig-is-stack">The 42 waits underneath while the second half of the sum is worked out on top of it.</SvgFigure></div>
+
+
+<p>The 42 is half of the answer, and it needed no place called <code>Temp</code>.<br />The last step needs care, because order matters in a subtraction. The 25 was pushed last, so it is popped first, and it is the number on the <em>right</em>: 42 − 25. The rule for <code>Subt</code> and <code>Div</code> is "second one popped, minus (or divided by) the first one popped".</p>
+
+
+
+### Writing a sum the way the stack wants it
+
+
+<p>Read down the zero-address program and leave out the word Push: F&nbsp;L&nbsp;+&nbsp;P&nbsp;W&nbsp;+&nbsp;−. Each operator comes <em>after</em> the two values it uses. This is <dfn data-ix="Postfix notation (reverse Polish)">postfix notation</dfn>. The way we normally write, with the operator in between, is <dfn data-ix="Infix notation">infix</dfn>.</p>
+<p>It is also called reverse Polish notation, because the Polish logician Jan Łukasiewicz had put operators in front. Its great advantage is that it needs no brackets.<br />In infix, 30 + 3 × 4 is 42 only because we have agreed to multiply first. Someone who works from left to right gets 132. Postfix says 30 3 4 × +, and there is only one way to carry it out.</p>
+<div id="ex-is-postfix">Write A × B − (C + D × B) in postfix, and then as a program for a stack machine.</div>
+<p>Put brackets round every operation, move each operator to its own closing bracket, and rub the brackets out:</p>
+<table><tbody><tr><td>every bracket written in</td><td>((A × B) − (C + (D × B)))</td></tr><tr><td>operators moved to their closing brackets</td><td>((A B ×) (C (D B ×) +) −)</td></tr><tr><td>brackets rubbed out</td><td>A B × C D B × + −</td></tr></tbody></table>
+<p>The names never change places, A B C D B in both forms. Only the operators move, and that is a quick check.<br />For the program, read the postfix from left to right. A name becomes a <code>Push</code> and an operator becomes its instruction. With A = 6, B = 5, C = 4 and D = 3, and the top of the stack on the right:</p>
+<table>
+<thead><tr><th>Instruction</th><th>Stack after it</th><th>Instruction</th><th>Stack after it</th></tr></thead>
+<tbody>
+<tr><td><code>Push A</code></td><td>6</td><td><code>Push B</code></td><td>30, 4, 3, 5</td></tr>
+<tr><td><code>Push B</code></td><td>6, 5</td><td><code>Mult</code></td><td>30, 4, 15</td></tr>
+<tr><td><code>Mult</code></td><td>30</td><td><code>Add</code></td><td>30, 19</td></tr>
+<tr><td><code>Push C</code></td><td>30, 4</td><td><code>Subt</code></td><td>11</td></tr>
+<tr><td><code>Push D</code></td><td>30, 4, 3</td><td><code>Pop X</code></td><td>empty, and X = 11</td></tr>
+</tbody>
+</table>
+<p>The infix sum agrees: 30 − (4 + 15) = 11. If something is left over at the end, or an <code>Add</code> finds only one value, the postfix was wrong.</p>
+
+
+
+### And back to infix
+
+
+<p>Pretend to be the stack machine, but push the <em>writing</em> and not the value. Take P&nbsp;Q&nbsp;R&nbsp;S&nbsp;+&nbsp;×&nbsp;−. P, Q, R and S go on the pile. Then each operator takes the top two, puts itself between them, and pushes the result in brackets:</p>
+<table><tbody><tr><td>+ takes R and S</td><td>P, &nbsp; Q, &nbsp; (R + S)</td></tr><tr><td>× takes Q and (R + S)</td><td>P, &nbsp; (Q × (R + S))</td></tr><tr><td>− takes the two that are left</td><td>(P − (Q × (R + S)))</td></tr></tbody></table>
+<p>Without the brackets that change nothing, it is P − Q × (R + S).</p>
+
+
+
+### The pile that lets code call itself
+
+
+<p><a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> left a program stuck. <code>Down</code> counts N down to 0 by calling itself, and <code>JnS</code> had one word for the return address. The second call wrote over the first.</p>
+<p>The newest call must finish first, and a stack gives back the newest value first. So suppose MARIE had two new instructions, <code>Call</code>, which pushes the return address and jumps, and <code>Return</code>, which pops it into the PC.</p>
+<pre><code>{"100        Call Down                     │ 105        Subt One\n101        Halt                          │ 106        Store N\n102  Down, Load N                        │ 107        Call Down\n103        Skipcond 800                  │ 108        Return\n104        Return     / N is 0: go back  │"}</code></pre>
+<p>Start with N = 1. <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/what-a-processor-promises#fig-is-calls">the figure</a> shows the stack of return addresses each time it changes.</p>
+
+
+<div id="fig-is-calls"><SvgFigure src="sem4/csi251/book" id="fig-is-calls">Two calls are open at once, and each has its own return address. The inner one finishes first and takes its own off the top.</SvgFigure></div>
+
+
+<p>The first call pushes 101 and the second pushes 108 on top of it. Now N is 0, so the <code>Return</code> at 104 pops 108, and the one at 108 pops 101. The program reaches <code>Halt</code>.<br />With N = 50 there would be 51 addresses on the pile and no change to the code.</p>
+<p>The stack usually lives in main memory, and a register called the <dfn data-ix="Stack pointer (SP)">stack pointer</dfn>, or SP, holds the address of its top. On Intel's machines and many others it grows towards lower addresses, so a push makes SP smaller.<br />Parameters and a method's own variables go on it too, so every open call has its own copies. A Java method that calls itself for ever fills this space, and that is what a <code>StackOverflowError</code> tells you.</p>
+
+
+
+
+
+
+
+
+<h2 id="section-4">May an Add visit memory?</h2>
+
+
+<p>Register machines disagree about one more thing. In <code>Add&nbsp;R1,&nbsp;L</code> one number is in a register and the other in memory, so the instruction has to make a trip before it can add. Should that be allowed? <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing/notes/what-a-processor-promises#fig-is-loadstore">the figure</a> shows the two answers.</p>
+
+
+<div id="fig-is-loadstore"><SvgFigure src="sem4/csi251/book" id="fig-is-loadstore">The same addition. On the right, the trip to memory has become an instruction of its own.</SvgFigure></div>
+
+
+<p>A <dfn data-ix="Register-memory architecture">register-memory</dfn> machine, such as Intel's, says yes: one operand may be in memory. A few older machines, such as the VAX, let every operand be there, which is called <dfn data-ix="Memory-memory architecture">memory-memory</dfn>.</p>
+<KeyTerm title="Load-store architecture">In a <dfn>load-store</dfn> architecture only load and store instructions use memory. All arithmetic takes its operands from registers and puts its result in a register.</KeyTerm>
+<p>The load-store program is one instruction longer, and the trip for L is made all the same. What has been gained? An <code>Add</code> now always takes the same short time, since it never waits for memory. The load can be started early, and L is still in R2 for the next instruction that needs it.<br />The price is more instructions to fetch, and more registers to hold everything, usually 16 or 32.</p>
+
+
+### Which kind would you build?
+
+
+<p>You have now met every kind of machine, and each of them can work out the reader's debt. The number of instructions is a poor way to choose between them. Count the trips to memory for <em>data</em> instead, in the programs you have seen:</p>
+<table>
+<thead><tr><th></th><th>Three-address</th><th>Two-address</th><th>One-address</th><th>Zero-address</th><th>Load-store</th></tr></thead>
+<tbody>
+<tr><td>Instructions</td><td>3</td><td>6</td><td>7</td><td>8</td><td>8</td></tr>
+<tr><td>Trips for data</td><td>5</td><td>5</td><td>7</td><td>5</td><td>5</td></tr>
+</tbody>
+</table>
+<p>Nobody can do it in fewer than five, since four values have to come in and one has to go back. The three-address program looks short only because its first two instructions make two trips each.<br />The accumulator machine makes two more than it should, to put half of the sum in <code>Temp</code> and to bring it back.</p>
+<p>The 5 for the stack machine hides a condition: the top of the stack must be inside the processor. If the whole stack is in main memory, every push writes a value as well as reading one, and every operation reads two values and writes one:</p>
+<table><tbody><tr><td>four pushes</td><td>4 × (1 read + 1 write) = 8</td></tr><tr><td>three operations</td><td>3 × (2 reads + 1 write) = 9</td></tr><tr><td>one pop</td><td>1 read + 1 write = 2</td></tr><tr><td>altogether</td><td>8 + 9 + 2 = 19 trips</td></tr></tbody></table>
+<p>So each kind buys something and pays for it somewhere else:</p>
+<table>
+<thead><tr><th>Kind</th><th>Good at</th><th>Pays with</th></tr></thead>
+<tbody>
+<tr><td>Stack</td><td>very short instructions, and an easy job for the compiler</td><td>only the top can be reached, so everything has to wait its turn there</td></tr>
+<tr><td>Accumulator</td><td>little hardware, short instructions</td><td>one place to work, so values go to and from memory all the time</td></tr>
+<tr><td>Register-memory</td><td>a value in memory can be used straight away, so programs are compact</td><td>some instructions wait for memory and others do not, so they take different times</td></tr>
+<tr><td>Load-store</td><td>equal, simple instructions that are easy to overlap</td><td>more of them, many registers, and a compiler that uses those well</td></tr>
+</tbody>
+</table>
+<p>Why did registers win? The debt is too short a sum to show it, because it uses every value once. In the loop that added up the week in <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>, <code>Load&nbsp;Sum</code> and <code>Store&nbsp;Sum</code> ran on every turn. With the sum in a register both disappear, and for 1000 days that is 2000 trips saved.</p>
+<p>Registers are not free either. There are few of them, each has a fixed size, and a subroutine that wants to use one must first save what its caller left there. You will do exactly that on the 8086 before the end of this chapter.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Which contract lets the same binary run on two chips? ISA. Both decode the same operations with the same visible effects.</Callout>
+
+## Summary
+
+<Callout type="key">ISA. Both decode the same operations with the same visible effects. Pipeline depth. The internal stages can differ while instructions keep their meanings. 12. Subtract four from sixteen.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which contract lets the same binary run on two chips?"}>ISA. Both decode the same operations with the same visible effects.</CheckQuestion>
+<CheckQuestion question={"Which choice can change without recompiling a program built for a fixed ISA?"}>Pipeline depth. The internal stages can differ while instructions keep their meanings.</CheckQuestion>
+<CheckQuestion question={"In a 16-bit word with four opcode bits, how many single-address bits remain?"}>12. Subtract four from sixteen.</CheckQuestion>
+</CheckQuestions>

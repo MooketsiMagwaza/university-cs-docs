@@ -1,0 +1,67 @@
+---
+title: "Cheat sheet"
+description: "Trace a MARIE branch."
+---
+
+
+
+## Fetch, decode, execute: Add 041 at 011
+
+<table><tbody>
+<tr><th>Stage</th><th>Step</th><th>Result</th></tr>
+<tr><td>Fetch</td><td><code>MAR ← PC</code></td><td>MAR = 011</td></tr>
+<tr><td></td><td><code>IR ← M[MAR]</code></td><td>IR = 3041</td></tr>
+<tr><td></td><td><code>PC ← PC + 1</code></td><td>PC = 012</td></tr>
+<tr><td>Decode</td><td><code>MAR ← IR[11–0]</code></td><td>MAR = 041, opcode 3</td></tr>
+<tr><td>Execute</td><td><code>MBR ← M[MAR]</code></td><td>MBR = 0001</td></tr>
+<tr><td></td><td><code>AC ← AC + MBR</code></td><td>AC = 0013 (was 0012)</td></tr>
+</tbody></table>
+<p><b>Legal transfers:</b> memory only through the MAR, the ALU only on AC and MBR, one value on the bus per step.</p>
+<table><tbody>
+<tr><th>Illegal</th><th>Write this</th></tr>
+<tr><td><code>MBR ← M[PC]</code></td><td><code>MAR ← PC</code>, <code>MBR ← M[MAR]</code></td></tr>
+<tr><td><code>AC ← AC + PC</code></td><td><code>MBR ← PC</code>, <code>AC ← AC + MBR</code></td></tr>
+</tbody></table>
+<p><b>Hardwired control:</b> fixed circuits, fast, hard to change. <b>Microprogrammed:</b> rows read from a control store, slower, easy to change.</p>
+
+## MARIE instructions
+
+<table><tbody>
+<tr><th>Op</th><th>Name</th><th>RTN after the fetch (X is IR[11–0])</th><th>In words</th></tr>
+<tr><td>0</td><td>JnS X</td><td><code>MBR ← PC</code>, <code>MAR ← X</code>, <code>M[MAR] ← MBR</code>, <code>MBR ← X</code>, <code>AC ← 1</code>, <code>AC ← AC + MBR</code>, <code>PC ← AC</code></td><td>return address into X, go to X + 1. <b>Old AC is lost</b></td></tr>
+<tr><td>1</td><td>Load X</td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>AC ← MBR</code></td><td>AC becomes M[X]</td></tr>
+<tr><td>2</td><td>Store X</td><td><code>MAR ← X</code>, <code>MBR ← AC</code>, <code>M[MAR] ← MBR</code></td><td>M[X] becomes the AC</td></tr>
+<tr><td>3</td><td>Add X</td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>AC ← AC + MBR</code></td><td>add what is <b>in</b> X, not X itself</td></tr>
+<tr><td>4</td><td>Subt X</td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>AC ← AC − MBR</code></td><td>AC minus memory</td></tr>
+<tr><td>5</td><td>Input</td><td><code>AC ← InREG</code></td><td>waits for a value</td></tr>
+<tr><td>6</td><td>Output</td><td><code>OutREG ← AC</code></td><td>shows the AC</td></tr>
+<tr><td>7</td><td>Halt</td><td>the cycle stops</td><td>put data after it</td></tr>
+<tr><td>8</td><td>Skipcond</td><td>if the condition is true, <code>PC ← PC + 1</code></td><td><b>000</b> AC &lt; 0, <b>400</b> AC = 0, <b>800</b> AC &gt; 0</td></tr>
+<tr><td>9</td><td>Jump X</td><td><code>PC ← IR[11–0]</code></td><td>go to X</td></tr>
+<tr><td>A</td><td>Clear</td><td><code>AC ← 0</code></td><td>no address</td></tr>
+<tr><td>B</td><td>AddI X</td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>MAR ← MBR[11–0]</code>, <code>MBR ← M[MAR]</code>, <code>AC ← AC + MBR</code></td><td>X holds the value's <b>address</b></td></tr>
+<tr><td>C</td><td>JumpI X</td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>PC ← MBR[11–0]</code></td><td>go to the address in X (return)</td></tr>
+<tr><td>D</td><td>LoadI X</td><td><code>MAR ← X</code>, <code>MBR ← M[MAR]</code>, <code>MAR ← MBR[11–0]</code>, <code>MBR ← M[MAR]</code>, <code>AC ← MBR</code></td><td>Load through a pointer</td></tr>
+</tbody></table>
+<p><b>Direct:</b> Load, Store, Add, Subt. <b>Indirect:</b> LoadI, AddI, JumpI (printed <code>ADD I X</code>). Jump, JnS: X is where to go. Newer MARIE: E is StoreI.</p>
+
+## Writing and reading programs
+
+<pre><code>{"/ if X = Y      (here ; means new line)\n      Load X;  Subt Y;  Skipcond 400;  Jump Else\n      (equal part);  Jump Done\nElse, (other part)\nDone, ..."}</code></pre>
+<pre><code>{"/ add up a list\nLoop, Load Sum;   AddI Next;  Store Sum\n      Load Next;  Add One;    Store Next   / next\n      Load Count; Subt One;   Store Count  / count\n      Skipcond 400;  Jump Loop"}</code></pre>
+<p><b>Compare</b> by subtracting, then test the AC. A &gt; B: Load A, Subt B, Skipcond 800. <b>Next</b> is a pointer: it starts as HEX, first item's address.</p>
+<p>The line after Skipcond runs when the answer is <b>no</b>. Forget <code>Jump Done</code> and both branches run.</p>
+<h3>Subroutines</h3>
+<p><code>JnS 3C0</code> at 3A4: 03A5 goes into 3C0, the PC becomes 3C1, the AC 03C1. <code>JumpI 3C0</code> returns to 3A5. Leave X free (<code>Sub, HEX 0</code>): an instruction there is overwritten and never runs. One return address, so no recursion.</p>
+<p><b>Architecture:</b> what the programmer sees. <b>Organisation:</b> how the hardware does it.</p>
+
+## Assembling and decoding
+
+<ul>
+<li><b>Pass 1:</b> count addresses, list each label with its address (the <b>symbol table</b>). <b>Pass 2:</b> opcode digit + 3-digit address.</li>
+<li>AddI 10E is B10E. Skipcond 400 is 8400. Clear is A000.</li>
+<li>DEC 14 is 000E, HEX 14 is 0014, DEC −3 is FFFD. ORG fills no word.</li>
+<li><b>Back:</b> 0010 0000 0000 0111 = 2007 = Store 007.</li>
+</ul>
+<p><code>ADD 5</code> adds what is in location 005. Not given? Say so and carry M[005].</p>
+<p><b>SUM = (A + B) − (C + D):</b> do C + D first and store it. Code on page 3, accumulator row.</p>
