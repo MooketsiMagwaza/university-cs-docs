@@ -1,0 +1,192 @@
+---
+title: "The program as the machine sees it"
+description: "Which register points to the next instruction?"
+---
+
+<LearningObjectives items={["Trace a fetch through the registers", "Explain how control signals sequence a sum", "Resume a program after an interrupt"]} />
+
+<p>In <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> the kiosk's register went from 18 to 19 because an instruction said "add 1 to the register". But nothing inside a processor understands a sentence. It has registers, wires and an adding circuit, and somebody had to work out which value is copied where, and in what order.</p>
+<p>This chapter slows one instruction down until you can see every copy. At the end you will be able to say what each register holds after each step, and what would break if two steps changed places.<br />It also settles a promise. The kiosk has other work to do between books, so how does it notice that one has been put under the scanner?</p>
+
+
+<p>A modern processor has billions of switches and overlaps its instructions, so it is a poor place to start. We will use <dfn>MARIE</dfn>, a machine designed for teaching, whose name stands for Machine Architecture that is Really Intuitive and Easy. It has seven registers, and real processors still make the same basic moves.<br />It is a stored-program machine, its addresses name words, and its numbers are in two's complement.</p>
+<p>Its memory has 4096 words of 16 bits each, so an address takes 12 bits. Here is the checkout program as MARIE stores it.</p>
+<table>
+<thead><tr><th>Address</th><th>Contents</th><th>Read as</th><th>In English</th></tr></thead>
+<tbody>
+<tr><td>010</td><td>1040</td><td><code>Load 040</code></td><td>copy location 040 into the register</td></tr>
+<tr><td>011</td><td>3041</td><td><code>Add 041</code></td><td>add location 041 to the register</td></tr>
+<tr><td>012</td><td>2040</td><td><code>Store 040</code></td><td>copy the register into location 040</td></tr>
+<tr><td>013</td><td>6000</td><td><code>Output</code></td><td>send the register to the display</td></tr>
+<tr><td>040</td><td>0012</td><td>18</td><td>the count</td></tr>
+<tr><td>041</td><td>0001</td><td>1</td><td>the number to add</td></tr>
+</tbody>
+</table>
+<p>MARIE shows everything in hex, so from here on every address has three hex digits and every word has four. The count of 18 is 0012, because 1 × 16 + 2 = 18.<br />So 010 and 040 are not quite the decimal 10 and 40 of <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a>, but we are free to choose where things go, and the program works the same way.</p>
+
+
+
+### Taking 3041 apart
+
+
+<p>How can one number say both "add" and "location 041"? Cut it after the first hex digit:</p>
+<table><tbody><tr><td>the whole word</td><td>0011 0000 0100 0001</td></tr><tr><td>first 4 bits</td><td>0011 = 3, the code for <code>Add</code></td></tr><tr><td>last 12 bits</td><td>0000 0100 0001 = 041, an address</td></tr></tbody></table>
+<p>The code that says which operation is wanted is the <dfn>opcode</dfn>, short for operation code. Four bits allow 16 of them. The other 12 bits are exactly enough to name any of the 4096 words, and that is why the cut is there.</p>
+<p>In <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> the 1 was inside the instruction. MARIE's <code>Add</code> always treats its 12 bits as an address, so the 1 needs a location of its own, and we gave it 041. <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> comes back to that choice.</p>
+<details><summary><p>The opcode for "subtract", written <code>Subt</code>, is 4. What do the words 4041 and 2052 tell MARIE to do?</p>
+</summary>4041 is <code>Subt&nbsp;041</code>: take what is in location 041 away from the register. 2052 is <code>Store&nbsp;052</code>: copy the register into location 052.</details>
+
+
+
+<h2 id="section-1">What the processor must not forget</h2>
+
+
+<p>Play the part of the processor. <code>Load&nbsp;040</code> has finished, so you are holding the 18, and <code>Add&nbsp;041</code> comes next. As you go, notice each thing you have to remember, because each one will need a register to keep it in.</p>
+
+
+
+### Your place, and your orders
+
+
+<p>First you must know that the next instruction is at 011. You cannot look that up in memory, since you would need an address to look it up with. The processor has to know it already.<br />The register that holds it is the <dfn data-ix="Program counter (PC)">program counter</dfn>, or PC. It does not count programs. It works like a bookmark: it holds the address of the next instruction, and usually moves on by one.</p>
+<p>You go to 011 and bring back the word 3041. The 3 tells you to add, and the 041 tells you where to look. You will need both for several steps, while other things are coming and going, so the word gets its own place: the <dfn data-ix="Instruction register (IR)">instruction register</dfn>, or IR.</p>
+
+
+
+### One register to ask, another to catch the answer
+
+
+<p>Now you need the number in location 041. Memory is slower than the processor, and the address must stay steady on the address lines until it has answered.<br />The PC cannot do that job. It has to be free to move on, and the address you want now is not from the PC at all. It came from the instruction.</p>
+<p>So one register has the single task of telling memory which location is meant. It is the <dfn data-ix="Memory address register (MAR)">memory address register</dfn>, or MAR. Every request to memory, for whatever reason, starts by putting an address there.</p>
+<p>Memory answers with 0001. Where should it land? Not on top of the 18, which you are about to use, and not on top of the instruction.<br />It waits in the <dfn data-ix="Memory buffer register (MBR)">memory buffer register</dfn>, or MBR. A buffer is a place where something waits between two parts that do not work at the same speed. Values on their way <em>to</em> memory wait there as well.</p>
+
+
+
+### The running total
+
+
+<p>The register that has held the 18 all along is the <dfn data-ix="Accumulator (AC)">accumulator</dfn>, or AC. The name comes from calculating machines, where a total built up, or accumulated, in one place. The ALU adds the MBR to the AC and puts the answer back in the AC.</p>
+<p>MARIE has only one register for totals, so an instruction never needs to say which one it means. That is how "add" and a whole address fit into 16 bits.</p>
+
+
+
+### The way in and the way out
+
+
+<p>Two more registers face the outside world. A device leaves a value in the <dfn data-ix="Input register (InREG)">input register</dfn>, InREG, and the processor leaves one for the display in the <dfn data-ix="Output register (OutREG)">output register</dfn>, OutREG.<br />They are there for the same reason as the MBR: a person typing and a processor do not keep the same time.</p>
+<table>
+<thead><tr><th>Register</th><th>Bits</th><th>Holds</th><th>Why that width</th></tr></thead>
+<tbody>
+<tr><td>PC</td><td>12</td><td>the next address</td><td>an address has 12 bits</td></tr>
+<tr><td>MAR</td><td>12</td><td>where memory must look</td><td>the same</td></tr>
+<tr><td>IR</td><td>16</td><td>the current instruction</td><td>an instruction fills one word</td></tr>
+<tr><td>MBR</td><td>16</td><td>a word to or from memory</td><td>a word has 16 bits</td></tr>
+<tr><td>AC</td><td>16</td><td>the value being worked on</td><td>the same</td></tr>
+<tr><td>InREG</td><td>8</td><td>a value from a device</td><td>one character, such as N</td></tr>
+<tr><td>OutREG</td><td>8</td><td>a value for a device</td><td>the same</td></tr>
+</tbody>
+</table>
+
+
+
+### The wires between them
+
+
+<p>Registers are useless unless values can get from one to another. <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#fig-pw-datapath">the figure</a> shows MARIE's datapath: which parts are joined, and by what.</p>
+
+
+<div id="fig-pw-datapath"><SvgFigure src="sem4/csi251/book" id="fig-pw-datapath">MARIE's datapath, with the values left behind after <code>Load&nbsp;040</code>. The small number beside each part is its number on the bus.</SvgFigure></div>
+
+
+<p>In <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> the bus stopped at the edge of the processor. MARIE keeps things simple and runs one 16-bit bus past everything: main memory and all seven registers hang on it. Any of them can send a value to any other, one value at a time.<br />Everything in the figure except memory is inside the processor. The control unit, which is not drawn, sends signals to all of it.</p>
+<p>A few parts also have private wires. The MAR is wired directly to memory's address input. The ALU takes its two numbers from the AC and the MBR and returns its answer to the AC. The MBR and AC are joined directly too, so a value can pass between them while the bus is busy.</p>
+<p>Look for a wire from the PC to the ALU. There is none, and that will matter shortly.</p>
+
+
+
+<h2 id="section-2">One small move at a time</h2>
+
+
+<p>Two questions are left before we can run an instruction: when is it safe to copy a value, and which copies can this set of wires make?</p>
+
+
+
+### Waiting for the answer to settle
+
+
+<p>Suppose the count has reached 23 and the ALU adds 1. In <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a> a carry had to pass from column to column, and each column takes a moment to react.<br />While the carry is travelling, the ALU's output is wrong: it shows 22, then 20, then 16, and only then 24.</p>
+<p>If the AC copied the output too early, the kiosk could go from 23 books to 16. Nothing about the 16 says that it is unfinished.</p>
+<p>The usual cure is a beat that every part obeys. A <dfn>clock</dfn> is a circuit whose output goes high and low, over and over, at a steady rate. Registers copy only at the instant it ticks, as <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#fig-pw-clock">the figure</a> shows.</p>
+
+
+<div id="fig-pw-clock"><SvgFigure src="sem4/csi251/book" id="fig-pw-clock">The ALU's output passes through three wrong values between two ticks. The AC takes only the value present at the tick.</SvgFigure></div>
+
+
+<p>The time from one tick to the next is a <dfn>clock cycle</dfn>. The designer makes it long enough for the slowest move to settle.<br />So at each tick every register sees finished values, and what happens in between is never saved. A 3 GHz processor ticks three billion times a second, and <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> works out what that does and does not say about speed.</p>
+
+
+
+### A door that opens for an instant
+
+
+<p>"Registers copy only at the tick" is easy to say. What can a register be made of, if it ignores its input nearly all the time and then catches it in one instant?</p>
+<p>Start with the loop of transistors from <a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a>, whose two halves hold each other in place. It keeps one bit well enough. Now put a door in front of it that opens only at the tick, and only if one more wire, called enable, is on.<br />The result is a <dfn>flip-flop</dfn>. Follow one through four ticks in <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#fig-pw-flipflop">the figure</a>.</p>
+
+
+<div id="fig-pw-flipflop"><SvgFigure src="sem4/csi251/book" id="fig-pw-flipflop">One bit of a register. The output can change only at a tick, and only at a tick where enable is on.</SvgFigure></div>
+
+
+<p>At tick 1 the input is already 1, but enable is off, so nothing is copied. At tick 2 enable is on and the output becomes 1. Then the input drops, rises and drops again, and the output takes no notice.<br />At tick 3 enable is off, so the 0 waiting at the input is ignored as well. It gets in at tick 4.</p>
+<p>Put sixteen of these side by side, sharing one tick and one enable wire, and you have a 16-bit register. Enable does here what write enable did for a memory chip: it says "take this".<br />All seven of MARIE's registers together come to 12 + 12 + 16 + 16 + 16 + 8 + 8 = 88 flip-flops. Each one needs far more transistors than a bit of main memory, which is one more reason for having few registers.</p>
+<p>You may see this kind named a D flip-flop, where D stands for data.</p>
+<p>Why must the door close again at once? Look at what the AC is joined to. Its output goes into the ALU, and the ALU's answer comes back to its input. If the door stayed open, 18 would become 19, the 19 would go round and become 20, and nobody could say where it would stop.<br />One look for each tick means one addition for each tick.</p>
+<details><summary><p>The PC can be told to add 1 to itself, so in one cycle it is both read and written. Why does nothing go wrong?</p>
+</summary><p>Until the tick, the old value stands still at the output, and the new one is worked out from it. At the tick the new one is copied, once. It then appears at the output, and a value one higher is worked out from that, but the door is closed until the next tick.</p></details>
+
+
+
+### Writing a move down
+
+
+<p>"Copy the PC into the MAR, then copy the word at that address into the IR" is a mouthful, and we are going to need dozens of these. There is a shorthand:</p>
+<table><tbody><tr><td><code>MAR&nbsp;←&nbsp;PC</code></td><td>copy the PC into the MAR</td></tr><tr><td><code>IR&nbsp;←&nbsp;M[MAR]</code></td><td>copy the memory word whose address is in the MAR into the IR</td></tr><tr><td><code>MAR&nbsp;←&nbsp;IR[11–0]</code></td><td>copy bits 11 down to 0 of the IR, its address part, into the MAR</td></tr><tr><td><code>AC&nbsp;←&nbsp;AC&nbsp;+&nbsp;MBR</code></td><td>add the MBR to the AC and keep the answer in the AC</td></tr></tbody></table>
+<p>Read each one from right to left. The arrow points at the only thing that changes. After <code>MAR&nbsp;←&nbsp;PC</code> the PC still holds its value, because a copy was taken.<br />Bits are numbered from 0 on the right, so in a 16-bit word IR[15–12] is the opcode and IR[11–0] is the address.</p>
+<p>M[ ] means "the word in memory at the address in here". So MAR is an address such as 041, and M[MAR] is what is stored there, such as 0001.</p>
+<KeyTerm title="Register transfer notation">A <dfn>microoperation</dfn> is one of the small steps an instruction is made of, such as copying one register to another. <dfn data-ix="Register transfer notation (RTN)">Register transfer notation</dfn> (RTN), also called register transfer language (RTL), is the shorthand for writing these steps, with ← meaning "receives a copy of".</KeyTerm>
+<p>In this chapter each step takes one clock cycle. Real memory often needs several, and then the processor waits before going on.</p>
+
+
+
+### Moves this machine cannot make
+
+
+<p>You can write <code>MBR&nbsp;←&nbsp;M[PC]</code> on paper, but MARIE cannot do it. The address input of memory is wired to the MAR and to nothing else, so the PC's value never reaches it. Look for the route in <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#fig-pw-datapath">the figure</a> and you will not find one.</p>
+<p>The repair is to go by a route that exists: first <code>MAR&nbsp;←&nbsp;PC</code>, then <code>MBR&nbsp;←&nbsp;M[MAR]</code>. It takes two steps, and the second must wait for the first, because it uses the MAR's new value.</p>
+<p>Now try <code>AC&nbsp;←&nbsp;AC&nbsp;+&nbsp;PC</code>. The ALU has two inputs, wired to the AC and the MBR, and there is no path from the PC. So bring the PC's value to where the ALU can see it: <code>MBR&nbsp;←&nbsp;PC</code>, then <code>AC&nbsp;←&nbsp;AC&nbsp;+&nbsp;MBR</code>.</p>
+<p>Three checks settle any transfer on this machine:</p>
+<ul>
+<li>Memory is reached only through the address in the MAR.</li>
+<li>The ALU works only on the AC and the MBR, and its answer goes to the AC.</li>
+<li>The bus carries one value in each step. <code>MAR&nbsp;←&nbsp;PC</code> and <code>OutREG&nbsp;←&nbsp;AC</code> are each fine, but not in the same step.</li>
+</ul>
+<p>One move looks as if it breaks the second rule: <code>PC&nbsp;←&nbsp;PC&nbsp;+&nbsp;1</code>. It is legal because the PC has a small counting circuit of its own, so it can step forward without the ALU or the bus. Its work is so regular that the extra circuit pays for itself.</p>
+
+<details><summary><p>Can MARIE make the transfer <code>AC&nbsp;←&nbsp;AC&nbsp;+&nbsp;InREG</code>? If not, what would you write instead?</p>
+</summary><p>No, because InREG is not wired to the ALU. Use <code>MBR&nbsp;←&nbsp;InREG</code>, then <code>AC&nbsp;←&nbsp;AC&nbsp;+&nbsp;MBR</code>. The old contents of the MBR are lost, so make sure they are no longer needed.</p></details>
+
+## Common mistakes
+
+<Callout type="mistake">PC. The counter supplies the next fetch address.</Callout>
+
+## Summary
+
+<Callout type="key">PC. The counter supplies the next fetch address. IR. Its opcode remains available after the counter advances. MAR. The address drives the selection lines. MBR. The buffer accepts the returning data.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which register points to the next instruction?"}>PC. The counter supplies the next fetch address.</CheckQuestion>
+<CheckQuestion question={"Which keeps the instruction being decoded?"}>IR. Its opcode remains available after the counter advances.</CheckQuestion>
+<CheckQuestion question={"Which register names the RAM location to read?"}>MAR. The address drives the selection lines.</CheckQuestion>
+<CheckQuestion question={"Which register receives the word from RAM?"}>MBR. The buffer accepts the returning data.</CheckQuestion>
+</CheckQuestions>

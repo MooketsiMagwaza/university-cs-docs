@@ -1,0 +1,72 @@
+---
+title: "All of it in one processor"
+description: "A 2 ns lookup misses 10% of the time with 60 ns extra. What is the mean?"
+---
+
+<LearningObjectives items={["Split an address into cache fields", "Calculate average access time", "Trace a virtual address to RAM"]} />
+
+<p>The parts of this chapter have come one at a time, each on a small machine of its own. Now see them working together in one that people had on their desks. <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/all-of-it-in-one-processor#fig-cv-pentium">the figure</a> shows a Pentium, the family that Intel began in 1993, with the sizes given in your slides.<br />Before you read on, try to say why each part is there. You have met a reason for every one.</p>
+
+
+<div id="fig-cv-pentium"><SvgFigure src="sem4/csi251/book" id="fig-cv-pentium">Two L1 caches with a TLB each, one L2, then main memory and the disk. The numbers under the caches are bits of the physical address.</SvgFigure></div>
+
+
+<p>L1 is split, so that a load does not hold up a fetch. L2 is unified, because few requests reach it and the space can go where it is needed. Both use blocks of 32 bytes. We take both as 2-way set associative, as your slides do for L1 (real 16 KB versions were 4-way), which stops two blocks from fighting over one place without many comparers.<br />And each L1 cache has its own TLB, since a fetch and a load in the same cycle both need an address translated.</p>
+<p>How does the hardware remember which block was used least recently? With two ways it is easy. One bit in each set says which of the two was used last, and the other one is the victim. With four or more ways a whole order would have to be kept, and many processors settle for a rough version of it.</p>
+
+
+
+### One address through the Pentium
+
+
+<p>Addresses have 32 bits and pages are normally 4 KB. Take the 16 KB data cache and the 512 KB L2, and work out the formats as before:</p>
+<table><tbody><tr><td>offset, in both</td><td>32 = 2<sup>5</sup>, so 5 bits</td></tr><tr><td>L1 sets</td><td>2<sup>14</sup> ÷ 2<sup>5</sup> = 512 blocks, 512 ÷ 2 = 256 = 2<sup>8</sup>, so 8 bits</td></tr><tr><td>L1 tag</td><td>32 − 8 − 5 = 19 bits</td></tr><tr><td>L2 sets</td><td>2<sup>19</sup> ÷ 2<sup>5</sup> = 16 384 blocks, 16 384 ÷ 2 = 8192 = 2<sup>13</sup>, so 13 bits</td></tr><tr><td>L2 tag</td><td>32 − 13 − 5 = 14 bits</td></tr></tbody></table>
+<p>The TLB for data has 64 entries and is 4-way. Ours was fully associative, but this one is divided into sets like any other cache. What it looks up is a page number, 20 bits long, and there is no offset to cut off first:</p>
+<table><tbody><tr><td>TLB sets</td><td>64 ÷ 4 = 16 = 2<sup>4</sup>, so 4 bits</td></tr><tr><td>TLB tag</td><td>20 − 4 = 16 bits</td></tr><tr><td>memory it covers</td><td>64 pages × 4 KB = 256 KB</td></tr></tbody></table>
+<p>So a program that stays within 256 KB can go for a long time without reading a page table. Now follow the address from the two-level table, <code>0x080494C8</code>. The TLB cuts the page number, and the caches cut the physical address that comes out:</p>
+<table><tbody><tr><td>page <code>0x08049</code></td><td>the last hex digit is the TLB set, 9, and the tag is <code>0x0804</code></td></tr><tr><td>TLB hit</td><td>frame <code>0x0012F</code>, so the physical address is <code>0x0012F4C8</code></td></tr><tr><td>in L1</td><td>tag 151, set 166, offset 8</td></tr><tr><td>in L2, if L1 misses</td><td>tag 4, set 6054, offset 8</td></tr></tbody></table>
+<p>The same address was cut in three different ways, by three pieces of hardware that know nothing about each other. Each only asks how many sets <em>it</em> has.</p>
+<p>The Pentium can also use segments. An operating system may choose segments, pages, both or neither, and most have chosen pages and made the segments so large that they hardly matter. For big areas it can use pages of 4 MB, where one TLB entry covers as much as 1024 ordinary ones.</p>
+
+
+
+
+
+<h2 id="section-1">One address, all the way down</h2>
+
+
+<div id="ex-cv-long">A byte-addressable computer has 24-bit virtual addresses, 1 MB of physical memory and 4 KB pages. Its cache is 4-way set associative and holds 64 KB of data in 32-byte blocks. A program reads virtual address <code>0x2B4D6C</code>, and the page table says that page <code>0x2B4</code> is in frame <code>0x7E</code>. (a) Find the physical address. (b) Give the cache's address format, and the set and tag for this address. (c) The set holds tags 12, 31, 40 and 7, with valid bits 1, 0, 1 and 1. Hit or miss? (d) The cache takes 2 ns and is checked first, 95% of requests hit, and a miss costs 70 ns more. Find the effective access time. (e) How much is added if one access in a million has a page fault of 6 ms?</div>
+<p>Translate first. Pages of 4 KB = 2<sup>12</sup> bytes make 12 offset bits, which are the last three hex digits. Keep <code>D6C</code> and replace <code>2B4</code> by the frame. The physical address is <code>0x7ED6C</code>, 20 bits long, as 1 MB = 2<sup>20</sup> requires.</p>
+<p>The cache sees only that physical address, and cuts it in its own way:</p>
+<table><tbody><tr><td>offset</td><td>32 = 2<sup>5</sup>, so 5 bits</td></tr><tr><td>slots</td><td>2<sup>16</sup> ÷ 2<sup>5</sup> = 2<sup>11</sup> = 2048</td></tr><tr><td>sets</td><td>2048 ÷ 4 = 512 = 2<sup>9</sup>, so 9 bits</td></tr><tr><td>tag</td><td>20 − 9 − 5 = 6 bits</td></tr><tr><td><code>0x7ED6C</code></td><td>0111 11 | 10 1101 011 | 0 1100</td></tr><tr><td>result</td><td>tag 31, set 363, offset 12</td></tr></tbody></table>
+<p>For (c), one of the four tags is 31, but its valid bit is 0, so whatever is in that slot cannot be trusted. It is a miss. The new block can use that slot, so nothing is thrown out.</p>
+<table><tbody><tr><td>(d) EAT</td><td>2 + 0.05 × 70 = 5.5 ns</td></tr><tr><td>(e) faults add</td><td>6 000 000 ns ÷ 1 000 000 = 6 ns, making 11.5 ns</td></tr></tbody></table>
+<p>A fault in every million accesses costs more than all the cache misses together.</p>
+
+## Common mistakes
+
+<Callout type="mistake">8 ns. Two plus one tenth of sixty gives eight.</Callout>
+
+## Summary
+
+<Callout type="key"><ul>
+<li>Locality lets a small fast memory serve most requests. In an address, the offset picks the place in the block, the index picks the slot or set, and the tag proves which block is there. The valid bit says whether it is real.</li>
+<li>Direct mapping gives a block one place, set associative a few, fully associative any. More ways mean fewer conflicts, more comparing and a longer tag.</li>
+<li>The optimal policy drops the block needed furthest in the future. LRU and FIFO guess from the past, and of the two only LRU cares about hits. LRU fails on a loop slightly longer than the cache.</li>
+<li>For a program, count the blocks it touches. A block with a slot to itself misses once, and blocks that share a slot miss on every pass. Walk through a table in the order in which it is stored.</li>
+<li>Write-through keeps memory up to date. Write-back saves trips and needs a dirty bit. On a write miss, write-allocate brings the block in first and no-write-allocate goes straight to memory.</li>
+<li>Effective access time averages hits and misses. Say whether your miss time includes checking the cache. L1 is split so that a fetch and a load can go side by side, and L2 is usually unified.</li>
+<li>In virtual memory the page table translates page to frame, the TLB remembers recent ones, and the operating system handles page faults. Having a page table of its own, with access rights in each line, keeps a program out of the others' memory.</li>
+<li>One access asks two questions in turn: which frame (TLB, then page table), and is the block in the cache (tag)?</li>
+<li>Pages are all one size and waste space inside the last one. Segments fit exactly and leave holes outside.</li>
+</ul>
+<p><a href="/docs/sem4/csi251/09-input-output-and-storage">Chapter 9</a> looks at what the disk is doing in those 10 ms, and how the processor avoids waiting for it.</p></Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"A 2 ns lookup misses 10% of the time with 60 ns extra. What is the mean?"}>8 ns. Two plus one tenth of sixty gives eight.</CheckQuestion>
+<CheckQuestion question={"How long does one miss take in that system?"}>62 ns. That request pays both delays in full.</CheckQuestion>
+<CheckQuestion question={"What records a recently used page translation?"}>TLB. It caches the virtual to physical mapping.</CheckQuestion>
+<CheckQuestion question={"What happens when a valid requested page is absent from RAM?"}>Page fault. The operating system must make the page resident.</CheckQuestion>
+</CheckQuestions>

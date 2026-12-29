@@ -1,0 +1,265 @@
+---
+title: "A few registers in front of every device"
+description: "Which register tells the CPU whether a key is ready?"
+---
+
+<LearningObjectives items={["Compare polling with DMA", "Estimate disk delay", "Explain how parity protects a stripe"]} />
+
+<p>Every morning the kiosk loads a list of 500 reserved books from its drive. Each entry is 8 bytes, so the list is 4000 bytes, and the drive needs 10 milliseconds to deliver it.<br />To you that is nothing. A processor with a 1 GHz clock ticks ten million times while it waits.</p>
+<p>Who should carry the list from the drive to memory? When two parts want the bus at once, who goes first? Why is a drive so slow, and what happens to the list on the day it breaks?</p>
+<p><a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> gave you two ways to notice a device, polling and interrupts, and promised numbers on when each is worth it. You will have them shortly. First, how does a program talk to a drive at all?</p>
+
+
+<p>A drive has motors, magnets and a timetable of its own. The program should not need to know about any of that, so an I/O controller stands between them. To the program, the controller looks like three registers.</p>
+<p>The <dfn>data register</dfn> holds the word that has just arrived, or the one about to leave. The <dfn data-ix="Status register (of a device)">status register</dfn> says how things stand: ready, busy or error. The program writes its orders, such as "read", into the <dfn>control register</dfn>.<br />MARIE's InREG is a data register of this kind, with the checking hidden inside <code>Input</code>.</p>
+
+<p>How does an instruction name a register that is not inside the processor? It must put some address on the bus that the controller will recognise. One way is to give up a few memory addresses.<br />Suppose MARIE had no <code>Input</code>, and we decide that FF0 reaches the drive's status register and FF1 its data register:</p>
+<pre><code>{"Wait,  Load FF0         / status: 1 when a word is ready\n       Skipcond 800     / AC > 0? then skip the jump\n       Jump Wait\n       Load FF1         / take the word"}</code></pre>
+<p>The processor sends out FF0 as it would any address, and the controller answers where memory would have. Reading FF1 also sets the status back to 0, ready for the next word.<br />This is <dfn>memory-mapped I/O</dfn>, because the registers appear on the map of memory addresses. Every instruction that can reach memory can now reach the device. The price is that FF0 and FF1 can no longer be used for real memory.</p>
+<p>The other way keeps devices off that map and gives them numbers of their own, called ports. The 8086 has special instructions for it, <code>in</code> and <code>out</code>. This loop waits for a key on an older PC, where port 60h is the keyboard's data register and port 64h its status:</p>
+<pre><code>{"Again: in  al, 64h      ; read the status\n       and al, 1        ; keep only bit 0, \"a byte is waiting\"\n       je  Again        ; it was 0, so ask again\n       in  al, 60h      ; take the byte"}</code></pre>
+<p><code>and</code> sets the zero flag too, so <code>je</code> jumps when bit 0 was 0.</p>
+<p>This is <dfn data-ix="Isolated I/O (port-mapped I/O)">isolated I/O</dfn>, also called port-mapped or instruction-based I/O. Port 60h and memory location 60h are different places, and a control line on the bus says which is meant. All of memory stays free, but the processor needs extra instructions.</p>
+<p>Either way, the answer must come from the device every time. If FF0 were cached like ordinary memory, the first look would bring in a 0, and every later look would find the same old 0 in the cache. So device addresses are marked "do not cache".</p>
+
+
+
+<h2 id="section-1">Four ways to fetch a list</h2>
+
+
+<p>Leave MARIE for a faster machine: a 1 GHz processor, so one cycle lasts 1 nanosecond, with words of 4 bytes. The morning list is 1000 words.<br />The kiosk's old drive sends one word every 10 microseconds. That is 400 kB/s, where k is 1000, as it always is for rates.</p>
+<table><tbody><tr><td>between two words</td><td>10 µs = 10 000 cycles</td></tr><tr><td>the whole list</td><td>1000 × 10 000 = 10 million cycles</td></tr></tbody></table>
+<p>Those ten million cycles will pass whatever we do, because the drive sets the pace. The question is how many of them the processor has left for other work. <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#fig-io-methods">the figure</a> shows three answers. Take one row at a time.</p>
+
+
+<div id="fig-io-methods"><SvgFigure src="sem4/csi251/book" id="fig-io-methods">The same list arriving at the same speed. Only the processor's share of the work changes.</SvgFigure></div>
+
+
+
+
+
+### The processor does all of it
+
+
+<p>In the loops you have just read, the processor asks until the status says "ready", copies the word itself, and asks again.<br />Exam papers call this <dfn>programmed I/O</dfn>, because a program does the whole transfer. It is the polling and busy waiting of <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a>, plus the copying.</p>
+<p>One look at the status takes about 20 cycles here, so the processor asks 500 times for each word and hears "not yet" 499 times. It is busy for all ten million cycles: 100% of the processor, for the sake of 1000 copies.<br />Still, it is cheap and easy to write. That suits a small machine with one job, such as a washing machine or an alarm that reads one sensor.</p>
+
+
+
+### Called for every word
+
+
+<p>So let the drive call. In <dfn>interrupt-driven I/O</dfn>, the processor starts the read and goes back to other work. The controller interrupts when a word has arrived, and the handler copies it into memory.<br />Say that one interrupt costs 500 cycles altogether: saving, finding the handler, copying the word, restoring and returning.</p>
+<table><tbody><tr><td>cycles spent</td><td>1000 words × 500 = 500 000</td></tr><tr><td>share of the processor</td><td>500 000 ÷ 10 000 000 = 5%</td></tr></tbody></table>
+<p>The other 95% is free for other programs. The price is the interrupt hardware, and handlers that are harder to write correctly.</p>
+
+
+
+### Twenty devices, one wire
+
+
+<p>What is that hardware? <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> gave the scanner a wire to the processor. A real machine has twenty or more devices and a processor with one or two such wires, so somebody has to stand in between.</p>
+<p>That is the <dfn>interrupt controller</dfn>. Every device has a wire to it. It remembers who has asked, chooses the most urgent, and passes on one request with the number of the device.<br />The processor uses that number to pick the line in the vector table.</p>
+<p>Does the order matter much? Say the drive's handler starts at cycle 0 and takes its 500 cycles. The keyboard asks at 100 and the network card at 200, and the network card is the most urgent of the three. Compare the two rows of <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#fig-io-urgent">the figure</a>.</p>
+
+
+<div id="fig-io-urgent"><SvgFigure src="sem4/csi251/book" id="fig-io-urgent">The same three requests. Nothing is finished sooner overall, but the one that could not wait did not have to.</SvgFigure></div>
+
+
+<p>If nothing may interrupt a handler, the network card waits 300 cycles, until 500. If urgent requests may break in, it starts at 200, and the drive's handler is finished off afterwards.<br />The keyboard starts at 1000 either way, so it lost nothing. The drive paid: its handler ends at 1000, and not at 500. Priorities do not create time. They choose who waits.</p>
+<p>The price is that two handlers are now half done at once. Each needs its own saved registers and its own way back, which is the pile from <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a>, the stack of <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a>.</p>
+
+
+
+### A faster drive makes it worse
+
+
+<p>The library replaces the drive with one a hundred times as fast. A word now arrives every 100 cycles, and the whole list takes 100 000. But 1000 interrupts still need 500 000 cycles.<br />It cannot be done. While the processor deals with the first word, four more arrive and overwrite one another.</p>
+<p>Programmed I/O, the wasteful method, does manage it: a look of 20 cycles and a copy fit easily into 100.<br />That is the number <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> promised. Being called costs a fixed amount each time, here 500 cycles. If events are much further apart than that, let the device call. If they come closer together, calling would take more time than there is, and asking wins.<br />Network drivers in Linux use both: interrupts while the network is quiet, and polling when traffic is heavy.</p>
+
+
+
+### Giving the copying to somebody else
+
+
+<p>All the processor does with each word is pick it up in one place, put it down in another and add 1 to an address. No decision is needed, so no processor is needed either.<br />Build a small circuit that can do only that, and let the processor give it three facts: where in memory the list should go, how many words there are, and which way to copy. The circuit then counts the words in by itself, and interrupts once, when the last one is in place.</p>
+<KeyTerm title="Direct memory access"><dfn data-ix="Direct memory access (DMA)">Direct memory access</dfn> (DMA) is a method in which a separate controller moves a block of data between a device and main memory. The processor sets up the transfer and is interrupted once, when the whole block is done.</KeyTerm>
+<p>The controller needs very little to do this. Its three facts sit in three registers: an address, a count and a direction. Follow the morning list, 1000 words that should go to address 2000, in <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#fig-io-dma">the figure</a>.</p>
+
+
+<div id="fig-io-dma"><SvgFigure src="sem4/csi251/book" id="fig-io-dma">What the controller knows at three moments. The processor appears only in the first and the last.</SvgFigure></div>
+
+
+<p>For each word the controller does the same few things. It waits until the drive says "ready", asks for the bus, puts out the address and lets the word cross. Then it adds 4 to the address, because a word is 4 bytes, and takes 1 from the count.<br />Those are the jobs the processor was doing, and an adder and a counter are enough for them.</p>
+<p>After word 2 the registers hold 2008 and 998. After word 1000 they hold 6000 and 0, and 0 is the signal to interrupt. Notice that the address always points at the place for the <em>next</em> word, so the last word went to 5996.</p>
+<p>One thing can go wrong here that could not go wrong before. The address in the register is a physical one, from after the translation of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a>. Suppose the operating system moves that page out to disk halfway through and gives the frame to another program. The controller knows nothing of it, and goes on writing into somebody else's memory.<br />So such a page is pinned: it must stay in its frame until the count reaches 0.</p>
+<details><summary><p>A list goes to address 8000, in 250 words of 4 bytes. What do the two registers hold after 100 words? And why is there one interrupt, not 250?</p>
+</summary><p>The address is 8000 + 100 × 4 = 8400, and the count is 250 − 100 = 150. The controller can add and count without help, so the program is needed only when there is something to decide, and that is at the end.</p></details>
+<p>It is "direct" because the words do not pass through a processor register on the way. The processor still takes part at both ends. Say the setup costs 1000 cycles and the final interrupt 500:</p>
+<table><tbody><tr><td>cycles spent</td><td>1000 + 500 = 1500, for any number of words</td></tr><tr><td>old drive</td><td>1500 ÷ 10 000 000 = 0.015%</td></tr><tr><td>fast drive</td><td>1500 ÷ 100 000 = 1.5%</td></tr></tbody></table>
+<p>The fast drive, which interrupts could not follow, now costs 1.5%. DMA suits anything that comes in blocks, such as drives, network cards and cameras. For a single key press it would be silly: 1500 cycles of arranging to move one byte.</p>
+<p>One duty comes with it. DMA changes main memory behind the processor's back, so the cache may still hold the old contents. The machine has to throw those copies away or update them.</p>
+
+
+
+### Handing over the whole job
+
+
+<p>A large library system does not read one list. It reads 100 of them, scattered over several drives, and with DMA the processor must set up each one and be interrupted after each one. That is 100 × 1500 = 150 000 cycles.</p>
+<p>So make the helper a little cleverer. Give it a processor of its own, an <dfn data-ix="I/O processor (IOP)">I/O processor</dfn>, which can read a list of commands from memory: "read this block to here, then that one to there, and if there is an error, try again".<br />The main processor writes the list, says "go", and hears nothing until all of it is done.</p>
+<p>This is <dfn>channel I/O</dfn>. IBM had it on the 709 in 1958, and its large machines still work this way. With 20 cycles to write each command, and 1500 as before to start and finish, 100 lists cost 100 × 20 + 1500 = 3500 cycles.</p>
+<p>A DMA controller is told one copy at a time. A channel runs a small program, so it can serve many devices and deal with ordinary errors alone. It costs a whole extra processor, and that only pays in large systems.</p>
+<p>Each entry here gives the processor's cycles, and the share of its time while the data arrives:</p>
+<table>
+<thead><tr><th>Method</th><th>One list, old drive<br />10 000 000 cycles</th><th>One list, fast drive<br />100 000 cycles</th><th>100 lists, fast drive<br />10 000 000 cycles</th></tr></thead>
+<tbody>
+<tr><td>Programmed</td><td>10 000 000 (100%)</td><td>100 000 (100%)</td><td>10 000 000 (100%)</td></tr>
+<tr><td>Interrupt-driven</td><td>500 000 (5%)</td><td>cannot keep up</td><td>cannot keep up</td></tr>
+<tr><td>DMA</td><td>1500 (0.015%)</td><td>1500 (1.5%)</td><td>150 000 (1.5%)</td></tr>
+<tr><td>Channel</td><td>1520 (0.015%)</td><td>1520 (1.5%)</td><td>3500 (0.035%)</td></tr>
+</tbody>
+</table>
+<p>From row to row the processor hands over more. It waits and copies, then only copies, then starts and finishes each block, then starts and finishes the whole job.<br />For one list a channel saves nothing, 1520 cycles against 1500. It pays when there are many.</p>
+
+
+
+### Devices that mutter and devices that shout
+
+
+<p>Which method suits a device depends mostly on how it talks. A keyboard, a mouse or a barcode scanner gives one small item at a time, at moments nobody can foresee. These are <dfn data-ix="Character device">character devices</dfn>, and interrupts suit them.<br />A disk or a tape has nothing to say for a while and then delivers hundreds or thousands of bytes together. These are <dfn data-ix="Block device">block devices</dfn>, and they need DMA or a channel.</p>
+<p>A channel has to deal with both kinds, and the difference shows. Suppose the library system has 100 terminals, each sending 10 bytes a second. Together they send 1000 bytes a second, which is almost nothing.<br />One channel can serve them all by taking a byte from each in turn. Mixing many slow streams into one like this is called multiplexing, and the channel is a <dfn>multiplexor channel</dfn>.</p>
+<p>A disk that sends 200 MB/s cannot share like that. Once its block starts to arrive, it needs the whole channel until the block is complete. A <dfn>selector channel</dfn> therefore picks one fast device, stays with it for the block, and only then selects another.</p>
+
+
+
+
+
+
+
+
+
+<h2 id="section-2">Two want the bus</h2>
+
+
+<p>The DMA controller puts addresses on the bus, and so does the processor. If both do it at the same moment, the address lines carry a mixture of the two, and memory answers a question that nobody asked.<br />A part that may start a transfer on the bus is a <dfn>bus master</dfn>. Deciding which master goes next, when more than one wants the bus, is <dfn>bus arbitration</dfn>.</p>
+<p>Between the processor and a drive, the drive usually wins. Its next word is already on the way and would overwrite the one still waiting, while the processor loses nothing but time. Often it does not notice, because it is working from its cache.<br />When the DMA controller slips in one transfer at a time between the processor's own, it is called <dfn>cycle stealing</dfn>.</p>
+<p>The winner keeps the bus for one <dfn>bus transaction</dfn>: it sends an address, the data moves, and the bus is free again. There are four kinds, because data can go either way, and the other end can be memory or a device: memory read, memory write, I/O read and I/O write.<br />A device controller uses the bus but is not part of it. The bus is only the shared wires: address, data and control lines, and usually power lines too, so that a card plugged into it needs no supply of its own.</p>
+
+
+
+### Pass it along, or ask a judge
+
+
+<p>Now take three devices that can all be masters: the drive, a network card and a camera. The network card and the camera raise their hands together. <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#fig-io-arbiter">the figure</a> shows two ways to choose.</p>
+
+
+<div id="fig-io-arbiter"><SvgFigure src="sem4/csi251/book" id="fig-io-arbiter">The same two requests. On the left, position on the wire decides. On the right, the arbiter decides by any rule it was built with.</SvgFigure></div>
+
+
+<p>On the left, all requests share one wire, so the arbiter, the circuit that gives permission, only knows that <em>somebody</em> wants the bus. It sends out a grant signal, which reaches the drive first. The drive did not ask, so it passes the grant on. The network card did ask, so it keeps the grant, and the camera never sees it.<br />This is a <dfn data-ix="Daisy chain arbitration">daisy chain</dfn>, named after a string of flowers.</p>
+<p>The same few wires serve any number of devices, so it is cheap and easy to extend. But the nearest device always wins: position on the chain is priority, highest first.<br />If the drive and the network card are busy enough, the camera may wait for ever, which is called <dfn>starvation</dfn>. The grant also takes time to pass through every device, and one broken device cuts off all those behind it.</p>
+<p>On the right, each device has its own request wire and its own grant wire. The arbiter sees exactly who is asking. Here it takes turns: the network card had the bus last, so the camera gets it now. This is <dfn data-ix="Centralised arbitration">centralised arbitration</dfn>, also called centralised parallel.<br />It can be fair, or follow any other rule. The price is more wires for each device, and the whole bus depends on one circuit.</p>
+
+
+
+### No judge at all
+
+
+<p>The devices can also settle it among themselves, which is <dfn data-ix="Distributed arbitration">distributed arbitration</dfn>. One version is self-selection, also called self-detection. Each device has a number and a wire to match, and raises its wire when it wants the bus.<br />Each looks at all the wires and gives way if a higher number than its own is asking, so a low number may starve. Older SCSI drives on a shared cable choose in this way.</p>
+<p>In the other version nobody asks first. If two devices start together, both notice that the signals are garbled. They stop, wait for a random time and try again. This is collision detection, used by the first Ethernet networks.<br />It works well while traffic is light. When everyone is talking, much of the time goes on collisions.</p>
+
+
+
+
+
+<h2 id="section-3">When is the value on the wires?</h2>
+
+
+<p>The drive has won the bus and wants to read or write memory. How does the receiver know the moment at which the data lines show a real value, and not the remains of the last one? Either both sides follow a clock, or they tell each other.</p>
+<p>Read our old friend, the 18 in location 40, in each of these ways. Memory needs 16 ns to find it. <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#fig-io-timing">the figure</a> is a <dfn>timing diagram</dfn> of both: time runs to the right, and each row is one wire or group of wires.</p>
+<p>In the upper half the bus has a clock line, ticking every 10 ns. On a <dfn>synchronous bus</dfn> everything happens at a tick. The address goes out at 0, and memory takes it at the tick at 10.<br />Memory has the 18 at 26, but the next tick is at 30, so the 18 waits until then. The receiver takes the 18 at the tick at 40.</p>
+<p>No one says "I am ready". Both sides were built knowing that the word appears on the third tick after the address. That makes the circuits simple and quick, but the timetable has to suit the slowest device.</p>
+
+
+<div id="fig-io-timing"><SvgFigure src="sem4/csi251/book" id="fig-io-timing">The same read twice. Above, things happen only at ticks. Below, each side moves as soon as it has seen the other.</SvgFigure></div>
+
+
+<p>The bus in the lower half has no clock. On an <dfn>asynchronous bus</dfn> the two sides signal to each other on two extra wires, request and acknowledge, in a fixed exchange called a <dfn>handshake</dfn>. Let each signal take 2 ns to cross, and match the numbers to the figure:</p>
+<table><tbody><tr><td>1, at 0 ns</td><td>"here is an address, please read": request goes up</td></tr><tr><td>2, at 18 ns</td><td>"here is your 18": acknowledge goes up, 2 + 16 ns later</td></tr><tr><td>3, at 20 ns</td><td>"I have it": the receiver takes the 18 and drops request</td></tr><tr><td>4, at 22 ns</td><td>"then I am done": acknowledge drops, and at 24 the bus is free</td></tr></tbody></table>
+<p>Nothing waited for a tick, so slow and fast devices can share this bus, and each takes as long as it needs. The price is four signals across the bus for every transfer, one after another.<br />The handshake wins here because 16 ns fits a 10 ns clock badly. On a short bus with well-matched parts the clock wins, because nothing has to be signalled back.</p>
+
+
+
+### The same conversation for a write
+
+
+<p>Now the kiosk has made the 18 into a 19 and wants to put it back. The sender has something to give this time, so it puts the data out together with the address, and a control wire says "write". Everything else is as before, as <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#fig-io-write">the figure</a> shows.</p>
+
+
+<div id="fig-io-write"><SvgFigure src="sem4/csi251/book" id="fig-io-write">Writing 19 to location 40. The data is there from the start, and it stays until memory has confirmed that it is stored.</SvgFigure></div>
+
+
+<table><tbody><tr><td>1, at 0 ns</td><td>"here is an address and a 19, please write": request goes up</td></tr><tr><td>2, at 18 ns</td><td>"I have stored it": acknowledge goes up, 2 + 16 ns later</td></tr><tr><td>3, at 20 ns</td><td>"good": the sender clears its wires and drops request</td></tr><tr><td>4, at 22 ns</td><td>"then I am done": acknowledge drops, and at 24 the bus is free</td></tr></tbody></table>
+<p>Compare the two and one rule covers both: whoever supplies the data holds it steady until the other side has said "I have it". In a read that is memory, and in a write it is the sender.</p>
+<p>There is a weak spot. If a cable has come loose, the acknowledge never comes, and the sender would wait for ever. So a real controller also counts the time. After a while it gives up and reports an error in its status register.</p>
+
+
+
+### When the same tick arrives twice
+
+
+<p>A synchronous bus assumes that everybody hears the tick at the same moment. But a tick is a signal on a wire, and it covers about 20 cm in a nanosecond. <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#fig-io-skew">the figure</a> shows a device 1 m from the clock.</p>
+
+
+<div id="fig-io-skew"><SvgFigure src="sem4/csi251/book" id="fig-io-skew">The far device starts 5 ns late, and its word needs another 5 ns to come back. The whole 10 ns cycle is gone.</SvgFigure></div>
+
+
+<KeyTerm title="Clock skew"><dfn>Clock skew</dfn> is the difference between the times at which the same clock tick reaches two parts of a machine. A part far from the clock sees the tick late, so it also answers late.</KeyTerm>
+<p>Suppose the receiver, beside the clock, needs the word to be steady for 2 ns before it copies it. Then the cycle must be long enough for three things:</p>
+<table><tbody><tr><td>1 m away</td><td>5 ns skew + 5 ns for the word to return + 2 ns steady = 12 ns</td></tr><tr><td>20 cm away</td><td>1 + 1 + 2 = 4 ns</td></tr></tbody></table>
+<p>At 1 m, the 10 ns clock would copy the lines too early. So a synchronous bus can be long or it can be fast, but not both. It is used over short distances, as between a processor and its memory.<br />An asynchronous bus has no shared tick, so it has no clock skew. A longer wire only makes each signal of the handshake take longer.</p>
+
+
+
+### One address, many words
+
+
+<p>How much could a bus carry at best? Three properties decide. Its <dfn data-ix="Bus width">width</dfn> is the number of data lines: 32 lines carry 4 bytes at once. Its length, as you have just seen, limits the clock. And from the width and the clock follows its <strong>bandwidth</strong>, the amount of data it can carry in a second.</p>
+<table><tbody><tr><td>ticks in a second</td><td>1 ÷ 10 ns = 100 million</td></tr><tr><td>peak bandwidth</td><td>4 bytes × 100 million = 400 MB/s</td></tr></tbody></table>
+<p>That is the peak, with a word on the wires at every single tick. No bus keeps it up, because a word has to be asked for first.<br />Count everything that a DMA controller pays to write one word: 1 cycle to win the bus, 1 for the address, 2 while memory gets ready and 1 for the word. That is 5 cycles, or 50 ns, for 4 bytes.</p>
+<p>Only the last cycle moved any data. The list's words go into neighbouring locations, so why repeat the rest?<br />In a <dfn>block transfer</dfn>, or burst, the controller collects several words first. It wins the bus once, sends one address, and then sends a word in every cycle. Memory banks like those of <a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a> can keep up with that.</p>
+<table><tbody><tr><td>8 words, one at a time</td><td>8 × 5 = 40 cycles = 400 ns</td></tr><tr><td>8 words as one block</td><td>1 + 1 + 2 + 8 = 12 cycles = 120 ns</td></tr><tr><td>data rate for 32 bytes</td><td>80 MB/s, against 267 MB/s</td></tr></tbody></table>
+<p>Block transfers save time because the asking, the address and the first wait are paid once and shared by all the words. The bus now reaches two thirds of its peak, where single words reached one fifth.<br />DMA needs this, because its data still has to cross the bus. Our fast drive delivers 8 words in 800 ns, so it takes the bus for 400 ÷ 800 = 50% of the time word by word, and for 15% in blocks. But a block cannot be as long as you like, because everyone else waits until it ends.</p>
+
+
+
+### One machine, both kinds of bus
+
+
+<p>So which should a computer have, a clock or a handshake? Put memory and a keyboard on the same wires and there is no good answer. If the bus is long enough to reach the keyboard, its clock is too slow for memory. If it is fast enough for memory, the keyboard must sit a few centimetres from the processor.</p>
+<p><a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a> showed the way out that most machines take: a memory bus, an I/O bus, and a bridge between them. Now you can see why the two are so different. The memory bus is short and has a clock. The I/O bus is long, and every device on it answers in its own time, by handshake.<br /><a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-few-registers-in-front-of-every-device#fig-io-twobuses">the figure</a> adds what the bridge does with the words on their way.</p>
+
+
+<div id="fig-io-twobuses"><SvgFigure src="sem4/csi251/book" id="fig-io-twobuses">The bridge fills one word at a time from below, and empties itself upwards in one block.</SvgFigure></div>
+
+
+<p>Follow 8 words from the fast drive, which delivers one every 100 ns. Each crosses the I/O bus with a handshake of 24 ns and waits in the bridge. When all 8 are there, the bridge wins the memory bus once and sends them as one block:</p>
+<table><tbody><tr><td>I/O bus</td><td>8 × 24 = 192 ns in every 800, busy 24% of the time</td></tr><tr><td>memory bus</td><td>120 ns in every 800, busy 15% of the time</td></tr></tbody></table>
+<p>For the other 85% the processor has memory to itself. And two buses can be used at the same moment: while the drive is still handing its words to the bridge, the processor goes on fetching instructions above.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Status. The ready bit describes device state.</Callout>
+
+## Summary
+
+<Callout type="key">Status. The ready bit describes device state. Data. It holds the payload. Polling. The CPU repeats a test. Interrupt-driven I/O. The controller requests service when ready.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which register tells the CPU whether a key is ready?"}>Status. The ready bit describes device state.</CheckQuestion>
+<CheckQuestion question={"Which register supplies the character itself?"}>Data. It holds the payload.</CheckQuestion>
+<CheckQuestion question={"Which approach keeps asking whether a drive is ready?"}>Polling. The CPU repeats a test.</CheckQuestion>
+<CheckQuestion question={"Which lets the drive signal completion?"}>Interrupt-driven I/O. The controller requests service when ready.</CheckQuestion>
+</CheckQuestions>

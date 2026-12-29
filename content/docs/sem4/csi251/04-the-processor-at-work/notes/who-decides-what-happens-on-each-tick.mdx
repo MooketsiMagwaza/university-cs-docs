@@ -1,0 +1,136 @@
+---
+title: "Who decides what happens on each tick"
+description: "What changes when Load reads 7 into the accumulator?"
+---
+
+<LearningObjectives items={["Trace a fetch through the registers", "Explain how control signals sequence a sum", "Resume a program after an interrupt"]} />
+
+<p>We have been saying "step 5 brings in the 1", as if the registers knew the list. They do not. They are all wired to the same bus, so something must tell the right one to send and the right one to take.<br />That is the control unit from <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a>. What does it really send out?</p>
+
+
+
+### A transfer is a handful of wires switched on
+
+
+<p>The parts on MARIE's bus are numbered 0 to 7, and you saw the numbers in <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/the-program-as-the-machine-sees-it#fig-pw-datapath">the figure</a>: memory 0, MAR 1, PC 2, MBR 3, AC 4, InREG 5, OutREG 6, IR 7. Three bits can name any of them.</p>
+<p>So the control unit uses three wires, P<sub>2</sub> P<sub>1</sub> P<sub>0</sub>, to name the part that sends, and three more, P<sub>5</sub> P<sub>4</sub> P<sub>3</sub>, to name the part that takes. Two wires, A<sub>1</sub> A<sub>0</sub>, tell the ALU what to do: 00 nothing, 01 add, 10 subtract, 11 clear the AC. So A<sub>0</sub> alone adds, and A<sub>1</sub> alone subtracts.<br />Wires that carry orders like these, and not data, carry <dfn data-ix="Control signal">control signals</dfn>.</p>
+<p>It must also know how far through the instruction it has got. A small counter does that, going up by one at each tick: T<sub>0</sub>, T<sub>1</sub>, T<sub>2</sub> and so on. If we start it when the fetch is over, the rest of <code>Add&nbsp;041</code> looks like this:</p>
+<table>
+<thead><tr><th>Count</th><th>Transfer</th><th>Sender<br />P<sub>2</sub> P<sub>1</sub> P<sub>0</sub></th><th>Taker<br />P<sub>5</sub> P<sub>4</sub> P<sub>3</sub></th><th>ALU<br />A<sub>1</sub> A<sub>0</sub></th></tr></thead>
+<tbody>
+<tr><td>T<sub>0</sub></td><td><code>MAR ← IR[11–0]</code></td><td>111 (IR)</td><td>001 (MAR)</td><td>00</td></tr>
+<tr><td>T<sub>1</sub></td><td><code>MBR ← M[MAR]</code></td><td>000 (memory)</td><td>011 (MBR)</td><td>00</td></tr>
+<tr><td>T<sub>2</sub></td><td><code>AC ← AC + MBR</code></td><td>011 (MBR)</td><td>100 (AC)</td><td>01</td></tr>
+<tr><td>T<sub>3</sub></td><td colspan="4">the signal C<sub>r</sub> resets the counter, ready for the next instruction</td></tr>
+</tbody>
+</table>
+<p>Follow the second row. Memory is number 0, so all three sender wires are off. The MBR is number 3, or 011, so P<sub>4</sub> and P<sub>3</sub> are on and P<sub>5</sub> is off. A few gates beside the MBR watch for exactly that pattern, and their output is the enable wire of its sixteen flip-flops.<br />For <code>Subt</code> only the last column of the third row would differ: 10 in place of 01.</p>
+<p>T<sub>3</sub> moves nothing. Drawings give it a column of its own, but a real design can reset the counter as T<sub>2</sub> ends, so we do not count it, and <code>Add</code> still takes six ticks.<br />The three steps of the fetch need signals too, including one that tells the PC to add 1. They are the same for every instruction, so the table leaves them out.</p>
+<p>If your slides print P<sub>0</sub> P<sub>2</sub> for the second row, that is a slip. By the slides' own numbering the MBR is 011, which needs P<sub>4</sub> and P<sub>3</sub>.</p>
+<p>Something else about that second row looks wrong. 000 names memory as the sender, but a machine that is sending nothing at all has those three wires off as well. How does memory know that it is wanted?<br />By two more wires, "read" and "write", the same ones that crossed the bus in <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a>. The P wires only matter in a tick when something is being moved. The table leaves read and write out, as most slides do.</p>
+<details><summary><p>Which of the six P wires are on for <code>MAR&nbsp;←&nbsp;PC</code>?</p>
+</summary>The PC sends, and it is number 2, so P<sub>2</sub> P<sub>1</sub> P<sub>0</sub> = 010. The MAR takes, and it is number 1, so P<sub>5</sub> P<sub>4</sub> P<sub>3</sub> = 001. Only P<sub>1</sub> and P<sub>3</sub> are on.</details>
+
+
+
+### Two ways to produce the pattern
+
+
+<p>Take one of those signals, A<sub>0</sub>. It must be on when the opcode is 0011 and the counter is at T<sub>2</sub>. You could build that sentence directly, as a circuit whose output is on only when all its inputs are right. Do the same for every signal and every instruction.</p>
+<p>First see what the circuit has to produce. <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#fig-pw-signals">the figure</a> is the table again, turned on its side, with one line for each wire.</p>
+
+
+<div id="fig-pw-signals"><SvgFigure src="sem4/csi251/book" id="fig-pw-signals">The signals for <code>Add</code> after the fetch. Read down a column to get one row of the table.</SvgFigure></div>
+
+
+<p>Read down the column T<sub>1</sub>. Only P<sub>3</sub> and P<sub>4</sub> are on, so the sender is 000, memory, and the taker is 011, the MBR. Now read along a row. P<sub>3</sub> is on for two ticks, and P<sub>2</sub> for one.<br />A drawing like this is called a timing diagram, and every line in it is the output of some circuit. So let us build two of them.</p>
+
+
+
+### A sentence made of gates
+
+
+<p>"The opcode is 0011" is a sentence about four wires, the bits 15 to 12 of the IR. Bit 15 is 0 <em>and</em> bit 14 is 0 <em>and</em> bit 13 is 1 <em>and</em> bit 12 is 1.<br /><a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a> has the parts for that: NOT turns the two zeros into ones, and an AND gate is on only when all its inputs are.</p>
+<p>The output is one wire that means “this is an <code>Add</code>”. There is such a wire for every opcode, so four bits go in and one of sixteen wires comes on. You know that circuit. It is the decoder that picked a bank of memory in <a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a>.</p>
+<p>The rest of the sentence, “and the counter is at T<sub>2</sub>”, is one more AND, and its output is A<sub>0</sub>. For the second circuit take P<sub>3</sub>, which must be on at T<sub>0</sub> and at T<sub>1</sub>.<br /><a href="/docs/sem4/csi251/04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#fig-pw-addlogic">the figure</a> shows both at tick T<sub>2</sub>. Start at the four opcode bits and follow the wires to the right.</p>
+
+
+<div id="fig-pw-addlogic"><SvgFigure src="sem4/csi251/book" id="fig-pw-addlogic">Two of the signals for <code>Add</code>, at tick T<sub>2</sub>. Blue wires carry a 1. A<sub>0</sub> is on, and P<sub>3</sub> has gone off.</SvgFigure></div>
+
+
+<table><tbody><tr><td>the instruction is <code>Add</code></td><td>(NOT IR<sub>15</sub>) AND (NOT IR<sub>14</sub>) AND IR<sub>13</sub> AND IR<sub>12</sub></td></tr><tr><td>A<sub>0</sub></td><td><code>Add</code> AND T<sub>2</sub></td></tr><tr><td>P<sub>3</sub></td><td><code>Add</code> AND (T<sub>0</sub> OR T<sub>1</sub>)</td></tr></tbody></table>
+<p>An OR gate is on when at least one of its inputs is. P<sub>3</sub> needs one because it is wanted at two moments. The MAR is 001 and the MBR is 011, and both have a 1 in the last place, so P<sub>3</sub> is on at T<sub>0</sub> and again at T<sub>1</sub>.</p>
+<p><code>Subt</code> can share nearly all of this. It has its own wire from the decoder, and its ALU signal is A<sub>1</sub> = <code>Subt</code> AND T<sub>2</sub>. Everything else is the same.</p>
+<p>But sharing has a price. P<sub>5</sub> is on at T<sub>2</sub> for <code>Load</code>, for <code>Add</code> and for <code>Subt</code>, since all three send something to the AC, which is 100. So its circuit must say (<code>Load</code> OR <code>Add</code> OR <code>Subt</code>) AND T<sub>2</sub>.<br />Then comes <code>Input</code>, which also fills the AC, but one count earlier, because it has no operand to bring from memory. Each new instruction reaches into the circuits of the old ones.</p>
+<p>This is hardwired control, and it is fast, because the signals appear as soon as they have passed through a few switches. The trouble comes when the machine grows.<br />Hundreds of instructions, some with a dozen steps, make a tangle of special cases, and a mistake found after the chip is made is there in the metal.</p>
+
+
+### Or write the pattern down
+
+
+
+<p>ENIAC had its orders in its wiring too, and the cure was to keep the orders in memory. In 1951 Maurice Wilkes, at Cambridge, proposed doing the same thing one level down. Put each step's pattern of signals in a row of a small, fast memory inside the control unit, and read one row per tick.</p>
+<p>That small memory is the <dfn>control store</dfn>, and what it holds is often called firmware. Each row is a <dfn>microinstruction</dfn>, and the rows together are a microprogram, or microcode.</p>
+<KeyTerm title="Hardwired and microprogrammed control">In <dfn>hardwired control</dfn>, fixed circuits produce the control signals directly from the opcode, the step count and any condition being tested, such as a negative AC. In <dfn>microprogrammed control</dfn>, the signals for each step are stored as microinstructions in a control store and read out one after another.</KeyTerm>
+<p>Reading a row for every step takes time, so microprogrammed control is slower. In return, a complicated instruction is only some more rows, and correcting a mistake means changing rows and not circuits.</p>
+<p><a href="/docs/sem4/csi251/04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#fig-pw-control">the figure</a> shows both designs doing the same job, the addition inside <code>Add</code>.</p>
+
+
+<div id="fig-pw-control"><SvgFigure src="sem4/csi251/book" id="fig-pw-control">Both designs send out the same signals. One works them out from the opcode and the count. The other looks them up.</SvgFigure></div>
+
+
+<p>Rows 0 to 3 are the steps every instruction shares. After row 3 the opcode chooses where to go. For <code>Add</code> that is row 44, and row 45 does the addition and returns to row 0. <code>Subt</code> has rows of its own, starting at 47.</p>
+<p>A small circuit, the microsequencer, keeps track of the row. It is not the PC, which points at instructions in main memory and holds 012 all the while rows 44 and 45 are being read.</p>
+
+
+### One row under the glass
+
+
+<p>The figure writes each row in words. What is really in the control store? Bits, of course, and you can read them in the same way as an instruction. In the version used in this course a row has 18 of them, cut into four fields:</p>
+<table><tbody><tr><td>first move</td><td>5 bits, a code for one microoperation</td></tr><tr><td>second move</td><td>5 bits, for another one that can share the tick</td></tr><tr><td>jump</td><td>1 bit, 1 if the row may send us somewhere other than the row below</td></tr><tr><td>next row</td><td>7 bits, the row to go to if that bit is 1</td></tr></tbody></table>
+<p>The sizes have reasons. MARIE needs only about two dozen different moves, and 5 bits can name 32. The whole microprogram fits in 128 rows, and 7 bits can number those. So the control store is 128 × 18 = 2304 bits, hardly anything, which is why it can be made fast.</p>
+<p>Now three of the rows that carry out an <code>Add</code>, in <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#fig-pw-microrow">the figure</a>.</p>
+
+
+<div id="fig-pw-microrow"><SvgFigure src="sem4/csi251/book" id="fig-pw-microrow">Three rows of the control store. Row 7 asks a question. Rows 44 and 45 do the work.</SvgFigure></div>
+
+
+<p>Row 44 says: do the move with code 01100, which is <code>MBR&nbsp;←&nbsp;M[MAR]</code>, do nothing else, and go on to the row below. The code 00000 stands for "nothing". Row 45 does <code>AC&nbsp;←&nbsp;AC&nbsp;+&nbsp;MBR</code> and jumps to row 0, where the next fetch begins.</p>
+<p>But we said that a row holds a pattern of signals, and 01100 is only a code. One more small decoder stands between the two. It takes the code and switches on the wires for that move: here P<sub>4</sub>, P<sub>3</sub> and memory's "read".<br />Storing the code keeps the rows short. Some machines store every signal as a bit of its own, which makes the rows wider but needs no decoder.</p>
+<p>Row 7 is different. Its first code, 10111, is not a move but a test: compare the opcode with the first four bits of the next field, 0011. (The fifth is not used.) If they are the same, jump to 010&nbsp;1100, which is row 44. If not, go on to row 8, which asks about the next opcode.<br />So this machine finds its instruction by asking "is it 0?", "is it 1?", "is it 2?", "is it 3?", one row and one tick for each question.</p>
+<table><tbody><tr><td><code>Add</code>, rows read</td><td>0 to 3, then 4 to 7, then 44 and 45, which makes 10</td></tr><tr><td><code>Jump</code>, opcode 9</td><td>4 for the shared steps, 10 questions, 1 to change the PC, which makes 15</td></tr><tr><td>the same two, hardwired</td><td>6 ticks and 5 ticks</td></tr></tbody></table>
+<p>Now you can see what "slower" means, and also how to do better. Real machines do not ask down a list. They use the opcode itself to work out the row, in one go, and that is the box marked "choose the row" in <a href="/docs/sem4/csi251/04-the-processor-at-work/notes/who-decides-what-happens-on-each-tick#fig-pw-control">the figure</a>.</p>
+<p>All of this should feel familiar. Inside the control unit is a tiny computer whose only program is "how to be MARIE":</p>
+<table>
+<thead><tr><th></th><th>The machine you program</th><th>The one inside it</th></tr></thead>
+<tbody>
+<tr><td>The program is kept in</td><td>main memory</td><td>the control store</td></tr>
+<tr><td>The place is kept by</td><td>the PC</td><td>the microsequencer</td></tr>
+<tr><td>One step of it is</td><td>an instruction, in the IR</td><td>a microinstruction, one row</td></tr>
+</tbody>
+</table>
+<p>If your slides show row 44 as <code>MAR&nbsp;←&nbsp;X</code>, followed by two more, they are doing in the rows of <code>Add</code> what we did for every instruction in row 3. The result is the same.</p>
+
+
+
+### From 1964 to your laptop
+
+
+<p>This is how IBM kept the System/360 promise in <a href="/docs/sem4/csi251/01-inside-the-computer">Chapter 1</a>. Most of its models used microprograms, so very different hardware could obey the same instructions.<br />Processors in laptops now mix the two. Common, simple instructions go through fixed circuits for speed, rare and complicated ones use microcode, and the maker can send out corrected microcode to be loaded when the computer starts.</p>
+
+## Common mistakes
+
+<Callout type="mistake">AC. Load copies the word into the accumulator.</Callout>
+
+## Summary
+
+<Callout type="key">AC. Load copies the word into the accumulator. Memory at 40. The destination of the transfer is memory. Microprogrammed. A microinstruction supplies the control fields. Hardwired. The circuit combines opcode and timing inputs.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"What changes when Load reads 7 into the accumulator?"}>AC. Load copies the word into the accumulator.</CheckQuestion>
+<CheckQuestion question={"What changes when Store writes 7 to location 40?"}>Memory at 40. The destination of the transfer is memory.</CheckQuestion>
+<CheckQuestion question={"Which control design reads signals from a control store?"}>Microprogrammed. A microinstruction supplies the control fields.</CheckQuestion>
+<CheckQuestion question={"Which derives signals directly through logic gates?"}>Hardwired. The circuit combines opcode and timing inputs.</CheckQuestion>
+</CheckQuestions>

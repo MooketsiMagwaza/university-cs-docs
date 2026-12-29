@@ -1,0 +1,272 @@
+---
+title: "Why a little can be enough"
+description: "Which locality explains rereading the same counter?"
+---
+
+<LearningObjectives items={["Split an address into cache fields", "Calculate average access time", "Trace a virtual address to RAM"]} />
+
+<p>In <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> nearly every instruction was fetched in a single cycle. A trip to main memory takes something like 100 ns, and at 2 GHz a cycle lasts 0.5 ns, so the fetch alone should take 200 cycles.<br />A pipeline that really waited that long would do one cycle of work and then nothing for the next 199.</p>
+<p><a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a> had a faster memory, SRAM, but it is far too expensive to build all of main memory from. So here is the bargain: a little SRAM holding copies of a few things from a large DRAM, and the pair together almost as fast as the SRAM alone.<br />That raises two questions. Where do I put a copy, and how do I know that what I find there is the one I want? But first, why could a little ever be enough?</p>
+
+
+<p>Behind the library's desk is a trolley that holds 20 books. The building holds 20 000. If readers asked completely at random, the right book would be on it once in a thousand requests.<br />But in exam week most of them want the same few books, so the trolley saves most of the walking.</p>
+<p>Do programs ask like that too? Take the loop that adds up today's loans at the four branches. The counts are in locations 40 to 43, as they were in <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a>, and register X says how far along the list we are.</p>
+<pre><code>{"28:  Add  R2, 40(X)      R2 ← R2 + M[40 + X]\n29:  Add  X, 1           move on to the next branch\n30:  Jump to 28 while X is less than 4"}</code></pre>
+<p>Now be the memory, and write down every address that arrives. Location 28 is fetched, then 40 is read for it, then 29 is fetched, and so on:</p>
+<pre><code>{"28 40 29 30   28 41 29 30   28 42 29 30   28 43 29 30"}</code></pre>
+<p>That is 16 requests for only 7 different locations. <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#fig-cv-locality">the figure</a> plots them in order, for a small memory of 128 locations.</p>
+
+
+<div id="fig-cv-locality"><SvgFigure src="sem4/csi251/book" id="fig-cv-locality">One dot for each request. The program stays in two small patches of the whole memory.</SvgFigure></div>
+
+
+<p>Two habits show up. The lower patch keeps going back to the same three addresses, because a loop repeats its instructions. This is <dfn>temporal locality</dfn>, "temporal" meaning to do with time.<br />The upper patch never repeats, but each address is next door to the last one. That is <dfn>spatial locality</dfn>, to do with space. Arrays cause it, and so do instructions that run straight on, a case your slides name <dfn>sequential locality</dfn>.</p>
+<KeyTerm title="Locality"><dfn data-ix="Locality of reference">Locality</dfn> is the tendency of a program to use, over any short time, only a small part of its memory: the locations it used a moment ago (temporal) and the ones close to them (spatial).</KeyTerm>
+<p>It is only a tendency. Nothing forces a program to behave like this, but nearly all useful ones have loops, lists and instructions in a row.<br />And each habit tells us what to do. Because of the first, keep what was just used. Because of the second, when you fetch one location, bring its neighbours along.</p>
+
+
+
+### Why not one good memory?
+
+
+<p>You would like a memory that is large, fast and cheap, and nobody can build one. Fast bits take more transistors and cost more, and even SRAM becomes slower as it grows, because the signals have further to travel and more locations to choose between.</p>
+<p>So computers use several memories, arranged by distance from the processor, as in <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#fig-cv-pyramid">the figure</a>. This is the <dfn>memory hierarchy</dfn>.</p>
+
+
+<div id="fig-cv-pyramid"><SvgFigure src="sem4/csi251/book" id="fig-cv-pyramid">Each step down is larger, slower and cheaper per byte. The times are rough, but the gaps between them are real.</SvgFigure></div>
+
+
+<p>Nanoseconds are hard to feel, so stretch time until the fastest cache takes one second. Main memory then takes about a minute and a half, a solid-state drive more than a day, and a hard disk nearly four months.</p>
+<p>The processor asks the nearest level first. Only if the item is missing does the request go one level down, and then a copy is kept on the way back up.<br />Main memory is <em>primary</em> memory, drives are <em>secondary</em>, and tapes or disks that must be fetched and loaded first are <em>tertiary</em> or <em>off-line</em>.</p>
+
+
+
+
+
+
+<h2 id="section-1">Where do I put it?</h2>
+
+
+<p>Let us design one small enough to draw. Main memory has 128 words, numbered 0 to 127, and the fast store has room for 16 of them.</p>
+<p>We decided to bring neighbours along, so words will move in groups of four, called <dfn data-ix="Block (cache)">blocks</dfn>. Words 0 to 3 are block 0, words 4 to 7 are block 1, and so on. Memory is 32 blocks, and the fast store has four places to put one, which we will call <dfn data-ix="Slot (cache line)">slots</dfn>, numbered 0 to 3.</p>
+<p>The loop asks for location 41. Divide by the words in a block:</p>
+<table><tbody><tr><td>which block</td><td>41 ÷ 4 = 10 remainder 1</td></tr><tr><td>so location 41 is</td><td>word 1 of block 10</td></tr></tbody></table>
+<p>Where should block 10 go? "Any empty slot" sounds natural, but think about the next request. To find out whether block 10 is there, you would have to look in every slot, and a real cache has thousands.<br /><a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a> had a better habit: let the address lead straight to the place. Deal the blocks out in turn, as low-order interleaving dealt words to banks, so that each block has one slot where it may be, and neighbours get different ones:</p>
+<table><tbody><tr><td>which slot</td><td>block number ÷ number of slots, and keep the remainder</td></tr><tr><td>block 10</td><td>10 ÷ 4 = 2 remainder 2, so slot 2</td></tr></tbody></table>
+<p>One look at slot 2 now settles it. The remainder is written with "mod": 10 mod 4 = 2.</p>
+
+
+
+### Is it the one I want?
+
+
+<p>The first request for 41 copies block 10, words 40 to 43, into slot 2. Their values are 88, 12, 25 and 61. Later the program asks for location 57.</p>
+<table><tbody><tr><td>which block</td><td>57 ÷ 4 = 14 remainder 1</td></tr><tr><td>which slot</td><td>14 ÷ 4 = 3 remainder 2, so slot 2</td></tr></tbody></table>
+<p>The cache looks in slot 2, takes word 1 and hands over 12. But 12 is the content of location 41. Nothing looks broken, and the program carries on with a wrong number.</p>
+<p>Blocks 2, 6, 10, 14, 18, 22, 26 and 30 all share slot 2, and the four values do not say which block they came from. So each slot needs a label with the block's identity, and the label is called the <dfn>tag</dfn>.</p>
+<p>The quotient is enough, because anything in slot 2 has remainder 2. It is 2 for block 10 and 3 for block 14.<br />Slot 2 holds tag 2, the request for 57 needs tag 3, and the cache knows that it has the wrong block.</p>
+
+
+
+### The label that is there by accident
+
+
+<p>One more thing can go wrong. When the power comes on, nothing has been copied yet, but every switch in an SRAM is either on or off. So each slot already holds some pattern, and it looks like a real one.<br />Suppose slot 0 wakes up with tag 6. The program asks for location 96, which is in block 24, and that belongs in slot 0 with tag 6. The labels agree, and the processor is given rubbish.</p>
+<p>So each slot has one extra bit, the <dfn>valid bit</dfn>. It is set to 0 when the machine starts, and to 1 when a real block is copied in. While it is 0, the tag is ignored.<br />It is also set back to 0 if the copy can no longer be trusted, for example because a drive has put new data into main memory. So a matching tag says that it is the right block, and the valid bit says that the copy may be used.</p>
+<KeyTerm title="Cache">A <dfn>cache</dfn> is a small, fast memory that keeps copies of blocks from a larger, slower one. Each slot holds a block, a tag that says which block it is, and a valid bit that says whether anything real is there.</KeyTerm>
+<p>The original stays in main memory, which is why the definition says "copies". The name comes from a French word for hiding something. The programs of <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a> would run unchanged on a machine with one, and could tell only by the clock, so a cache is a matter of organisation, not architecture.</p>
+<p>When the slot is valid and the tag matches, the request is a <dfn data-ix="Hit (cache)">hit</dfn>, and the word comes from the cache. Otherwise it is a <dfn data-ix="Miss (cache)">miss</dfn>. The whole block is then copied from main memory into the slot, its tag is written, the valid bit is set, and the word goes on to the processor.</p>
+
+
+
+### The address already contains the answer
+
+
+<p>Two divisions for every request would be slow, but <a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a> showed that dividing by a power of two is only a cut in the binary number: the remainder is the bits on the right, and the quotient is the rest.</p>
+<p>Count the bits needed for each choice. There are 128 words, so an address has 7 bits.</p>
+<table><tbody><tr><td>4 words in a block</td><td>4 = 2<sup>2</sup>, so the last 2 bits pick the word</td></tr><tr><td>4 slots</td><td>4 = 2<sup>2</sup>, so the next 2 bits pick the slot</td></tr><tr><td>the rest</td><td>7 − 2 − 2 = 3 bits, the tag</td></tr></tbody></table>
+<p>Location 41 is 010 | 10 | 01: tag 2, slot 2, word 1, the same as the divisions gave. No arithmetic is done at all. The wires carrying those bits run to different places, and <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#fig-cv-lookup">the figure</a> follows them.</p>
+
+
+<div id="fig-cv-lookup"><SvgFigure src="sem4/csi251/book" id="fig-cv-lookup">The slot bits choose one row. The valid bit and the tag decide whether to believe it. Only then do the word bits matter.</SvgFigure></div>
+
+
+<p>The slot bits, 10, pick out slot 2. Its valid bit is 1. Its tag, 010, is compared with the tag in the address, also 010, and they match, so this is a hit. The word bits, 01, choose the second word, 12.<br />Try location 57, which is 011 | 10 | 01. It picks the same row, but 011 is not 010, so it misses.</p>
+<p>Choosing the place in this way, with exactly one slot for each block, is called <dfn data-ix="Direct mapping">direct mapping</dfn>. Books use several names for the parts: a slot is also a <em>line</em> or a <em>cache block</em>, the slot bits are the <em>block field</em> or <em>index</em>, and the word bits are the <em>offset</em>.<br />In an exam, label the middle field "block" for direct mapping and "set" or "index" for set associative.</p>
+
+
+
+### The same cut at full size
+
+
+<div id="ex-cv-direct">A byte-addressable computer has 24-bit addresses. Its direct-mapped cache holds 32 KB of data in blocks of 16 bytes. Give the address format, and find where address <code>0x05A3C7</code> goes.</div>
+<p>Ask the same questions in the same order. How many addresses are in a block? How many slots are there? What is left?</p>
+<table><tbody><tr><td>offset</td><td>16 bytes = 2<sup>4</sup>, so 4 bits</td></tr><tr><td>slots</td><td>2<sup>15</sup> bytes ÷ 2<sup>4</sup> bytes = 2<sup>11</sup> = 2048, so 11 bits</td></tr><tr><td>tag</td><td>24 − 11 − 4 = 9 bits</td></tr></tbody></table>
+<p>Here 32 KB counts only the data. Each slot stores its tag and valid bit as well. Now write the address in binary and cut it from the right, 4 bits and then 11:</p>
+<table><tbody><tr><td><code>0x05A3C7</code></td><td>0000 0101 1 | 010 0011 1100 | 0111</td></tr><tr><td>tag</td><td>0 0000 1011 = 11</td></tr><tr><td>slot</td><td>010 0011 1100 = 512 + 32 + 16 + 8 + 4 = 572</td></tr><tr><td>offset</td><td>0111 = 7</td></tr></tbody></table>
+<p>So the cache looks in slot 572 for tag 11, and on a hit takes byte 7 of the block.<br />The offset counts whatever an address names. If each address names a byte, count the bytes in a block, and if it names a word, count the words.</p>
+
+
+### The part that 32 KB leaves out
+
+
+<p>The tags and valid bits are SRAM too. How much does the labelling cost? Count the bits in one slot, then multiply:</p>
+<table><tbody><tr><td>one slot</td><td>16 × 8 = 128 data bits + 9 tag bits + 1 valid bit = 138 bits</td></tr><tr><td>the whole cache</td><td>2048 × 138 = 282 624 bits</td></tr><tr><td>in bytes</td><td>282 624 ÷ 8 = 35 328 bytes = 34.5 KB</td></tr></tbody></table>
+<p>That is 8% more than the name says. Now keep 32 KB of data and halve the blocks to 8 bytes. There are twice as many slots, 4096, and each tag still has 9 bits, because the offset lost a bit and the slot field gained it.<br />So the same size of label now describes half as much data:</p>
+<table><tbody><tr><td>the whole cache</td><td>4096 × (64 + 9 + 1) = 303 104 bits = 37 KB</td></tr></tbody></table>
+<p>The extra is now 16%. Small blocks spend a larger share of the chip on labels, which is one reason why caches do not use very small ones. When a question says "a 32 KB cache" it means the data, and when it asks for "the total number of bits" it wants this sum.</p>
+
+
+
+
+
+
+<h2 id="section-2">Two blocks, one slot</h2>
+
+
+<p>The library now wants to know how today compares with yesterday. Yesterday's counts are in locations 56 to 59, so the loop gains one instruction, <code>Subt R2, 56(X)</code>. The loop itself, at 28 to 31, is block 7 and goes to slot 3, where it is fetched once and then hits for ever.<br />Follow the other requests, the ones for the counts, through our direct-mapped cache. Slot 2 is empty at the start.</p>
+<table>
+<thead><tr><th>Address</th><th>Tag | slot | word</th><th>Tag in slot 2</th><th>Result</th></tr></thead>
+<tbody>
+<tr><td>40</td><td>010 | 10 | 00</td><td>not valid</td><td>miss, 10 comes in</td></tr>
+<tr><td>56</td><td>011 | 10 | 00</td><td>010</td><td>miss, 14 comes in</td></tr>
+<tr><td>41</td><td>010 | 10 | 01</td><td>011</td><td>miss, 10 comes in</td></tr>
+<tr><td>57</td><td>011 | 10 | 01</td><td>010</td><td>miss, 14 comes in</td></tr>
+<tr><td>42, 58, 43, 59</td><td>the same two tags</td><td>always the other</td><td>four more misses</td></tr>
+</tbody>
+</table>
+<p>Eight requests and eight misses, for two short lists with perfect spatial locality. Each miss brings in four useful words, and the next request throws them away. Meanwhile slots 0 and 1 are empty.</p>
+<p>Blocks that keep pushing each other out like this are said to be <dfn data-ix="Thrashing">thrashing</dfn>. It is the weakness of direct mapping: a block has exactly one place to be, however much room there is elsewhere.</p>
+
+
+
+### Let a block go anywhere
+
+
+<p>So give up the fixed slot. In a <dfn data-ix="Fully associative mapping">fully associative</dfn> cache any block may go in any slot, and nothing is pushed out until every slot is full. Blocks 10 and 14 now sit side by side, and the eight requests become two misses and six hits.</p>
+<p>We avoided this earlier, because the address no longer says where to look. The only way to keep it fast is to look everywhere at once: every slot gets its own comparing circuit, and all of them check the wanted tag at the same moment. A memory searched like this, by what it holds and not by address, is called associative or content-addressable memory.<br />That is fine for 4 slots. For the 2048 of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#ex-cv-direct">the example</a> it would take 2048 comparers, so this design is kept for very small caches.</p>
+
+
+
+### Let a block go to a few places
+
+
+<p>Most of the trouble came from having <em>one</em> place, and two would have been enough. So divide the slots into small groups, called <dfn data-ix="Set (cache)">sets</dfn>. The address picks the set, as in direct mapping. Inside the set the block may go anywhere, and only the few tags there have to be compared.</p>
+<p>A cache with two slots in each set is <dfn data-ix="Set associative mapping">2-way set associative</dfn>. "Way" means one of the places a block could be. <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#fig-cv-maps">the figure</a> shows where block 14 may go under each of the three rules.</p>
+
+
+<div id="fig-cv-maps"><SvgFigure src="sem4/csi251/book" id="fig-cv-maps">The same four slots, grouped in three ways. The more places a block may go, the more tags must be compared.</SvgFigure></div>
+
+
+<p>With two sets, the set is the block number mod 2. Blocks 10 and 14 both go to set 0, and now there is room for both.<br />The address format follows the grouping. Location 57 is word 1 of block 14:</p>
+<table>
+<thead><tr><th>Mapping</th><th>Sets</th><th>Tag | set | word</th><th>Tags compared</th></tr></thead>
+<tbody>
+<tr><td>Direct</td><td>4 sets of 1</td><td>011 | 10 | 01</td><td>1</td></tr>
+<tr><td>2-way set associative</td><td>2 sets of 2</td><td>0111 | 0 | 01</td><td>2</td></tr>
+<tr><td>Fully associative</td><td>1 set of 4</td><td>01110 | 01</td><td>4</td></tr>
+</tbody>
+</table>
+<p>Keep the cache and its blocks the same size and double the ways. There are then half as many sets, so one bit leaves the set field (the index) and joins the tag. The word field never changes, because the blocks are the same size.<br />So the three designs are really one. Direct mapping has one way, and fully associative has a single set.</p>
+
+
+
+### The three side by side
+
+
+<p>Suppose last week's counts are wanted as well, from block 18. Here is a list of requests, shortened to block numbers. Each box shows what the slot or set in use holds afterwards. When a set is full, we will throw out the block that has gone unused for longest. Section 8.5 questions that rule.</p>
+<table>
+<thead><tr><th>Block</th><th>Direct</th><th>2-way</th><th>Fully associative</th></tr></thead>
+<tbody>
+<tr><td>7</td><td>slot 3: 7 · miss</td><td>set 1: 7 · miss</td><td>7 · miss</td></tr>
+<tr><td>10</td><td>slot 2: 10 · miss</td><td>set 0: 10 · miss</td><td>7, 10 · miss</td></tr>
+<tr><td>14</td><td>slot 2: 14 · miss</td><td>set 0: 10, 14 · miss</td><td>7, 10, 14 · miss</td></tr>
+<tr><td>10</td><td>slot 2: 10 · miss</td><td>set 0: 10, 14 · <strong>hit</strong></td><td>7, 10, 14 · <strong>hit</strong></td></tr>
+<tr><td>18</td><td>slot 2: 18 · miss</td><td>set 0: 10, 18 · miss</td><td>7, 10, 14, 18 · miss</td></tr>
+<tr><td>10</td><td>slot 2: 10 · miss</td><td>set 0: 10, 18 · <strong>hit</strong></td><td>7, 10, 14, 18 · <strong>hit</strong></td></tr>
+<tr><td>14</td><td>slot 2: 14 · miss</td><td>set 0: 10, 14 · miss</td><td>7, 10, 14, 18 · <strong>hit</strong></td></tr>
+<tr><td>18</td><td>slot 2: 18 · miss</td><td>set 0: 18, 14 · miss</td><td>7, 10, 14, 18 · <strong>hit</strong></td></tr>
+</tbody>
+</table>
+<p>That is 0, 2 and 4 hits out of 8. Look at the fifth row of the 2-way cache. Block 18 needs a place in set 0, where 10 was used a moment ago and 14 was not, so 14 goes. Set 1 still has an empty slot, but block 18 may not use it.</p>
+<p>The fully associative cache is the least likely to thrash, and its misses here are only first visits. Real processors mostly use between 4 and 16 ways, which catches nearly all the gain at a small part of the cost.</p>
+
+
+
+### The formats at full size
+
+
+<p>Take the cache of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#ex-cv-direct">the example</a> again, with 24-bit byte addresses, 32 KB of data and 16-byte blocks, and make it 4-way. The slots are still 2048, and the set now replaces the slot in the address:</p>
+<table><tbody><tr><td>sets</td><td>2048 ÷ 4 = 512 = 2<sup>9</sup>, so 9 bits</td></tr><tr><td>offset</td><td>4 bits, as before</td></tr><tr><td>tag</td><td>24 − 9 − 4 = 11 bits</td></tr><tr><td>fully associative instead</td><td>no set field, so the tag has 24 − 4 = 20 bits</td></tr></tbody></table>
+<p>To find where an address goes you can also work in decimal. Address <code>0x05A3C7</code> without its last 4 bits is <code>0x05A3C</code>, which is block 23 100:</p>
+<table><tbody><tr><td>direct</td><td>23 100 mod 2048 = 572, so slot 572</td></tr><tr><td>4-way</td><td>23 100 mod 512 = 60, so any of the 4 slots in set 60</td></tr><tr><td>fully associative</td><td>any of the 2048 slots</td></tr></tbody></table>
+<Callout type="caution" title="Divide by the sets, not the ways">An 8-way cache does not have 8 sets. It has 8 slots <em>in each</em> set, so divide the number of slots by 8. Check at the end that tag + set + offset gives the whole address. A size such as "262 KB" is 262 144 bytes, which is 2<sup>18</sup>: cache sizes are powers of two, so find the power first.</Callout>
+
+
+
+
+
+<h2 id="section-3">From a program to its hit rate</h2>
+
+
+<p>So far you were handed a short list of blocks, and could take them one at a time. A question may hand you a program instead: "a loop runs five times over locations 96 to 115". That is 100 requests, and nobody wants to fill in a table with 100 rows.<br />Nobody has to. The question wants only the <dfn>hit rate</dfn>, the percentage of requests that hit, and most of those requests are settled before you look at them.</p>
+
+
+
+### Follow the blocks, not the requests
+
+
+<div id="ex-cv-loop">A loop of 20 one-word instructions fills locations 96 to 115, and runs 5 times. Our small cache, direct mapped with 4 slots of 4 words, starts empty. Count only the fetches of instructions. What is the hit rate?</div>
+<p>Watch one block first. When the program reaches location 96, block 24 may or may not be in the cache. Either way, it is there by the time the program asks for 97, so 97, 98 and 99 are certain to hit.<br />Only the first request for a block, in each pass, can miss. The question for each block is then short: since the last pass, has anything pushed it out?</p>
+<p>Only a block that uses the same slot could have. So write down where each block goes, and look for a slot that appears twice:</p>
+<table>
+<thead><tr><th>Block</th><th>Words</th><th>Slot</th><th>Misses in 5 passes</th></tr></thead>
+<tbody>
+<tr><td>24</td><td>96 to 99</td><td><strong>0</strong></td><td>5, because 28 pushes it out</td></tr>
+<tr><td>25</td><td>100 to 103</td><td>1</td><td>1</td></tr>
+<tr><td>26</td><td>104 to 107</td><td>2</td><td>1</td></tr>
+<tr><td>27</td><td>108 to 111</td><td>3</td><td>1</td></tr>
+<tr><td>28</td><td>112 to 115</td><td><strong>0</strong></td><td>5, because 24 pushes it out</td></tr>
+</tbody>
+</table>
+<p>Blocks 25, 26 and 27 each have a slot to themselves. They miss on the first pass and never again. Blocks 24 and 28 take turns in slot 0, so each comes back to find the other one there.</p>
+<table><tbody><tr><td>requests</td><td>5 × 20 = 100</td></tr><tr><td>misses</td><td>5 + 1 + 1 + 1 + 5 = 13</td></tr><tr><td>hit rate</td><td>87 ÷ 100 = 87%</td></tr></tbody></table>
+<p>Let the loop run 100 times, and the two kinds of block drift apart. The three quiet ones still cost 3 misses in all, but the two that fight cost 200, so the hit rate is 1797 in 2000, or 89.85%. It can never reach 90%, because 2 of the 20 requests miss on every pass.</p>
+<p>A fully associative cache has no slots to fight over, so you would expect it to cure this loop. Give it the same 100 requests, throw out the block unused for longest as before, and the hit rate is 75%. It got <em>worse</em>.<br />Keep that in mind until the next section, which is about the rule for throwing things out.</p>
+
+
+
+### The same sum in two directions
+
+
+<p>Up to now the cache has been something that happens to a program. But whoever writes the program has a say as well.</p>
+<p>Suppose the library keeps its loans in a table, 8 days by 4 branches. Memory has no rows or columns, only one long line of locations, so the table is stored one row after another: day 0 in locations 64 to 67, day 1 in 68 to 71, and so on up to 95. Each day fills exactly one block, 16 to 23.<br />You want the total of all 32 numbers. Does it matter which way you walk through them?</p>
+<pre><code>{"day by day                       | branch by branch\nfor each day, 0 to 7             | for each branch, 0 to 3\n    for each branch, 0 to 3      |     for each day, 0 to 7\n        add loans[day, branch]   |         add loans[day, branch]"}</code></pre>
+<p>Both do the same 32 additions and get the same total. Only two lines have changed places. <a href="/docs/sem4/csi251/08-cache-and-virtual-memory/notes/why-a-little-can-be-enough#fig-cv-rowcol">the figure</a> shows what our direct-mapped cache makes of each, counting only the requests for the loans.</p>
+
+
+<div id="fig-cv-rowcol"><SvgFigure src="sem4/csi251/book" id="fig-cv-rowcol">The number in each box is a location, and M or H says whether the request for it misses or hits. The arrows show the order of the first requests.</SvgFigure></div>
+
+
+<p>On the left the path runs along a row. One miss brings in the whole day, and the next three requests use it, which gives 8 misses and 24 hits.<br />On the right the path runs down a column, so every step lands in a new block. That would do no harm if the blocks stayed. But there are 8 days and 4 slots: day 4 is block 20, which goes to slot 0 and pushes out day 0. When the path returns to the top for the second branch, nothing it needs is left.</p>
+<p>With 5 ns for a hit and 50 ns for a miss, the 32 reads take:</p>
+<table><tbody><tr><td>day by day</td><td>24 × 5 + 8 × 50 = 520 ns</td></tr><tr><td>branch by branch</td><td>32 × 50 = 1600 ns</td></tr></tbody></table>
+<p>That is about three times as fast, with no new hardware, for swapping two lines. More ways would not rescue the slow version. A fully associative cache that drops the least recently used block also misses all 32 times, because eight blocks still take turns in four places.<br />A cache of 8 slots would: all eight days fit, and either order misses only 8 times. But somebody always has a larger table.</p>
+<p>So when a program walks through a table, let the inner loop move to the next location in memory. C stores tables row by row, as here, and Fortran stores them column by column, so find out which your language does.</p>
+
+## Common mistakes
+
+<Callout type="mistake">Temporal. A recently used word is needed again.</Callout>
+
+## Summary
+
+<Callout type="key">Temporal. A recently used word is needed again. Spatial. Neighbouring addresses are used together. Offset. It stays within the selected block. Tag. A comparison identifies the resident block.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Which locality explains rereading the same counter?"}>Temporal. A recently used word is needed again.</CheckQuestion>
+<CheckQuestion question={"Which explains reading the next array element?"}>Spatial. Neighbouring addresses are used together.</CheckQuestion>
+<CheckQuestion question={"Which field selects a byte inside a cache block?"}>Offset. It stays within the selected block.</CheckQuestion>
+<CheckQuestion question={"Which field distinguishes rival blocks at one index?"}>Tag. A comparison identifies the resident block.</CheckQuestion>
+</CheckQuestions>

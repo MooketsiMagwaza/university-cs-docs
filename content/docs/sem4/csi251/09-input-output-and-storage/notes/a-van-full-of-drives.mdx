@@ -1,0 +1,236 @@
+---
+title: "A van full of drives"
+description: "Who moves the block after setup in DMA?"
+---
+
+<LearningObjectives items={["Compare polling with DMA", "Estimate disk delay", "Explain how parity protects a stripe"]} />
+
+<p>The main library must send 20 TB of scanned books to a new branch. Its network link carries 125 MB/s. Or somebody can put ten 2 TB drives in a van and drive for two hours. Which is faster?</p>
+<table><tbody><tr><td>by the link</td><td>20 × 10<sup>12</sup> ÷ (125 × 10<sup>6</sup>) = 160 000 s, about 44 hours</td></tr><tr><td>by the van</td><td>20 × 10<sup>12</sup> bytes in 7200 s = 2.8 GB/s</td></tr></tbody></table>
+<p>The van moves data more than twenty times as fast. Now ask each for one reader's record of 4000 bytes. The link answers in about 20 milliseconds, nearly all of it delay on the way. The van still takes two hours.<br />So "fast" has two meanings, and a link can be good at one and hopeless at the other.</p>
+<KeyTerm title="I/O bandwidth and response time"><dfn data-ix="Bandwidth (I/O)">I/O bandwidth</dfn> is the amount of data a system can move in a unit of time, such as 125 MB/s. <strong>I/O response time</strong> is the time from making one request to having it completed, such as 20 ms.</KeyTerm>
+<p>Pushing for one can harm the other. If you save up requests and send them in one large block, the bandwidth improves, but the first request had to wait for the last.</p>
+<p>You can put numbers on that with our own bus. The fast drive delivers a word every 100 ns, and one word alone takes 50 ns to reach memory. Look at the first word of a block of 8:</p>
+<table><tbody><tr><td>word by word</td><td>in memory 50 ns after it came from the drive</td></tr><tr><td>in blocks of 8</td><td>7 × 100 ns waiting for the others, then 50 ns = 750 ns</td></tr></tbody></table>
+<p>The block carried over three times the bytes for each nanosecond of bus time, and the first word took 15 times as long to arrive. For a long film that is a bargain. For somebody waiting for one answer it is not.</p>
+<p>These two are the main measures of an I/O system. Others are the number of devices it can take, its capacity, its reliability and its cost. So a good one is quick, dependable, easy to expand and cheap for what it does.</p>
+
+
+
+### Choosing a link
+
+
+<p>No link wins on everything, so there are many. IDE and SCSI are older cables for drives, the second mostly in servers, and SATA replaced IDE. USB took the place of half a dozen different sockets on the back of a computer.<br />These are typical limits for the later versions, and for USB the first one that ran at 5 billion bits a second:</p>
+<table>
+<thead><tr><th></th><th>IDE</th><th>SCSI</th><th>SATA</th><th>USB</th><th>Bluetooth</th></tr></thead>
+<tbody>
+<tr><td>Bandwidth</td><td>133 MB/s</td><td>320 MB/s</td><td>600 MB/s</td><td>500 MB/s</td><td>3 Mb/s</td></tr>
+<tr><td>Devices</td><td>2</td><td>15</td><td>1</td><td>127</td><td>7 active</td></tr>
+<tr><td>Reach</td><td>46 cm</td><td>12 m</td><td>1 m</td><td>about 3 m</td><td>about 10 m</td></tr>
+<tr><td>Carried by</td><td>wide cable</td><td>wide cable</td><td>thin cable</td><td>thin cable, with power</td><td>radio</td></tr>
+</tbody>
+</table>
+<p>They differ in speed, number of devices, distance, cable or radio, and cost, and any four of those answer the usual question. Watch the small b: 3 Mb/s is 3 million <em>bits</em>, or 0.375 MB/s.</p>
+<Callout type="caution" title="Which mega?">Transfer rates, clock rates and the sizes of drives use powers of ten: 100 MB/s is 10<sup>8</sup> bytes a second, 1 GHz is 10<sup>9</sup> ticks, and a 1 TB drive has 10<sup>12</sup> bytes. Main memory, and blocks and pages of it, use powers of two: 4 KB is 4096 bytes (strictly, 4 KiB). Papers mix them, so write down the values you used, as in "64 MB = 2<sup>26</sup> bytes, 100 MB/s = 10<sup>8</sup> bytes/s".</Callout>
+<p>Copying 64 MB at 100 MB/s therefore takes 67 108 864 ÷ 100 000 000 = 0.671 s. Cancelling the two Ms gives 0.64 s, nearly 5% too small. The same muddle is why Windows shows a 1 TB drive as 931 GB: it divides 10<sup>12</sup> by 2<sup>30</sup>.</p>
+
+
+
+### One wire beats sixteen
+
+
+<p>Something in that table ought to bother you. IDE sends 16 bits at a time, on 16 wires side by side. SATA sends one bit after another along a single path. How can the single path be more than four times as fast?</p>
+<p>Sending the bits of a byte or a word together, a wire for each, is <dfn>parallel transmission</dfn>. Sending them one after another is <dfn>serial transmission</dfn>. Look at what happens on the sixteen wires, or on the eight in <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-van-full-of-drives#fig-io-serial">the figure</a>.</p>
+
+
+<div id="fig-io-serial"><SvgFigure src="sem4/csi251/book" id="fig-io-serial">The letter N on eight wires, and the first three letters of Naledi on one. In parallel, every bit must be held until the slowest has arrived.</SvgFigure></div>
+
+
+<p>The bits start together, but no two wires are quite alike, so they do not arrive together. This is skew again, now between one data wire and the next.<br />The receiver may not look until the slowest has settled, and the sender must hold every bit until then. Drive the wires faster and the late bits of one byte run into the early bits of the next.</p>
+<p>One path has no neighbours to wait for, so its bits can follow each other very closely. Compare how many bits one wire of each carries:</p>
+<table><tbody><tr><td>each IDE wire</td><td>133 MB/s × 8 ÷ 16 = 66.5 million bits a second</td></tr><tr><td>the SATA path</td><td>6000 million bits a second, about 90 times as many</td></tr><tr><td>in bytes</td><td>6000 million ÷ 10 = 600 MB/s</td></tr></tbody></table>
+<p>The division by 10 is not a slip. For every byte, SATA sends 10 bits: the 8 of the data, recoded with 2 more so that the signal changes often enough for the receiver to keep in step.</p>
+<p>Distance is against the parallel cable too. A signal fades as it travels, which is called <dfn>attenuation</dfn>, and wires packed side by side disturb one another. So parallel wires are kept for very short trips, inside a chip or from the processor to its memory, where they are nearly the same length and there is little time to drift apart.<br />On longer trips serial is faster, cheaper and thinner.</p>
+<p>If one path is not enough, use several, and let each keep its own time. A graphics card plugs into a PCI Express slot with up to 16 of them, called lanes, and each lane of the third version carries about 1 GB/s.<br />It looks like a parallel bus again, but each lane keeps its own time, and the far end puts the bytes back in order.</p>
+<p>Serial links also suit sound and video, where a steady pace matters more than a perfect copy. A dot missing from one picture is not noticed, but a pause is. Data that has to keep an even pace is called <dfn data-ix="Isochronous data">isochronous</dfn>, from the Greek for "equal time", and USB sets aside a regular share of its time for it.</p>
+
+
+
+
+
+
+<h2 id="section-1">Waiting for metal to move</h2>
+
+
+<p>We have let the drive send its first word at once. A hard disk cannot, because parts of it have to move. It stores bits as tiny magnetised spots on spinning plates, called platters. <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-van-full-of-drives#fig-io-disk">the figure</a> looks down on one.</p>
+
+
+<div id="fig-io-disk"><SvgFigure src="sem4/csi251/book" id="fig-io-disk">The arm moves in and out, and the platter turns under it. The bar shows how the time for 4000 bytes is spent.</SvgFigure></div>
+
+
+<p>The spots lie on thousands of rings, the <dfn data-ix="Track">tracks</dfn>, and each track is cut into <dfn data-ix="Sector">sectors</dfn>, often of 512 or 4096 bytes. A sector is the least that the disk can read or write. A small head on the end of the arm reads whatever passes beneath it.<br />To read our list, three things must happen, in this order:</p>
+<ul>
+<li>The arm swings to the right track. This is the <dfn>seek time</dfn>, and it depends on how far the arm has to go. Take an average of 9 ms.</li>
+<li>The head waits until the right sector comes round. This is the <dfn data-ix="Rotational delay (rotational latency)">rotational delay</dfn>, also called rotational latency.</li>
+<li>The sectors pass under the head and are read. This is the <dfn>transfer time</dfn>, the size divided by the transfer rate.</li>
+</ul>
+<p>How long is the second one? At best the sector is just arriving. At worst it has just gone, and you need a full turn. All positions are equally likely, so on average you wait for half a turn. With 7200 turns a minute and a rate of 200 MB/s:</p>
+<table><tbody><tr><td>one turn</td><td>60 s ÷ 7200 = 8.33 ms</td></tr><tr><td>average rotational delay</td><td>8.33 ÷ 2 = 4.17 ms</td></tr><tr><td>transfer time</td><td>4000 ÷ (200 × 10<sup>6</sup>) s = 0.02 ms</td></tr><tr><td>altogether</td><td>9 + 4.17 + 0.02 = 13.19 ms</td></tr></tbody></table>
+<p>Only 0.02 of those 13.19 ms went on the data. The rest went on moving metal, while a 1 GHz processor ticked 13 million times.</p>
+<KeyTerm title="Disk access time"><strong>Access time</strong> = seek time + rotational delay. The time to <em>complete</em> a request = access time + transfer time, plus any waiting in a queue. Some books put the transfer inside "access time", so write out every part you are given.</KeyTerm>
+
+
+### Eight surfaces and one comb
+
+
+<p>Our picture had one platter. A drive in a shop has several, stacked on one axle called the spindle, and both sides of each are used. <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-van-full-of-drives#fig-io-cylinder">the figure</a> looks at such a stack from the side.</p>
+
+
+<div id="fig-io-cylinder"><SvgFigure src="sem4/csi251/book" id="fig-io-cylinder">Four platters have eight <strong>surfaces</strong>, with a head for each. Wherever the comb goes, all eight heads stand at the same track number.</SvgFigure></div>
+
+
+<p>An arm for every surface, each free to move by itself, would be dear and delicate. So there is one set of arms, shaped like a comb, and it moves as one piece. When one head is at track 700, all of them are.<br />Those eight tracks lie exactly above one another. Join them in your mind and they form a hollow tube, which is why they are called a <dfn data-ix="Cylinder (disk)">cylinder</dfn>.</p>
+<p>So a place on the disk has an address in three parts: cylinder, surface, sector. Read it as orders. Move the comb to this cylinder, listen to this head, wait for that sector.<br />Only the first order moves the arms. Choosing another head is a matter of electronics and takes next to no time. So a long file is laid round all eight tracks of one cylinder before it goes on to the next.</p>
+<p>How much does a stack like this hold? Let each surface have 150 000 tracks, and each track 3200 sectors of 512 bytes, with our usual 7200 turns a minute:</p>
+<table><tbody><tr><td>one track</td><td>3200 × 512 = 1 638 400 bytes, or 1.64 MB</td></tr><tr><td>the whole drive</td><td>8 × 150 000 × 1 638 400 = 1.97 × 10<sup>12</sup>, or 2 TB</td></tr><tr><td>one cylinder</td><td>8 × 1.64 = 13.1 MB without moving the arms</td></tr><tr><td>passing under a head</td><td>1 638 400 × 120 turns a second = 197 MB/s</td></tr></tbody></table>
+<p>Look at the last line. It is the 200 MB/s we have been using, and it did not need a separate measurement. The transfer rate is whatever passes under the head in a second. Put more on each track, or turn the disk faster, and the rate goes up by itself.<br />On a real drive the outer tracks are longer and hold more sectors, so files there are read faster than near the centre.</p>
+
+
+### Keep neighbours together
+
+
+<p>Now read 1000 such lists, either scattered, each with its own seek and wait, or one after another on the disk, sharing the first:</p>
+<table><tbody><tr><td>scattered</td><td>1000 × 13.19 ms = 13.2 s</td></tr><tr><td>one after another</td><td>13.17 ms + 1000 × 0.02 ms = 33 ms</td></tr></tbody></table>
+<p>That is 400 times as fast with the same disk, if we leave out the short hops to the next track. It is why a page of virtual memory is read in one piece.<br />Even scattered requests can be helped a little. If many are waiting, the arm need not take them in the order they came. It can take them in the order in which it passes them.</p>
+
+
+
+### How the pieces get apart
+
+
+<p>If neighbours are so much faster, why is a file ever scattered? Follow one as it grows.<br />The loans file began in sectors 20 and 21. By the time it needed a third sector, 22 belonged to somebody else, and the first free one was 25. Later a file was deleted, and the fourth piece went into its old place, 12.</p>
+<p>So the system must remember which sectors belong together, and in which order. One old and simple way is a <dfn data-ix="File allocation table (FAT)">file allocation table</dfn>, or FAT. It has one entry for every sector on the disk, and the entry holds the number of the <em>next</em> sector of the same file.<br />The directory, which is the list of file names, says only where each file starts.</p>
+
+
+<div id="fig-io-fat"><SvgFigure src="sem4/csi251/book" id="fig-io-fat">Four entries, each pointing to the next. Below, the same four sectors where they really lie.</SvgFigure></div>
+
+
+<p>Read it with a finger in <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-van-full-of-drives#fig-io-fat">the figure</a>. The directory says 20. Entry 20 says 21, entry 21 says 25, entry 25 says 12, and entry 12 says "end". These are the pointers of <a href="/docs/sem4/csi251/05-marie-programming">Chapter 5</a>, kept in a table of their own.<br />And there is no short cut. To learn where the last sector is, you must follow all the entries before it.</p>
+<p>A file in separate places is <dfn data-ix="Fragmented file">fragmented</dfn>. This is not the fragmentation of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a>, where space was wasted. Here no space is lost, only time. With sectors of 4096 bytes:</p>
+<table><tbody><tr><td>scattered</td><td>4 × (9 + 4.17 + 0.02) = 52.8 ms</td></tr><tr><td>side by side</td><td>9 + 4.17 + 4 × 0.02 = 13.25 ms</td></tr></tbody></table>
+<p>That is why people used to "defragment" a hard disk overnight: the computer moved the pieces of each file next to one another. You will still meet this table on memory cards and memory sticks, in a later version called FAT32.<br />The number in such a name is the size of an entry. A floppy disk had 2880 sectors. 2<sup>11</sup> is only 2048, and 2<sup>12</sup> is 4096, so its entries needed 12 bits: FAT12.</p>
+<details><summary><p>In another table, entry 5 holds 9, entry 9 holds 6, entry 6 holds 7, and entry 7 holds "end". The directory gives 5. Which sectors does the file use, in order? How many entries must be read to find the last one?</p>
+</summary><p>5, 9, 6, 7. Three entries: 5, 9 and 6. Each one gives away only the place of the next. Reading the entry of 7 as well tells you that there is nothing after it.</p></details>
+
+
+
+
+
+
+<h2 id="section-2">Storage with nothing that moves</h2>
+
+
+<p>Nearly all of those 13.19 ms went on moving metal. The obvious wish is a drive with no metal to move. You probably own one: phones, memory sticks and most laptops keep everything in flash memory, which you met in <a href="/docs/sem4/csi251/03-main-memory">Chapter 3</a>. A drive built of it is a <dfn data-ix="Solid-state drive (SSD)">solid-state drive</dfn>, or SSD.</p>
+<p>Each bit is a small amount of electric charge, shut up inside a transistor where it cannot leak away when the power goes off.<br />The chips are read in <strong>pages</strong> of about 4 KB. That word has now done three jobs: a page of virtual memory, a page of a DRAM chip, and this one. All three mean "a piece of fixed size", and nothing else connects them.</p>
+<p>A page can be found with addresses and decoders, like a word in memory. Say that takes 0.1 ms, and that the data then arrives at 500 MB/s. Give it the 1000 lists from a moment ago:</p>
+<table>
+<thead><tr><th>1000 lists of 4000 bytes</th><th>Hard disk</th><th>Solid-state drive</th><th>Gain</th></tr></thead>
+<tbody>
+<tr><td>scattered</td><td>13.2 s</td><td>1000 × (0.1 + 0.008) = 108 ms</td><td>122 times</td></tr>
+<tr><td>one after another</td><td>33 ms</td><td>0.1 + 1000 × 0.008 = 8.1 ms</td><td>4 times</td></tr>
+</tbody>
+</table>
+<p>Two very different numbers for the same two drives. What the new one saves is the <em>waiting</em>, so it saves most where there was most waiting. Copying one film gets about four times as fast. A library system that looks up scattered records all day is transformed, and so is the time a laptop takes to start.</p>
+
+
+
+### A page you cannot write on twice
+
+
+<p>The surprise comes when you want to change something. A bit of flash can be switched one way page by page, but it can only be wiped back in a much larger piece, the <dfn>erase block</dfn>. Take one of 256 pages, which is 1 MB.<br />So 18 cannot be replaced by 19 where it stands. The drive would have to copy the other 255 pages somewhere, wipe the whole megabyte, and write everything back.</p>
+<p>It gets worse. Each wipe damages the block a little, and after a few thousand of them it no longer holds its bits. The number depends on the kind of chip, so take 3000 as a typical figure.<br />If the kiosk saved its count once a second, always in the same place, that block would be finished in 3000 seconds. That is 50 minutes.</p>
+<p>So the drive never rewrites in place. <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-van-full-of-drives#fig-io-ssd">the figure</a> shows its trick, with a block of 8 pages to keep it small.</p>
+
+
+<div id="fig-io-ssd"><SvgFigure src="sem4/csi251/book" id="fig-io-ssd">One scan. The new count goes to a fresh page, and only the table changes its mind about where the count is.</SvgFigure></div>
+
+
+<p>The 19 goes into a free page, the old page is marked as dead, and a table inside the drive is changed to say that the count now lives in page 4. Nothing was wiped. Later, when a block has many dead pages, the drive moves the few live ones out and wipes it once.<br />Your program notices none of this. It asks for the same address as before, and the drive looks up where that is today. You have seen this idea already: it is the page table of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a>, for a different reason.</p>
+<p>The table also lets the drive choose <em>which</em> free page to use. It takes one from the block that has been wiped least, so that all blocks grow old together. This is <dfn>wear levelling</dfn>. See what it does for the life of a 1 TB drive:</p>
+<table><tbody><tr><td>all blocks together can take</td><td>3000 × 1 TB = 3000 TB</td></tr><tr><td>at 100 GB a day</td><td>3000 TB ÷ 100 GB = 30 000 days, or 82 years</td></tr></tbody></table>
+<p>The same chips that would have lasted 50 minutes outlive the computer. In practice the drive also writes some pages twice when it tidies up, so the true figure is smaller, but still comfortable.</p>
+<p>Then why does anybody still buy hard disks? Price. Prices change every year, but in 2026 a hard disk still stores several times as much for the same money. A library that keeps 20 TB of scanned books, and reads one now and then, hardly feels the 13 ms.<br />Speed goes where it is felt: the programs and the records in daily use on the solid-state drive, the archive on the disks. It is the hierarchy of <a href="/docs/sem4/csi251/08-cache-and-virtual-memory">Chapter 8</a>, with one more step in it.</p>
+
+
+
+
+
+<h2 id="section-3">The day a drive breaks</h2>
+
+
+<p>One arm can be in only one place. So if a library needs more from its storage, give it four disks with four arms, cut each file into pieces, and deal the pieces out: one to each disk, then round again. This is <dfn data-ix="Striping">striping</dfn>, which some slides call drive spanning.<br />A large file is read from four disks at once. And four small requests, if they are on different disks, can be served at the same time.</p>
+<p>But every file now depends on all four. If each disk has a 3 in 100 chance of failing this year, all four survive with a chance of 0.97<sup>4</sup> = 0.885, so there is an 11.5% chance of losing at least one. And one broken disk leaves holes in every large file.</p>
+
+
+
+### The drive that should last 34 years
+
+
+<p>Where does a figure like 3 in 100 come from? The maker of a drive prints something that sounds quite different: "mean time to failure 300 000 hours". The <dfn data-ix="Mean time to failure (MTTF)">mean time to failure</dfn>, or <strong>MTTF</strong>, is the average time until a drive breaks, and 300 000 hours is 34 years.<br />The same maker may tell you that the drive is built to last five. Is one of the two numbers a lie?</p>
+<p>Nobody waited 34 years to find out. The maker ran a great many drives for a short time and counted how many broke. So the figure describes a crowd of drives in their good years, and it says nothing about how long one of them takes to wear out.<br />Read it as a rate, and it makes sense:</p>
+<table><tbody><tr><td>hours in a year</td><td>365 × 24 = 8760</td></tr><tr><td>chance of failing in a year</td><td>8760 ÷ 300 000 = 2.9%, or about 3 in 100</td></tr></tbody></table>
+<p>With more drives, the first failure comes sooner, because any of them may be the one. Four drives have a failure every 300 000 ÷ 4 = 75 000 hours on average. A data centre with 100 has one every 3000 hours, which is 125 days.<br />There, changing a broken drive is as ordinary as changing a light bulb.</p>
+<p>Often the user cares less about how rarely something breaks than about how much of the time it works. That share is the <dfn>availability</dfn>. If our drive fails once in 300 000 hours and is replaced in 4, it works for 300 000 ÷ 300 004 = 99.9987% of the time, and is missed for about 7 minutes a year.<br />You can raise it in two ways, by failing less often or by being repaired faster. The second is often cheaper.</p>
+<p>All this counts only the drive, though. A new drive is in place after 4 hours, and it is empty.</p>
+<p>So we need something extra, stored in advance, from which the missing pieces can be found. The obvious extra is a second copy of everything, called <dfn data-ix="Mirroring">mirroring</dfn>. It works, and it means buying eight disks for the space of four.</p>
+
+
+
+### One spare that can be any of them
+
+
+<p>Can one extra disk protect several? It would have to stand in for whichever disk breaks, and we do not know which.<br />Try it with three data disks, each holding one letter of Naledi's name: <code>4E</code>, <code>61</code> and <code>6C</code>. On a fourth disk, write a 0 or 1 under each column so that the number of 1s in the column is even.</p>
+<table>
+<thead><tr><th>Disk</th><th>Hex</th><th>Bits</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>4E</td><td><code>0100 1110</code></td></tr>
+<tr><td>2</td><td>61</td><td><code>0110 0001</code></td></tr>
+<tr><td>3</td><td>6C</td><td><code>0110 1100</code></td></tr>
+<tr><td>4, the extra</td><td>43</td><td><code>0100 0011</code></td></tr>
+</tbody>
+</table>
+<p>Check the second column: three 1s, so the extra bit is 1 and makes four. In the third column there are already two, so it is 0.<br />The extra byte is the <dfn>parity</dfn> of the other three. The operation is the XOR of <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a>, written ⊕: two bits give 1 when they differ and 0 when they are the same.</p>
+<p>Now disk 2 breaks. Cover its row in the table. Each column still has to come out even, so the missing bit is forced, and XOR of the three that are left finds it:</p>
+<table><tbody><tr><td>disk 1 ⊕ disk 3</td><td>0100 1110 ⊕ 0110 1100 = 0010 0010</td></tr><tr><td>then ⊕ the parity</td><td>0010 0010 ⊕ 0100 0011 = 0110 0001</td></tr><tr><td>in hex</td><td>61, the letter a</td></tr></tbody></table>
+<p>The same works whichever disk is lost. The parity never held a copy of the <code>61</code>, only enough to work it out while the other disks are still there. Lose two disks, and each column has two unknown bits and one rule.</p>
+
+
+
+### Where to keep the parity
+
+
+<p>Parity must be kept up to date. Change disk 2 from 61 to 75, and the new parity is 43 ⊕ 61 ⊕ 75 = 57: take the old byte out, put the new one in. So one small write costs four disk operations, reading the old data and old parity and writing both again.<br />If one disk holds all the parity, every write in the system has to queue for it. So the parity is dealt out too, as in <a href="/docs/sem4/csi251/09-input-output-and-storage/notes/a-van-full-of-drives#fig-io-raid">the figure</a>, where each row keeps it on a different disk.</p>
+
+
+<div id="fig-io-raid"><SvgFigure src="sem4/csi251/book" id="fig-io-raid">Two rows of one array. Disk 2 is lost, and each row rebuilds its missing byte from the three that remain.</SvgFigure></div>
+
+
+<KeyTerm title="RAID"><dfn>RAID</dfn>, a redundant array of independent disks, is a set of disks used as one, with data spread over them for speed and, except in level 0, extra information stored so that a lost disk can be rebuilt.</KeyTerm>
+<p>"Redundant" means more than is strictly needed, and that surplus is what saves you. The first paper, from Berkeley in 1988, said "inexpensive" and not "independent": the idea was to replace one large, dear disk with many cheap ones.</p>
+
+## Common mistakes
+
+<Callout type="mistake">DMA controller. It takes bus cycles to access memory directly.</Callout>
+
+## Summary
+
+<Callout type="key">DMA controller. It takes bus cycles to access memory directly. Arbitration. Only one master may drive the shared bus at once. Acknowledgement. The receiver signals that the transfer can finish. Seek time. The arm must move radially.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"Who moves the block after setup in DMA?"}>DMA controller. It takes bus cycles to access memory directly.</CheckQuestion>
+<CheckQuestion question={"What chooses between two simultaneous bus requests?"}>Arbitration. Only one master may drive the shared bus at once.</CheckQuestion>
+<CheckQuestion question={"What confirms receipt in an asynchronous exchange?"}>Acknowledgement. The receiver signals that the transfer can finish.</CheckQuestion>
+<CheckQuestion question={"Which delay comes from moving the head to another track?"}>Seek time. The arm must move radially.</CheckQuestion>
+</CheckQuestions>

@@ -1,0 +1,94 @@
+---
+title: "How many busy days?"
+description: "How do you enter a routine and save the return address at F?"
+---
+
+<LearningObjectives items={["Trace a MARIE branch", "Assemble a symbolic address", "Follow an indirect load through a loop"]} />
+
+<div id="ex-mp-long">"Tell me on how many of the five days we lent more than 30 books." Turn the request into a MARIE program starting at 200, assemble it, and check it.</div>
+<p>Say it in steps before writing any MARIE. For each day: get its count, and if the count is more than 30, add 1 to a total. After five days, show the total.<br />That is a loop with an <em>if</em> inside it. The loop needs a pointer and a counter, as before. The <em>if</em> needs a comparison, and "count &gt; 30" becomes "count − 30 is above zero", which is <code>Skipcond&nbsp;800</code>.</p>
+<p>Each count has to be looked at on its own and not added to anything, so this is a job for <code>LoadI</code>, as it was for the largest day.</p>
+<pre><code>{"           ORG 200\n200  Loop, LoadI Next    D212  / this day's count\n201        Subt Busy     4214\n202        Skipcond 800  8800  / more than 30?\n203        Jump Move     9207  / no: do not count it\n204        Load Total    1215\n205        Add One       3216\n206        Store Total   2215\n207  Move, Load Next     1212  │ data\n208        Add One       3216  │ 212  Next,  HEX 217  0217\n209        Store Next    2212  │ 213  Count, DEC 5    0005\n20A        Load Count    1213  │ 214  Busy,  DEC 30   001E\n20B        Subt One      4216  │ 215  Total, DEC 0    0000\n20C        Store Count   2213  │ 216  One,   DEC 1    0001\n20D        Skipcond 400  8400  │ 217  Week,  DEC 20   0014\n20E        Jump Loop     9200  │ 218         DEC 35   0023\n20F        Load Total    1215  │ 219         DEC 30   001E\n210        Output        6000  │ 21A         DEC 40   0028\n211        Halt          7000  │ 21B         DEC 27   001B"}</code></pre>
+<p>Lines 200 to 203 ask the question, 204 to 206 count the day, and 207 to 20E move on to the next. A quiet day skips the counting but must not skip the moving on, or the loop would look at the same day for ever. That is why <code>Jump&nbsp;Move</code> goes to 207.</p>
+<p>The symbol table behind the hex words is Loop 200, Move 207, Next 212, Count 213, Busy 214, Total 215, One 216, Week 217.<br />To check the program, trace the one decision in each turn:</p>
+<table>
+<thead><tr><th>Day</th><th>Count</th><th>AC at the test</th><th>Skips?</th><th>Total after</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>0014 (20)</td><td>FFF6 (−10)</td><td>no</td><td>0000</td></tr>
+<tr><td>2</td><td>0023 (35)</td><td>0005 (5)</td><td>yes</td><td>0001</td></tr>
+<tr><td>3</td><td>001E (30)</td><td>0000 (0)</td><td>no</td><td>0001</td></tr>
+<tr><td>4</td><td>0028 (40)</td><td>000A (10)</td><td>yes</td><td>0002</td></tr>
+<tr><td>5</td><td>001B (27)</td><td>FFFD (−3)</td><td>no</td><td>0002</td></tr>
+</tbody>
+</table>
+<p>Always check the value that sits exactly on the boundary. The third day lent 30, and 30 is not more than 30. The AC holds 0, <code>Skipcond&nbsp;800</code> does not skip, and the day is not counted, as the librarian asked.<br />If she had said "30 or more", storing 29 in Busy would do it. As it stands, the program shows 2, for the days with 35 and 40.</p>
+
+
+<h2 id="section-1">Starting from an empty page</h2>
+
+
+<div id="ex-mp-share">The week's 152 books have come back and are wheeled to the shelves on trolleys that hold 20. Write a MARIE program that shows how many trolleys leave full, and then how many books are left over.</div>
+<p>In an exam nobody hands you the listing. You get a sentence like this one and an empty page, and the hard part is the first line. It helps to leave MARIE alone at first and do the job with your hands.</p>
+<p>You have a pile of 152 books. Fill a trolley: 132 are left, and you have sent 1. Fill another: 112 left, 2 sent. You go on until the pile is too small to fill one more.<br />Dividing is taking away again and again, as multiplying was adding again and again, and the answer is how many times you could do it. <a href="/docs/sem4/csi251/05-marie-programming/notes/how-many-busy-days#fig-mp-share">the figure</a> shows the whole job.</p>
+
+
+<div id="fig-mp-share"><SvgFigure src="sem4/csi251/book" id="fig-mp-share">152 books cut into trolleys of 20. Seven are full, and 12 books are not enough for an eighth.</SvgFigure></div>
+
+
+<p>Now ask four things, and write the answers down before any code. They are the same four for nearly every program with a loop.</p>
+<p>What has to be remembered from one turn to the next? The books still in the pile and the full trolleys so far, so those two need names: Left and Full. The 20 and the 1 are constants and need locations as well.<br />What do they hold before the first turn? Left is 152 and Full is 0.</p>
+<p>What does one turn do? It takes 20 from Left and adds 1 to Full. And what ends it, at the top or at the bottom? Too few books for another trolley, which is Left &lt; 20. There may be too few from the start, so the test goes at the top.</p>
+
+
+
+### One subtraction, two uses
+
+
+<p>"Left &lt; 20" means: load Left, subtract 20, and ask whether the result is below zero. But if it is not below zero, that same result is exactly the new pile.<br />So the subtraction that makes the test also does the work. Test it first, and store it only if it is good.</p>
+<pre><code>{"           ORG 100\n100  Loop, Load Left     110F\n101        Subt Size     4110\n102        Skipcond 000  8000  / not enough for one more?\n103        Jump Fill     9105\n104        Jump Done     910A\n105  Fill, Store Left    210F\n106        Load Full     1111\n107        Add One       3112\n108        Store Full    2111\n109        Jump Loop     9100\n10A  Done, Load Full     1111\n10B        Output        6000 │ 10F  Left, DEC 152  0098\n10C        Load Left     110F │ 110  Size, DEC 20   0014\n10D        Output        6000 │ 111  Full, DEC 0    0000\n10E        Halt          7000 │ 112  One,  DEC 1    0001"}</code></pre>
+<p>Trace the AC at the test, since everything depends on it:</p>
+<table>
+<thead><tr><th>Test</th><th>Left before</th><th>AC at 102</th><th>Goes to</th><th>Full after</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>152</td><td>0084 (132)</td><td>Fill</td><td>1</td></tr>
+<tr><td>2</td><td>132</td><td>0070 (112)</td><td>Fill</td><td>2</td></tr>
+<tr><td>3</td><td>112</td><td>005C (92)</td><td>Fill</td><td>3</td></tr>
+<tr><td>4</td><td>92</td><td>0048 (72)</td><td>Fill</td><td>4</td></tr>
+<tr><td>5</td><td>72</td><td>0034 (52)</td><td>Fill</td><td>5</td></tr>
+<tr><td>6</td><td>52</td><td>0020 (32)</td><td>Fill</td><td>6</td></tr>
+<tr><td>7</td><td>32</td><td>000C (12)</td><td>Fill</td><td>7</td></tr>
+<tr><td>8</td><td>12</td><td>FFF8 (−8)</td><td>Done</td><td>7</td></tr>
+</tbody>
+</table>
+<p>The kiosk shows 0007 and then 000C: seven full trolleys and 12 books over, and 7 × 20 + 12 = 152. The −8 is noticed and never stored, so Left still holds the 12. Had <code>Store&nbsp;Left</code> stood above the test, the second answer would have been −8.</p>
+<p>Finish with the values at the edges. With 140 books it shows 7 and 0: at the seventh test the AC is exactly 0, which is not below zero, so the last trolley is filled to the top and goes. With 19 books it shows 0 and 19.<br />In Java these two results are <code>left / size</code> and <code>left % size</code>, and here both come out of the same loop.</p>
+<details><summary><p>What does the program do if Size is 0?</p>
+</summary><p>Left − 0 is never below zero, so the loop fills empty trolleys for ever. That is what dividing by zero means here. A processor with a divide instruction notices it and raises an exception, as <a href="/docs/sem4/csi251/04-the-processor-at-work">Chapter 4</a> described. On MARIE you would have to test Size yourself before the loop.</p></details>
+
+## Common mistakes
+
+<Callout type="mistake">JnS F. Execution begins at F plus one after saving the PC.</Callout>
+
+## Summary
+
+<Callout type="key"><ul>
+<li>MARIE's <code>Add</code> reads its 12 bits as an address, so every number a program uses needs a location. Data goes after <code>Halt</code>.</li>
+<li><code>Skipcond</code> skips one line when its condition is true: 000 for below zero, 400 for zero, 800 for above zero. The next line is for the answer "no".</li>
+<li>To compare two numbers, subtract and test the sign. For ≤, ≥ and ≠, ask the opposite question and swap the two routes. For "and", send every "no" to the same place.</li>
+<li>A jump backwards makes a loop, and a test inside it makes it end. The test may look at a counter or at a sentinel. Test at the top if there may be nothing to do.</li>
+<li>In a nested loop, ask of each variable whether it starts again on every outer turn. If it does, set it inside the outer loop and above the inner one.</li>
+<li>Assembling takes two passes because names are used before their lines are reached. Pass 1 fills the symbol table, and pass 2 looks names up in it.</li>
+<li><code>LoadI</code> and <code>AddI</code> go through a pointer. Adding 1 to a pointer moves a loop along an array, to add it up, find its largest value, or show a word letter by letter.</li>
+<li><code>JnS&nbsp;X</code> saves the return address in X and starts at X + 1, and <code>JumpI&nbsp;X</code> returns. There is one saved word, so a subroutine on MARIE cannot call itself. Numbers go in through named locations, because <code>JnS</code> uses the AC.</li>
+<li>Before writing a loop, answer four questions: what must be remembered, what it holds at the start, what one turn does, and what ends it. Afterwards, check the first turn, the last turn and no turns at all.</li>
+</ul>
+<p>You have written real programs with fourteen instructions and one accumulator, and spent many lines moving values in and out of it. Other machines have many registers, longer instructions, or no accumulator at all. Who decides that, and what does each choice cost? <a href="/docs/sem4/csi251/06-instruction-sets-and-addressing">Chapter 6</a> takes it up.</p></Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"How do you enter a routine and save the return address at F?"}>JnS F. Execution begins at F plus one after saving the PC.</CheckQuestion>
+<CheckQuestion question={"How does the routine resume through that saved word?"}>JumpI F. The saved contents supply the next PC.</CheckQuestion>
+<CheckQuestion question={"Which one-word instruction ends execution?"}>Halt. The machine stops fetching the program.</CheckQuestion>
+<CheckQuestion question={"Which instruction sends the current AC to the display?"}>Output. The value goes to the output register.</CheckQuestion>
+</CheckQuestions>

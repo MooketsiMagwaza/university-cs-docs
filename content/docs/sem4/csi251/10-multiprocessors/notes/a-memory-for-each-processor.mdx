@@ -1,0 +1,254 @@
+---
+title: "A memory for each processor"
+description: "What can protect a whole read, add and store against another worker?"
+---
+
+<LearningObjectives items={["Classify a parallel workload", "Trace two updates to shared data", "Calculate parallel efficiency"]} />
+
+<p>With a thousand processors, six stages become ten, and every miss has to cross them all. Why go so far for something that only you use?<br />Cut the memory up, and put one piece beside each processor. Most traffic then never enters a network, and the rest can travel over plain links between neighbours, as in the lower half of <a href="/docs/sem4/csi251/10-multiprocessors/notes/when-one-processor-stopped-growing#fig-mu-nets">the figure</a>.</p>
+<p>In a <dfn>ring</dfn>, each processor is joined to two others. In a <dfn data-ix="Mesh network">mesh</dfn> they stand in rows and columns, each joined to the ones beside, above and below.<br />A message for someone further off is passed along, one hop at a time. With 64 processors, a ring needs only 64 links, but the furthest partner is 32 hops away. An 8 × 8 mesh needs 112 links and at most 14 hops. Joining everyone to everyone takes 1 hop and 2016 links.</p>
+
+
+
+### The worst trip and the price
+
+
+<p>Those numbers judge a shape from two sides. The number of links is the price. The other is how bad a trip can be: take the two processors furthest apart, and count the hops on the shortest way between them. That is the <dfn data-ix="Diameter (of a network)">diameter</dfn>.<br />A good shape has few links and a small diameter, and you can watch people chase both by curing one fault at a time.</p>
+
+
+<div id="fig-mu-topo"><SvgFigure src="sem4/csi251/book" id="fig-mu-topo">Six shapes, each with its price and its diameter. The blue stubs of the torus join up with the stubs at the opposite edge. The blue route on the hypercube goes from 010 to 111.</SvgFigure></div>
+
+
+<p>Start at the top left of <a href="/docs/sem4/csi251/10-multiprocessors/notes/a-memory-for-each-processor#fig-mu-topo">the figure</a>. A <strong>line</strong> is the cheapest way to join anything, and its ends are as far apart as they could be. Join the two ends, and that one extra link makes a ring, with about half the diameter.</p>
+<p>Or put one processor in the middle and join everyone to it. In a <dfn data-ix="Star network">star</dfn> nobody is more than 2 hops away, however many there are. But every message passes through the hub, which is the bus's queue all over again, and if the hub fails nobody can talk to anybody.<br />A <dfn data-ix="Tree network">tree</dfn> uses hubs in layers, so the work is spread a little. Still, all messages between the left half and the right half meet at the root.</p>
+<p>The mesh has no such crowded place, because traffic has many ways round. Its weakness is the corners. Join each row end to end, and each column too, and there are no corners left: that is a <dfn data-ix="Torus network">torus</dfn>, also called a mesh ring.<br />For 64 processors, 16 extra links bring the diameter down from 14 to 8.</p>
+<p>At the far end stands the <dfn data-ix="Completely connected network">completely connected</dfn> network, a link for every pair. Each of <em>n</em> processors has <em>n</em> − 1 links, and each link has two ends, so there are <em>n</em>(<em>n</em> − 1) ÷ 2. Nothing is faster, and nothing is dearer.</p>
+
+
+
+### One bit apart
+
+
+<p>One shape is left, and it starts from the processors' own numbers. Write them in binary, and join two processors when their numbers differ in exactly one bit. This is a <dfn>hypercube</dfn>.<br />With 8 processors and 3 bits it is an ordinary cube, as in the figure. With 4 bits it is two such cubes, joined corner to corner, which is hard to picture and no harder to use.</p>
+<p>The numbering does the work. Every hop changes one bit, so the distance between two processors is the number of bits in which they differ. Let 2 send to 7. XOR, from <a href="/docs/sem4/csi251/02-data-representation">Chapter 2</a>, puts a 1 wherever two bits differ:</p>
+<table><tbody><tr><td>which bits differ</td><td>010 ⊕ 111 = 101, so two bits and two hops</td></tr><tr><td>first hop, last bit</td><td>010 → 011</td></tr><tr><td>second hop, first bit</td><td>011 → 111</td></tr></tbody></table>
+<p>Each processor on the way can work out the next hop from the destination's number, so the hypercube routes itself, as the omega network did. The order of the changes is free: 010, 110, 111 is as short, and useful if 011 is busy.</p>
+<p>The counting is short too. With <em>n</em> = 2<sup><em>d</em></sup> processors a number has <em>d</em> bits, so each processor has <em>d</em> links, and the worst trip changes all <em>d</em> bits. Each link has two ends, so there are <em>n</em> × <em>d</em> ÷ 2 links: for 64, that is 64 × 6 ÷ 2 = 192.</p>
+<p>In a <em>k</em> × <em>k</em> mesh, every row has <em>k</em> − 1 links and so has every column, which makes 2<em>k</em>(<em>k</em> − 1). The worst trip goes from corner to corner: <em>k</em> − 1 hops along and <em>k</em> − 1 down.</p>
+<p>Now all the shapes can stand side by side:</p>
+<table>
+<thead><tr><th>Shape</th><th>Links for 16</th><th>Diameter for 16</th><th>Links for 64</th><th>Diameter for 64</th><th>Links at one processor</th></tr></thead>
+<tbody>
+<tr><td>Line</td><td>15</td><td>15</td><td>63</td><td>63</td><td>at most 2</td></tr>
+<tr><td>Ring</td><td>16</td><td>8</td><td>64</td><td>32</td><td>2</td></tr>
+<tr><td>Star, one is the hub</td><td>15</td><td>2</td><td>63</td><td>2</td><td>1, but all of them at the hub</td></tr>
+<tr><td>Mesh</td><td>24</td><td>6</td><td>112</td><td>14</td><td>at most 4</td></tr>
+<tr><td>Torus</td><td>32</td><td>4</td><td>128</td><td>8</td><td>4</td></tr>
+<tr><td>Hypercube</td><td>32</td><td>4</td><td>192</td><td>6</td><td><strong>4, then 6</strong></td></tr>
+<tr><td>Completely connected</td><td>120</td><td>1</td><td>2016</td><td>1</td><td><strong>15, then 63</strong></td></tr>
+</tbody>
+</table>
+<p>A full binary tree does not come out at 16. With 15 processors it has 14 links and a diameter of 6.</p>
+
+
+
+### So why build a mesh?
+
+
+<p>The hypercube has the smaller diameter at both sizes, and its lead grows with the machine. Yet most chips with many cores join them as a mesh or a ring. The last column says why.<br />Each time a hypercube doubles, every processor in it needs one more link. A processor made with 4 sockets can never join a machine of 32. And a cube of six dimensions has to be squashed onto a flat chip, where its wires cross and some of them run a long way.</p>
+<p>A processor in a mesh has 4 links, and will have 4 in a machine of any size. Its wires lie flat, and all of them are short. You add a row and the rest stays as it was.<br />If most messages go to neighbours in any case, the long worst trip is seldom made.</p>
+
+
+
+### Fixed links and switched ones
+
+
+<p>All the links in this section are fixed for good. The switches of a crossbar or a multistage network are set again for each request. Papers ask for that difference by name.</p>
+<KeyTerm title="Static and dynamic networks">In a <dfn>static network</dfn> (papers also say communication network) the processors are joined by fixed links, so the routes between two of them are always the same ones, whatever the others are doing. In a <dfn>dynamic network</dfn> switches make the connections while the program runs, so the route depends on which inputs want which destinations.</KeyTerm>
+
+
+
+
+
+
+<h2 id="section-1">Sending, not sharing</h2>
+
+
+<p>If B's total is in B's memory, A cannot load it. B has to send it: "here is my total", through the network, and A has to receive it.<br />This is <dfn>message passing</dfn>, and a machine built this way has <dfn>distributed memory</dfn>. The common example is a <dfn>cluster</dfn>: ordinary computers joined by a network and working on one job. A single machine built from a great many processors, each with its own memory, and joined by a fast network of its own, is a <dfn data-ix="Massively parallel processor (MPP)">massively parallel processor</dfn>, or MPP.</p>
+<p>Nobody else can touch your memory, so there are no stale copies and no shared counts to lock, and the machine can grow to thousands of processors. But the programmer must decide where every item lives, and a message takes far longer than a load.</p>
+
+
+
+### One large envelope
+
+
+<p>See what such a program looks like. A and B have each counted the loans of their own door, and A wants the total. The two programs run at the same time, A's on the left and B's on the right:</p>
+<pre><code>{"A                               |  B\ntotal ← my own loans, added up  |  mine ← my own loans, added up\nreceive x from B                |  send mine to A\ntotal ← total + x               |"}</code></pre>
+<p>Suppose A is finished first. It comes to <code>receive</code>, and there it waits until B's message has arrived. So A can never read B's number too early, and B can never change A's total while A is busy with it.<br />One instruction does the work of both the lock and the coherence. The waiting is in the open, where the programmer can see it.</p>
+<p>The price is the start of a message. Software has to pack it, hand it to the network and unpack it at the other end. Let that take 10 µs whatever the size, and let the data itself then travel at 1 GB/s, so that a word of 4 bytes takes 0.004 µs. Now send 1000 words:</p>
+<table><tbody><tr><td>1000 messages of one word</td><td>1000 × (10 + 0.004) = 10 004 µs, about 10 ms</td></tr><tr><td>one message of 1000 words</td><td>10 + 1000 × 0.004 = 14 µs</td></tr></tbody></table>
+<p>That is over 700 times faster for the same data. <a href="/docs/sem4/csi251/09-input-output-and-storage">Chapter 9</a> moved blocks across a bus for the same reason. A good message-passing program sends seldom, and sends a lot.</p>
+<p>Here are two names that papers use. Processors that share a memory are <dfn data-ix="Tightly coupled">tightly coupled</dfn>: each can read what another has written within a few hundred nanoseconds. Computers that only send messages are <dfn data-ix="Loosely coupled">loosely coupled</dfn>.<br />Your slides also separate a cluster, whose computers do nothing else, from a <em>network of workstations</em>, which borrows ordinary desk computers while their owners are away.</p>
+
+
+
+### Near memory and far memory
+
+
+<p>Some machines stand between the two. The memory is in pieces, but any processor can load any location, and its own piece answers sooner. This is <dfn data-ix="NUMA (non-uniform memory access)">non-uniform memory access</dfn>, or NUMA. An SMP, where every access takes the same time, is UMA, for "uniform".</p>
+
+<p>How much does the difference matter? Let a processor's own piece answer in 100 ns and another's in 300 ns:</p>
+<table><tbody><tr><td>90% of the requests at home</td><td>0.9 × 100 + 0.1 × 300 = 120 ns</td></tr><tr><td>half of them at home</td><td>0.5 × 100 + 0.5 × 300 = 200 ns</td></tr></tbody></table>
+<p>It is the same program on the same machine. Only the place of the data has changed, and memory has become 67% slower. So on a NUMA machine it pays to keep data beside the processor that uses it most, even though the program would give the right answer either way.</p>
+
+
+
+### A list in place of a shout
+
+
+<p>Did you notice what we lost on the way here? The caches stayed coherent by listening to one bus, where everyone hears everything. In a NUMA machine the processors still cache each other's locations, but on a mesh nobody hears a message except the ones it passes.<br />A could send its "cancel" to every processor in turn. With 64 of them that is 63 messages for each first store, nearly all to caches that never had the block.</p>
+<p>So keep a list. Beside each piece of memory, write down for every block which caches have a copy. This is a <dfn data-ix="Directory (cache coherence)">directory</dfn>. A processor that wants to write asks the block's home, and the home tells only those that need to know.</p>
+
+
+<div id="fig-mu-directory"><SvgFigure src="sem4/csi251/book" id="fig-mu-directory">Processor 3 wants to write to block 10, whose home is the memory beside processor 4. The numbers give the order of the messages.</SvgFigure></div>
+
+
+<p>Follow the numbers in <a href="/docs/sem4/csi251/10-multiprocessors/notes/a-memory-for-each-processor#fig-mu-directory">the figure</a>. P3 asks. The home looks in its list, finds copies at 1 and 5, and sends each a cancel. Only when both have answered "done" does it hand P3 the block and tell it to go ahead, because until then somebody might still read the old value.<br />That is 6 messages, and P0 and P2 were never disturbed. With 64 processors and two copies it would still be 6.</p>
+<p>The directory itself takes room. With one bit for each of 64 processors, a block of 64 bytes needs a list of 64 bits:</p>
+<table><tbody><tr><td>the block</td><td>64 × 8 = 512 bits</td></tr><tr><td>the list</td><td>64 ÷ 512 = 12.5% more memory</td></tr></tbody></table>
+<p>And a first store now waits for messages to go out and come back. So neither way wins everywhere. Listening to a bus is quick and simple for a few processors, and a list is what lets coherence grow to hundreds.</p>
+
+
+
+### What became of the MIMD box
+
+
+<p>We left Flynn's square complaining that MIMD was one box for very different machines. Now you have met them, and can divide it as designers do, first by how the memory is reached and then by what joins the parts. <a href="/docs/sem4/csi251/10-multiprocessors/notes/a-memory-for-each-processor#fig-mu-family">the figure</a> is the result.</p>
+
+
+<div id="fig-mu-family"><SvgFigure src="sem4/csi251/book" id="fig-mu-family">MIMD machines sorted by memory, then by network. A NUMA machine is built like the right half and programmed like the left.</SvgFigure></div>
+
+
+<p>Papers like to take one from each half, the SMP and the MPP, and ask for a comparison:</p>
+<table>
+<thead><tr><th></th><th>SMP</th><th>MPP</th></tr></thead>
+<tbody>
+<tr><td>Processors</td><td>a few, up to some dozens</td><td>hundreds to many thousands</td></tr>
+<tr><td>Memory</td><td>one, shared by all</td><td>a piece for each processor</td></tr>
+<tr><td>They talk by</td><td>loads and stores</td><td>messages</td></tr>
+<tr><td>Harder for</td><td>the hardware: coherence, a busy bus</td><td>the programmer: where data lives, when to send</td></tr>
+<tr><td>Grows until</td><td>the bus or switch is full</td><td>the messages cost more than they save</td></tr>
+</tbody>
+</table>
+
+
+
+
+
+
+<h2 id="section-2">Fifteen processors, not even five times as fast</h2>
+
+
+<p>The yearly report takes one processor 100 seconds. For 10 of them it reads the list of branches, which must be done in order. The other 90 go on checking loans, and those can be shared out.<br />Each processor you use also costs 0.4 s of messages, to send it its share and collect its answer. The total is 10 s + one share + messages:</p>
+<table>
+<thead><tr><th>Processors</th><th>One share</th><th>Messages</th><th>Total</th><th>Speedup</th><th>Efficiency</th></tr></thead>
+<tbody>
+<tr><td>1</td><td>90 s</td><td>none</td><td>100 s</td><td>1</td><td>100%</td></tr>
+<tr><td>5</td><td>18 s</td><td>2 s</td><td>30 s</td><td>3.33</td><td>67%</td></tr>
+<tr><td>15</td><td>6 s</td><td>6 s</td><td>22 s</td><td>4.55</td><td>30%</td></tr>
+<tr><td>45</td><td>2 s</td><td>18 s</td><td><strong>30 s</strong></td><td>3.33</td><td>7%</td></tr>
+</tbody>
+</table>
+<p>Forty-five processors are no faster than 5. Past a certain number, each new one takes up more time than it saves.<br />The last column is the speedup divided by the number of processors. With 15 of them, only 30% of the time you paid for went on the work itself. Papers may call it processor utilisation.</p>
+<KeyTerm title="Efficiency"><dfn data-ix="Efficiency (parallel)">Efficiency</dfn> = speedup ÷ number of processors. It is the part of the processors' time that does useful work.</KeyTerm>
+
+
+
+### Three things that eat the rest
+
+
+<ul>
+<li><dfn data-ix="Limited parallelism">Limited parallelism</dfn>. Some of the work must be done in order, or there are too few independent pieces. The other processors are idle meanwhile. This is Amdahl's law, with <em>f</em> = 0.9 here, so even free messages and endless processors give less than 1 ÷ 0.1 = 10.</li>
+<li><dfn data-ix="Load balancing">Unequal load</dfn>. Let one of the 5 shares be a busy branch that takes 30 s, and the other four 15 s each. That is still 90 s of work, but everyone waits for the last one, and the 18 s in the table become 30. Load balancing means dividing the work so that all finish together.</li>
+<li><dfn data-ix="Communication overhead">Communication</dfn>. Processors send data, wait for answers and wait for locks. One processor alone needs none of that, and it grows with each one added.</li>
+</ul>
+
+
+
+### However many you buy
+
+
+<p>The first of the three deserves numbers, because it is the one that no money can cure. Let messages be free, and ask only what the part done in order costs you.<br />Amdahl's law in <a href="/docs/sem4/csi251/07-performance-and-pipelining">Chapter 7</a> had a <em>k</em>, the number of times faster that the improved part runs. Share that part among <em>n</em> processors, and <em>k</em> is <em>n</em>:</p>
+<table><tbody><tr><td>speedup</td><td>1 ÷ ((1 − <em>f</em>) + <em>f</em> ÷ <em>n</em>)</td></tr><tr><td>the report on 4 processors</td><td>1 ÷ (0.1 + 0.9 ÷ 4) = 1 ÷ 0.325 = 3.08</td></tr><tr><td>efficiency</td><td>3.08 ÷ 4 = 77%</td></tr></tbody></table>
+<p>Here is the same sum for larger machines, and beside it for a program of which 99% can be shared:</p>
+<table>
+<thead><tr><th>Processors</th><th>Speedup, <em>f</em> = 0.9</th><th>Efficiency</th><th>Speedup, <em>f</em> = 0.99</th><th>Efficiency</th></tr></thead>
+<tbody>
+<tr><td>4</td><td>3.08</td><td>77%</td><td>3.88</td><td>97%</td></tr>
+<tr><td>16</td><td>6.40</td><td>40%</td><td>13.91</td><td>87%</td></tr>
+<tr><td>64</td><td>8.77</td><td>14%</td><td>39.26</td><td>61%</td></tr>
+<tr><td>256</td><td>9.66</td><td>4%</td><td>72.11</td><td>28%</td></tr>
+<tr><td>1000</td><td>9.91</td><td>1%</td><td>90.99</td><td>9%</td></tr>
+<tr><td>no end of them</td><td>below 10</td><td>towards 0</td><td>below 100</td><td>towards 0</td></tr>
+</tbody>
+</table>
+<p>The step from 64 processors to 1000 takes the report from 8.77 to 9.91. Nearly a thousand more processors bought almost nothing.<br />Look at where the time goes with 64 of them. The shared part has shrunk to 90 ÷ 64 = 1.4 s, the reading still takes its 10 s, and so the part that was a tenth of the work is now 88% of the wait.</p>
+<p>That tells you what to do next. Find a way to read the list in 5 s, and 64 processors need 6.4 s in place of 11.4 s, a speedup of 15.6. No number of processors could have done that, since their limit was 10.</p>
+
+
+<div id="fig-mu-speedup"><SvgFigure src="sem4/csi251/book" id="fig-mu-speedup">Hope, Amdahl's law, and the real report. The gap between the upper two is the work done in order. The gap between the lower two is the messages.</SvgFigure></div>
+
+
+<p>Put the messages back, and the curve does worse than flatten. The lowest line in <a href="/docs/sem4/csi251/10-multiprocessors/notes/a-memory-for-each-processor#fig-mu-speedup">the figure</a> is the table at the start of this section. It climbs to 4.55 at 15 processors and then comes down again, because every processor after that costs more in messages than it takes off the shares.</p>
+
+
+
+### The sum backwards
+
+
+<p>Questions often give you the speedup and ask for something else. How many processors make the report 5 times as fast, with free messages? Put in what you know, and leave <em>n</em> for last:</p>
+<table><tbody><tr><td>the law turned over</td><td>1 ÷ 5 = 0.1 + 0.9 ÷ <em>n</em></td></tr><tr><td>the shared part</td><td>0.9 ÷ <em>n</em> = 0.2 − 0.1 = 0.1</td></tr><tr><td>processors</td><td><em>n</em> = 0.9 ÷ 0.1 = 9</td></tr></tbody></table>
+<p>Try it for a speedup of 10, and 0.9 ÷ <em>n</em> would have to be 0. That is the limit speaking.<br />Or the share of parallel work may be missing. A program runs 4 times as fast on 8 processors. How much of it was shared?</p>
+<table><tbody><tr><td>the law turned over</td><td>1 ÷ 4 = 1 − <em>f</em> + <em>f</em> ÷ 8</td></tr><tr><td>collect the <em>f</em></td><td>0.75 = <em>f</em> × (1 − 1 ÷ 8) = 0.875 <em>f</em></td></tr><tr><td>answer</td><td><em>f</em> = 0.75 ÷ 0.875 = 0.857, so about 86%</td></tr><tr><td>limit for this program</td><td>1 ÷ (1 − 0.857) = 7</td></tr></tbody></table>
+
+
+
+### Handing out the work
+
+
+<p>The second of the three, unequal load, can be cured, at least in part. Go back to the busy branch that took 30 s while the other four shares took 15 s each. Nobody meant it to be unfair, but nobody could know beforehand which share would be slow.<br />So do not decide beforehand. Cut the 90 s of checking into ten pieces and leave them in a queue, where whoever is free takes the next one.</p>
+<p>Suppose the pieces turn out to need 15, 15, 9, 6, 12, 3, 9, 6, 9 and 6 s. In <a href="/docs/sem4/csi251/10-multiprocessors/notes/a-memory-for-each-processor#fig-mu-balance">the figure</a>, two fixed pieces each give the bad luck of before: the first two are both long, and P1 has them both. With the queue, P1 has its hands full with the first one, so P2 takes the second.</p>
+
+
+<div id="fig-mu-balance"><SvgFigure src="sem4/csi251/book" id="fig-mu-balance">The same ten pieces, 90 s in all. A dashed line is a processor with nothing to do.</SvgFigure></div>
+
+
+<p>Nobody in the queue knew which pieces were long. The long ones kept their processor away from the queue for longer.<br />Deciding who does what before the start is <dfn data-ix="Static load balancing">static load balancing</dfn>. Deciding while the work is going on is <dfn data-ix="Dynamic load balancing">dynamic load balancing</dfn>. Neither has anything to do with static and dynamic <em>networks</em>, though papers use the same two words.</p>
+<p>Why stop at ten pieces? Thirty small ones would fill every gap. But each piece handed out is a message or two, and we said that costs 0.4 s:</p>
+<table><tbody><tr><td>5 fixed shares</td><td>10 + 30 + 5 × 0.4 = 42 s</td></tr><tr><td>10 pieces from a queue</td><td>10 + 21 + 10 × 0.4 = 35 s</td></tr><tr><td>30 pieces, perfectly even</td><td>10 + 18 + 30 × 0.4 = 40 s</td></tr></tbody></table>
+<p>The size of the pieces is called the <dfn>granularity</dfn>, as with grains of sand. Coarse grains leave processors waiting for each other. Fine grains drown the work in messages. The best size is somewhere between, and it has to be found for each job.</p>
+
+
+### Will it still work when it is bigger?
+
+
+<p>We can now say what it means for a machine to grow well. A machine, or a program, is <dfn data-ix="Scalability">scalable</dfn> if adding processors goes on giving a fair return, at a cost that grows no faster than the number of processors.<br />Two questions settle it. One is the cost and complexity of adding to the machine: a mesh needs a few links more for each processor, while a crossbar's switches grow with the square. The other is how fast communication grows: on a bus everybody's messages meet, and on a mesh most stay near home.</p>
+<p>The job may grow as well. Give 15 processors ten times as many loans, 900 s of them, with the same 10 s of reading, and suppose messages still take 6 s. They take 10 + 60 + 6 = 76 s against 910 s, a speedup of 12 and an efficiency of 80%.<br />The unshared part has become small beside the rest.</p>
+<p>In 1988 John Gustafson argued that this is the fairer way to judge a large machine. People who buy one seldom want last year's answer sooner. They want a bigger question answered in the same time.<br />Amdahl holds the job still and adds processors. Gustafson holds the time still and lets the job grow. Both sums are right, and they answer different questions.</p>
+
+## Common mistakes
+
+<Callout type="mistake">A lock. Only one worker enters the protected sequence at a time.</Callout>
+
+## Summary
+
+<Callout type="key">A lock. Only one worker enters the protected sequence at a time. 19. Both independently store the same sum. 20. The second addition starts at nineteen. Message send. The recipient gets data via communication.</Callout>
+
+## Check your understanding
+
+<CheckQuestions>
+<CheckQuestion question={"What can protect a whole read, add and store against another worker?"}>A lock. Only one worker enters the protected sequence at a time.</CheckQuestion>
+<CheckQuestion question={"Both workers read 18 before either writes its increment. What final count is possible after both stores?"}>19. Both independently store the same sum.</CheckQuestion>
+<CheckQuestion question={"With the increments serialised, where does 18 finish?"}>20. The second addition starts at nineteen.</CheckQuestion>
+<CheckQuestion question={"Which operation hands a private result to another node explicitly?"}>Message send. The recipient gets data via communication.</CheckQuestion>
+</CheckQuestions>
