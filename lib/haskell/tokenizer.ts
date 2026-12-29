@@ -1,10 +1,10 @@
 import { SimulatorError } from './types';
 import type { Position, Token } from './types';
 
-export const MULTI_OPERATORS = ['::', '->', '<-', '..', '==', '/=', '<=', '>=', '&&', '||', '++'];
-export const SINGLE_OPERATORS = new Set(['+', '-', '*', '/', '^', '<', '>', '=', ':', '.', '$']);
-export const PUNCTUATION = new Set(['(', ')', '[', ']', ',', '|', '\\']);
+const SYMBOL_CHARACTERS = new Set(['!', '#', '$', '%', '&', '*', '+', '.', '/', '<', '=', '>', '?', '@', '\\', '^', '|', '-', '~', ':']);
+const PUNCTUATION = new Set(['(', ')', '[', ']', ',', '`', ';', '{', '}']);
 
+/** Turns source text into tokens, remembering the line and column of each one for error messages and layout. */
 export class Tokenizer {
   private index = 0;
   private line: number;
@@ -28,10 +28,8 @@ export class Tokenizer {
         continue;
       }
 
-      if (character === '-' && this.source[this.index + 1] === '-') {
-        while (this.index < this.source.length && this.source[this.index] !== '\n') {
-          this.advance(this.source[this.index]);
-        }
+      if (character === '{' && this.source[this.index + 1] === '-') {
+        this.skipBlockComment();
         continue;
       }
 
@@ -57,16 +55,14 @@ export class Tokenizer {
         continue;
       }
 
-      const multi = MULTI_OPERATORS.find((operator) => this.source.startsWith(operator, this.index));
-      if (multi) {
-        this.advanceText(multi);
-        tokens.push({ kind: 'operator', text: multi, ...position });
-        continue;
-      }
-
-      if (SINGLE_OPERATORS.has(character)) {
-        this.advance(character);
-        tokens.push({ kind: 'operator', text: character, ...position });
+      if (SYMBOL_CHARACTERS.has(character)) {
+        const text = this.readSymbols();
+        // A run made only of dashes starts a line comment.
+        if (/^--+$/.test(text)) {
+          while (this.index < this.source.length && this.source[this.index] !== '\n') this.advance(this.source[this.index]);
+          continue;
+        }
+        tokens.push({ kind: text === '|' || text === '\\' ? 'punctuation' : 'operator', text, ...position });
         continue;
       }
 
@@ -88,15 +84,41 @@ export class Tokenizer {
     return tokens;
   }
 
+  private readSymbols(): string {
+    const start = this.index;
+    while (this.index < this.source.length && SYMBOL_CHARACTERS.has(this.source[this.index])) this.advance(this.source[this.index]);
+    return this.source.slice(start, this.index);
+  }
+
+  private skipBlockComment() {
+    let depth = 0;
+    const start = { line: this.line, column: this.column };
+    while (this.index < this.source.length) {
+      if (this.source.startsWith('{-', this.index)) {
+        depth += 1;
+        this.advanceText('{-');
+      } else if (this.source.startsWith('-}', this.index)) {
+        depth -= 1;
+        this.advanceText('-}');
+        if (depth === 0) return;
+      } else {
+        this.advance(this.source[this.index]);
+      }
+    }
+    throw new SimulatorError('Parse error', 'Unterminated block comment.', start);
+  }
+
   private readNumber(position: Position): Token {
     const start = this.index;
     while (/\d/.test(this.source[this.index] ?? '')) this.advance(this.source[this.index]);
-    if (this.source[this.index] === '.' && this.source[this.index + 1] !== '.') {
+    let isFloat = false;
+    if (this.source[this.index] === '.' && /\d/.test(this.source[this.index + 1] ?? '')) {
+      isFloat = true;
       this.advance('.');
       while (/\d/.test(this.source[this.index] ?? '')) this.advance(this.source[this.index]);
     }
     const text = this.source.slice(start, this.index);
-    return { kind: 'number', text, value: Number(text), ...position };
+    return { kind: 'number', text, value: Number(text), isFloat, ...position };
   }
 
   private readIdentifier(position: Position): Token {
@@ -114,7 +136,7 @@ export class Tokenizer {
       if (character === '\\') {
         this.advance(character);
         const escaped = this.source[this.index];
-        const replacements: Record<string, string> = { n: '\n', r: '\r', t: '\t', '\\': '\\', '"': '"', "'": "'" };
+        const replacements: Record<string, string> = { n: '\n', r: '\r', t: '\t', '\\': '\\', '"': '"', "'": "'", '0': '\0' };
         if (!(escaped in replacements)) {
           throw new SimulatorError('Parse error', `Unknown escape sequence \\${escaped}.`, position);
         }

@@ -61,6 +61,15 @@ for (const language of LANGUAGES) {
     if (!example.label) report(where, 'needs a label');
     if (!hasCode(example.code)) report(where, 'needs code');
     if (example.seed !== undefined && !seedIds.has(example.seed)) report(where, `refers to unknown seed "${example.seed}"`);
+    if (language === 'haskell') {
+      const outcomes = Number(example.expected !== undefined) + Number(example.expectedError !== undefined);
+      if (outcomes !== 1) report(where, 'needs exactly one of expected or expectedError');
+      if (example.expected !== undefined && !hasCode(example.expected)) report(where, 'expected output must not be empty');
+      if (example.expectedError !== undefined) {
+        if (!['Parse error', 'Type error', 'Runtime error'].includes(example.expectedError.kind)) report(where, 'has an invalid expectedError kind');
+        if (!example.expectedError.messageIncludes) report(where, 'expectedError needs messageIncludes');
+      }
+    }
   }
 }
 

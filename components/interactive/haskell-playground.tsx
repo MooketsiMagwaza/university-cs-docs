@@ -75,7 +75,7 @@ export function HaskellPlayground({
               >
                 {initialExampleIndex < 0 && <option value="lesson">This lesson</option>}
                 {examples.map((example, index) => (
-                  <option key={example.label} value={index}>{example.label}</option>
+                  <option key={example.id} value={index}>{example.label}</option>
                 ))}
               </select>
             </label>
@@ -162,9 +162,9 @@ export function HaskellPlayground({
       </div>
 
       <div className="border-t border-fd-border bg-fd-muted/20 px-4 py-3 text-xs leading-5 text-fd-muted-foreground sm:px-6">
-        Runs locally in your browser. Supports expressions, one-line function definitions, lambdas, finite and lazy ranges, list comprehensions,
-        <code className="mx-1">if/then/else</code>, <code>main = do</code> with <code>let</code>/<code>print</code>/<code>putStrLn</code>,
-        and the course list functions. Pattern matching, guards, imports, user-defined types, and arbitrary IO still need GHC or GHCi.
+        Runs locally in your browser. Supports the course subset: equations and patterns, guards, <code>where</code>, <code>case</code>,
+        <code className="mx-1">let/in</code>, lambdas, ranges, comprehensions, type signatures and synonyms, simple <code>data</code> types,
+        and <code>main = do</code> with output actions. Packages, type-class declarations, records, and unrestricted input still need GHC or GHCi.
       </div>
     </section>
   );

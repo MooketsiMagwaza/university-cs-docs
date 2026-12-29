@@ -16,11 +16,27 @@ type RawCode = string | string[];
 type RawFile = {
   language: string;
   seeds: { id: string; label: string; description: string; code: RawCode }[];
-  examples: { id: string; label: string; code: RawCode; seed?: string; stdin?: string }[];
+  examples: {
+    id: string;
+    label: string;
+    code: RawCode;
+    seed?: string;
+    stdin?: string;
+    expected?: RawCode;
+    expectedError?: { kind: 'Parse error' | 'Type error' | 'Runtime error'; messageIncludes: string };
+  }[];
 };
 
 export type PlaygroundSeed = { id: string; label: string; description: string; code: string };
-export type PlaygroundExample = { id: string; label: string; code: string; seed?: string; stdin?: string };
+export type PlaygroundExample = {
+  id: string;
+  label: string;
+  code: string;
+  seed?: string;
+  stdin?: string;
+  expected?: string;
+  expectedError?: { kind: 'Parse error' | 'Type error' | 'Runtime error'; messageIncludes: string };
+};
 export type PlaygroundData = { seeds: PlaygroundSeed[]; examples: PlaygroundExample[] };
 
 const toText = (code: RawCode) => (Array.isArray(code) ? code.join('\n') : code);
@@ -28,7 +44,11 @@ const toText = (code: RawCode) => (Array.isArray(code) ? code.join('\n') : code)
 function normalise(file: RawFile): PlaygroundData {
   return {
     seeds: file.seeds.map((seed) => ({ ...seed, code: toText(seed.code) })),
-    examples: file.examples.map((example) => ({ ...example, code: toText(example.code) })),
+    examples: file.examples.map((example) => ({
+      ...example,
+      code: toText(example.code),
+      expected: example.expected === undefined ? undefined : toText(example.expected),
+    })),
   };
 }
 

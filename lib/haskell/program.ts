@@ -1,145 +1,152 @@
+import { applySignature, defineBindings, evaluate } from './evaluator';
+import { parseProgramSource } from './parser';
+import type { TopDeclaration } from './parser';
+import { createPrelude, defineDataType } from './prelude';
+import { force, isThunk, makeThunk } from './scope';
 import { SimulatorError } from './types';
-import type { EvalContext, Expr, HaskellRunResult } from './types';
-import { parseExpression } from './parser';
-import { formatValue, makeFunction, typeName } from './values';
-import { evaluate } from './evaluator';
-import { createEnvironment } from './prelude';
+import type { Binding, ConstructorInfo, EvalContext, HaskellRunResult, TypeAliasInfo, TypeNode, Value } from './types';
+import { formatValue, isIo, typeName } from './values';
 
-export type Definition = { name: string; parameters: string[]; body: Expr; line: number };
-export type Statement =
-  | { kind: 'expression'; expression: Expr }
-  | { kind: 'print'; expression: Expr }
-  | { kind: 'putStrLn'; expression: Expr }
-  | { kind: 'let'; name: string; expression: Expr };
+const MAX_STEPS = 300_000;
 
-export function parseProgram(source: string): { definitions: Definition[]; statements: Statement[] } {
-  const definitions: Definition[] = [];
-  const statements: Statement[] = [];
-  const lines = source.replace(/\r\n/g, '\n').split('\n');
-  let insideMainDo = false;
-
-  lines.forEach((originalLine, index) => {
-    const lineNumber = index + 1;
-    let line = originalLine.trim();
-    if (!line || line.startsWith('--')) return;
-    if (line.startsWith('ghci>')) line = line.slice(5).trim();
-    if (!line) return;
-
-    if (/^[A-Za-z_][A-Za-z0-9_']*\s*::/.test(line)) return;
-    if (/^main\s*=\s*do\s*$/.test(line)) {
-      insideMainDo = true;
-      return;
-    }
-
-    if (insideMainDo) {
-      const letMatch = line.match(/^let\s+([A-Za-z_][A-Za-z0-9_']*)\s*=\s*(.+)$/);
-      if (letMatch) {
-        statements.push({ kind: 'let', name: letMatch[1], expression: parseExpression(letMatch[2], lineNumber) });
-        return;
-      }
-      const printMatch = line.match(/^print\s+(.+)$/);
-      if (printMatch) {
-        statements.push({ kind: 'print', expression: parseExpression(printMatch[1], lineNumber) });
-        return;
-      }
-      const putStrLnMatch = line.match(/^putStrLn\s+(.+)$/);
-      if (putStrLnMatch) {
-        statements.push({ kind: 'putStrLn', expression: parseExpression(putStrLnMatch[1], lineNumber) });
-        return;
-      }
-      throw new SimulatorError(
-        'Parse error',
-        'Inside main = do, this runner currently supports let, print, and putStrLn statements.',
-        { line: lineNumber, column: 1 },
-      );
-    }
-
-    const inlineMain = line.match(/^main\s*=\s*(print|putStrLn)\s+(.+)$/);
-    if (inlineMain) {
-      statements.push({ kind: inlineMain[1] as 'print' | 'putStrLn', expression: parseExpression(inlineMain[2], lineNumber) });
-      return;
-    }
-
-    const definition = line.match(/^([a-z_][A-Za-z0-9_']*)(?:\s+([a-z_][A-Za-z0-9_']*(?:\s+[a-z_][A-Za-z0-9_']*)*))?\s*(?<![=<>/])=(?!=)\s*(.+)$/);
-    if (definition) {
-      definitions.push({
-        name: definition[1],
-        parameters: definition[2] ? definition[2].trim().split(/\s+/) : [],
-        body: parseExpression(definition[3], lineNumber),
-        line: lineNumber,
-      });
-      return;
-    }
-
-    statements.push({ kind: 'expression', expression: parseExpression(line, lineNumber) });
-  });
-
-  return { definitions, statements };
+/** Remove GHCi prompts so a pasted session such as "ghci> double 3" runs as plain expressions. */
+function stripPrompts(source: string): string {
+  return source.replace(
+    /^[ \t]*(?:ghci|Prelude(?: [\w.*]+)*)>[ \t]?(.*)$/gm,
+    (_prompt, expression: string) => (expression.includes('::') ? `(${expression})` : expression),
+  );
 }
 
 export function runHaskell(source: string): HaskellRunResult {
   const started = typeof performance === 'undefined' ? Date.now() : performance.now();
+  const elapsed = () => Math.max(0, (typeof performance === 'undefined' ? Date.now() : performance.now()) - started);
+
+  const types = new Map<string, ConstructorInfo[]>();
+  const aliases = new Map<string, TypeAliasInfo>();
+  const context: EvalContext = { steps: 0, maxSteps: MAX_STEPS, output: [], types, aliases };
+  const finish = () => {
+    const text = context.output.join('');
+    return text.endsWith('\n') ? text.slice(0, -1) : text;
+  };
+
   try {
     if (!source.trim()) {
       throw new SimulatorError('Parse error', 'There is no code to run.', { line: 1, column: 1 }, 'Choose an example or type an expression.');
     }
 
-    const { definitions, statements } = parseProgram(source);
-    const environment = createEnvironment();
-    const context: EvalContext = { steps: 0, maxSteps: 50_000 };
+    const declarations = parseProgramSource(stripPrompts(source));
+    const prelude = createPrelude(types);
+    const base = prelude.extend();
 
-    for (const definition of definitions.filter((item) => item.parameters.length > 0)) {
-      const closure = environment;
-      const fn = makeFunction(definition.name, definition.parameters.length, (arguments_, innerContext) => {
-        const local = new Map(closure);
-        definition.parameters.forEach((parameter, index) => local.set(parameter, arguments_[index]));
-        return evaluate(definition.body, local, innerContext);
-      });
-      environment.set(definition.name, fn);
-    }
-    for (const definition of definitions.filter((item) => item.parameters.length === 0)) {
-      environment.set(definition.name, evaluate(definition.body, environment, context));
-    }
-
-    const output: string[] = [];
-    for (const statement of statements) {
-      if (statement.kind === 'let') {
-        environment.set(statement.name, evaluate(statement.expression, environment, context));
-        continue;
+    // Type declarations and signatures first, so definitions can use them wherever they appear.
+    const signatures = new Map<string, TypeNode>();
+    for (const declaration of declarations) {
+      if (declaration.kind === 'type-alias') {
+        aliases.set(declaration.name, { parameters: declaration.parameters, type: declaration.type });
+      } else if (declaration.kind === 'data') {
+        defineDataType(declaration.typeName, declaration.constructors, declaration.derives, base, types);
+      } else if (declaration.kind === 'signature') {
+        for (const name of declaration.names) signatures.set(name, declaration.type);
       }
-      const value = evaluate(statement.expression, environment, context);
-      if (statement.kind === 'putStrLn') {
-        if (typeof value !== 'string') {
-          throw new SimulatorError('Type error', `Couldn't match expected type ‘String’ with actual type ‘${typeName(value)}’.`, statement.expression.position);
+    }
+
+    // Bindings before the first expression share one scope, so functions may refer to ones defined later.
+    // After that, each group gets its own scope, which is how a GHCi session rebinds a name with a new let.
+    let current = base;
+    let firstGroup = true;
+    let hasMain = false;
+    let sawStatement = false;
+    let outputProduced = false;
+
+    const defineGroup = (bindings: Binding[]) => {
+      const target = firstGroup ? current : current.extend();
+      firstGroup = false;
+      defineBindings(bindings, target, context);
+      for (const binding of bindings) {
+        if (binding.kind !== 'function') continue;
+        if (binding.name === 'main') hasMain = true;
+        const type = signatures.get(binding.name);
+        const entry = target.get(binding.name);
+        if (type && entry !== undefined) {
+          target.set(
+            binding.name,
+            isThunk(entry)
+              ? makeThunk(() => applySignature(binding.name, force(entry), type, aliases))
+              : applySignature(binding.name, entry, type, aliases),
+          );
         }
-        output.push(value);
-      } else {
-        output.push(formatValue(value));
+      }
+      current = target;
+    };
+
+    let pending: Binding[] = [];
+    const flush = () => {
+      if (pending.length > 0) {
+        defineGroup(pending);
+        pending = [];
+      }
+    };
+
+    for (const declaration of declarations as TopDeclaration[]) {
+      if (declaration.kind === 'function' || declaration.kind === 'pattern') {
+        // Bindings that come after an expression start a new group.
+        if (sawStatement) {
+          flush();
+          sawStatement = false;
+        }
+        pending.push(declaration);
+      } else if (declaration.kind === 'statement') {
+        flush();
+        sawStatement = true;
+        const value = evaluate(declaration.expression, current, context);
+        if (isIo(value)) {
+          value.run(context);
+        } else {
+          context.output.push(`${formatValue(value, 0, 'print')}\n`);
+        }
+        outputProduced = true;
       }
     }
+    flush();
 
-    if (output.length === 0) {
-      output.push(definitions.length > 0 ? 'Definitions loaded. Add an expression or print statement to see a result.' : 'No output.');
+    if (hasMain) {
+      const entry = current.get('main');
+      const main = entry === undefined ? undefined : force(entry);
+      if (main === undefined || !isIo(main)) {
+        throw new SimulatorError(
+          'Type error',
+          `Couldn't match expected type ‘IO t0’ with actual type ‘${main === undefined ? 'nothing' : typeName(main as Value)}’.`,
+          undefined,
+          'main must be an action, such as main = print 42 or main = do ...',
+        );
+      }
+      main.run(context);
+      outputProduced = true;
     }
 
-    const ended = typeof performance === 'undefined' ? Date.now() : performance.now();
-    return { ok: true, output: output.join('\n'), elapsedMs: Math.max(0, ended - started) };
+    let output = finish();
+    if (!outputProduced) {
+      output = declarations.some((item) => item.kind === 'function' || item.kind === 'pattern')
+        ? 'Definitions loaded. Add an expression or print statement to see a result.'
+        : 'No output.';
+    }
+    return { ok: true, output, elapsedMs: elapsed() };
   } catch (error) {
-    const ended = typeof performance === 'undefined' ? Date.now() : performance.now();
-    const simulatorError = error instanceof SimulatorError
-      ? error
-      : error instanceof RangeError
-        ? new SimulatorError(
-          'Runtime error',
-          'Evaluation limit exceeded.',
-          undefined,
-          'This usually means the recursion does not reach a base case, or an infinite list was demanded without take.',
-        )
-        : new SimulatorError('Runtime error', error instanceof Error ? error.message : 'Unknown simulator failure.');
+    const simulatorError =
+      error instanceof SimulatorError
+        ? error
+        : error instanceof RangeError
+          ? new SimulatorError(
+              'Runtime error',
+              'Evaluation limit exceeded.',
+              undefined,
+              'This usually means the recursion does not reach a base case, or an infinite list was demanded without take.',
+            )
+          : new SimulatorError('Runtime error', error instanceof Error ? error.message : 'Unknown simulator failure.');
     return {
       ok: false,
-      output: '',
-      elapsedMs: Math.max(0, ended - started),
+      output: finish(),
+      elapsedMs: elapsed(),
       diagnostic: {
         kind: simulatorError.kind,
         message: simulatorError.message,
@@ -150,4 +157,3 @@ export function runHaskell(source: string): HaskellRunResult {
     };
   }
 }
-

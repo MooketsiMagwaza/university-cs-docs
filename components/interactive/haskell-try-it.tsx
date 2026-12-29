@@ -2,20 +2,32 @@
 
 import { useState } from 'react';
 import { Code2, Play, X } from 'lucide-react';
+import { getPlaygroundData } from '@/lib/playground/data';
 import { HaskellPlayground } from './haskell-playground';
 
 type HaskellTryItProps = {
-  code: string;
+  /** Id from content/playground-data/haskell.json. Prefer this so the example is audited. */
+  example?: string;
+  /** Inline code remains available for one-off diagnostic demonstrations. */
+  code?: string;
   title?: string;
   description?: string;
 };
 
 export function HaskellTryIt({
-  code,
-  title = 'Try it yourself',
+  example,
+  code: inlineCode,
+  title,
   description = 'Change the example, run it, and compare the output with your prediction.',
 }: HaskellTryItProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const storedExample = example
+    ? getPlaygroundData('haskell').examples.find((item) => item.id === example)
+    : undefined;
+  if (example && !storedExample) throw new Error(`Unknown Haskell playground example: ${example}`);
+  const code = inlineCode ?? storedExample?.code;
+  if (!code) throw new Error('HaskellTryIt needs either an example id or inline code.');
+  const resolvedTitle = title ?? storedExample?.label ?? 'Try it yourself';
 
   if (isOpen) {
     return (
@@ -29,7 +41,7 @@ export function HaskellTryIt({
           Close editor
         </button>
         <HaskellPlayground
-          title={title}
+          title={resolvedTitle}
           description={description}
           initialCode={code}
           showExamplePicker={false}
