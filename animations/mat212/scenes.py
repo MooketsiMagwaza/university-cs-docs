@@ -1,10 +1,14 @@
 from fractions import Fraction as F
 from functools import cache
+import os
 from manim import Scene, Text, VGroup, Line, Dot, Polygon, Arrow, config
 import numpy as np
 
-BG = "#171a20"
-B, G, Y, W = "#67bcff", "#77e2ab", "#ffda70", "#f5f4ef"
+# The colours follow app/styles/tokens.css: the surface, three accents, the text, then the axis, grid and rule lines.
+BG, B, G, Y, W, AXIS, GRID, RULE = {
+    "light": ("#fbf5e9", "#4760a8", "#357a69", "#b4523f", "#273047", "#8d8f9b", "#ddd3bf", "#30364d"),
+    "dark": ("#191919", "#9fb6ea", "#8cc2b6", "#f0b49f", "#ebebeb", "#757575", "#343434", "#757575"),
+}[os.environ.get("CLIP_THEME", "light")]
 config.background_color = BG
 array = np.array
 I = np.eye(2, dtype=int)
@@ -101,9 +105,9 @@ def matrix(m):
     for side in (-1, 1):
         x = -.62 if side < 0 else (len(m[0])-1)*1.12+.62
         top, bottom = .43, -.78*(len(m)-1)-.43
-        group.add(Line([x, bottom, 0], [x, top, 0]))
+        group.add(Line([x, bottom, 0], [x, top, 0], color=W))
         for y in (top, bottom):
-            group.add(Line([x, y, 0], [x-.15*side, y, 0]))
+            group.add(Line([x, y, 0], [x-.15*side, y, 0], color=W))
     return group.center()
 
 
@@ -331,7 +335,7 @@ class Walk(Scene):
                 if direction < 0:
                     ends = [xy(basis @ [s,j]) for s in (-32,32)]
                 if np.linalg.norm(ends[1]-ends[0])>.001:
-                    items.append(Line(*ends,color="#687380" if not j else "#39414c",stroke_width=3 if not j else 1.5))
+                    items.append(Line(*ends,color=AXIS if not j else GRID,stroke_width=3 if not j else 1.5))
         if area is not None:
             items.append(Polygon(*(xy(x) for x in area.T),color=Y,fill_opacity=.2))
         for start,end,color in lines:
@@ -347,7 +351,7 @@ class Walk(Scene):
             items.append(Dot(xy(x),color=color,radius=.12))
         items.append(Polygon(*[[x,y,0] for x,y in [(-8,-5),(-1.15,-5),(-1.15,5),(-8,5)]],fill_color=BG,fill_opacity=1,stroke_width=0))
         items.append(label(title).move_to([-4.12,3,0]))
-        items.append(Line([-6.7,2.39,0],[-1.55,2.39,0],color="#505966",stroke_width=2))
+        items.append(Line([-6.7,2.39,0],[-1.55,2.39,0],color=RULE,stroke_width=2))
         group = VGroup()
         for item in panel:
             if isinstance(item,np.ndarray):

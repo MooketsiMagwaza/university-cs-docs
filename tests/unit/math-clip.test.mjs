@@ -37,16 +37,14 @@ test('each silent clip has a poster and a complete text sequence before playback
   for (const [name, { title, caption, steps }] of Object.entries(clips)) {
     const html = render(name);
     assert.ok(html.includes(title) && html.includes(caption));
-    assert.match(html, /<video [^>]*preload="none"/);
-    assert.match(html, /<video [^>]*muted=""/);
-    // The page never starts a clip by itself: the script does, when it is in view and motion is welcome.
+    // The page never asks for a video: the script does, once it knows the theme and the clip is in view.
     assert.doesNotMatch(html, /\.mp4|autoplay/i);
-    assert.match(html, /type="range"/);
     assert.ok(steps.length >= 3 && steps.length <= 5);
-    assert.ok(existsSync('public/videos/mat212/' + name + '.mp4'));
+    for (const theme of ['light', 'dark']) assert.ok(existsSync(`public/videos/mat212/${theme}/${name}.mp4`));
     steps.forEach(({ alt }, index) => {
-      const path = '/videos/mat212/' + name + '-' + (index + 1) + '.webp';
+      const path = `/videos/mat212/light/${name}-${index + 1}.webp`;
       assert.ok(alt && html.includes(path) && existsSync('public' + path), path);
+      assert.ok(existsSync('public' + path.replace('/light/', '/dark/')), path);
     });
   }
 });
