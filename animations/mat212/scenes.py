@@ -39,6 +39,9 @@ def det(m):
 
 
 def check():
+    power = array([[5,4],[1,2]])
+    for n in range(5):
+        assert tuple(np.linalg.matrix_power(power,n) @ [5,0])==tuple(6**n*array([4,1])+v)
     assert tuple(M @ sol)==(7,6) and det(M)==5
     assert tuple(S @ [2,2])==(4,2) and tuple(P @ [3,1])==(4,2)
     assert det(S)==1 and det(P)==-2 and det(I)==1
@@ -301,12 +304,12 @@ class Walk(Scene):
             elif name=="linear-grid":
                 first,op = I,L
                 title = ["Start at zero","Move the grid","Check the tip"][k]
-                t = [0,t,1][k]
+                amount = [0,t,1][k]
             else:
                 first = S if k==1 else I
                 op = [S,2*I-S,I][k]
                 title = ["Shear","Undo","Back at start"][k]
-            basis = (I+t*(op-I))@first
+            basis = (I+(amount if name=="linear-grid" else t)*(op-I))@first
             arrows = [(zero,basis[:,0],B),(zero,basis[:,1],G),(zero,basis@q,Y)]
             panel = [op,pair(first@q),("→ "+pair(op@first@q),Y)]
         return self.finish(name,k,t,title,panel,centre,scale,basis,arrows,lines,points,area)
@@ -359,6 +362,7 @@ class Walk(Scene):
 
 def moving_panel(name,k):
     return {
+        "row-reduction":["Follow the lines"],
         "ax-b":[P,"Follow the tip"],
         "vector-operations":[(pair(a),B),"Watch the tail" if not k else "Follow the tip"],
         "homogeneous-loop":["Follow the path"],
@@ -368,7 +372,7 @@ def moving_panel(name,k):
         "projection":[(pair(b),B),"𝑦 = 𝑥"],
         "free-variables":["𝑥 + 𝑦 + 𝑧 = 0"],
         "kernel-range":["𝑠 = 𝑥 + 𝑦","Follow the dots"],
-        "diagonalisation":[["𝑃⁻¹","𝐷","𝑃","𝐴"][k],"Follow the tip"],
+        "diagonalisation":[["𝑃⁻¹","𝐷","𝑃","𝐴"][min(k,3)],"Follow the tip"],
         "eigenvectors":[A,"Watch the line"],
         "repeated-roots":["Watch the axes"],
         "determinant-area":["Track the area"],
@@ -512,13 +516,76 @@ def extra(scene,name,k,t):
             result("λ = 3" if k==0 else "λ = 1")
             points.append((A@x,Y))
     elif name=="powers-settle":
-        centre,scale = array([2,2]),1.35
+        centre,scale = array([2,1]),1.3
         title = "Watch the slope"
-        lines = [(-4*u,7*u,W)]
-        x = 3*u+2**(1-k)*(1-t/2)*v
+        lines = [(-4*array([4,1]),7*array([4,1]),W)]
+        x = array([4,1])+6**(-k)*(1-5*t/6)*v
         grow(x,Y,zero,1)
-        panel = [A+I,"Divide by 4","after each step"]
+        panel = [array([[5,4],[1,2]]),"Divide by 6","after each step"]
         result(("𝑛 = "+str(k+1),Y))
     else:
         return overview(scene,k,t)
     return scene.layout(title,panel,centre,scale,basis,arrows,lines,points,area)
+
+
+def overview(scene,k,t):
+    if k==15:
+        items = []
+        for i,topic in enumerate(topics):
+            x = [-3.45,3.45][i//8]
+            entry = label(f"{i+1}. "+topic,[B,G,Y][i//5]).copy()
+            if entry.width>6.55:
+                entry.scale_to_fit_width(6.55)
+            items.append(entry.move_to([x,3.25-.92*(i%8),0]))
+        return items
+    lines,points,arrows = [],[],[]
+    basis = I
+    area = None
+    panel = [P]
+    if k==0:
+        panel = ["𝑥 + 𝑦 = 4","𝑥 − 𝑦 = 2"]
+        lines = [(sol-7*t*x,sol+7*t*x,c) for x,c in [(u,B),(v,G)]]
+        points = [(sol,Y)]
+    elif k==1:
+        arrows = [(zero,min(1,2*t)*3*u,B),(3*u,3*u+max(0,2*t-1)*v,G)]
+        if t==1:
+            panel.append(("3𝑢 + 𝑣 = (4, 2)",Y))
+    elif k<=4:
+        basis = I+[0,0,t,1-t,t][k]*(P-I)
+        arrows = [(zero,basis@sol,Y)]
+        if k==3:
+            panel = [P,"÷ 2"]
+        if k==4:
+            area = basis@array([[0,1,1,0],[0,0,1,1]])
+            if t==1:
+                panel.append("Area 2")
+    elif k<=8:
+        basis = P
+        arrows = [(zero,3*u,B),(3*u,3*u+(1-t)*v,G)] if k==5 else [(zero,u,B)]
+        if k>=6:
+            lines = [(-8*u,8*u,B)]
+            arrows.append((zero,2*u if k==6 else 2*u+t*(v-2*u) if k==7 else v,G))
+        panel = [["Keep the first"],["All multiples"],["Leave the line"],[P,"Two axes"]][k-5]
+        if k==8:
+            arrows.append((zero,t*b,Y))
+    elif k<=12:
+        m = np.outer(u,u)
+        basis = P+(t if k==9 else 1)*(m-P)
+        panel = [m,"(𝑥 + 𝑦, 𝑥 + 𝑦)"]
+        arrows = [(zero,basis[:,0],B),(zero,basis[:,1],G)]
+        if k>=10:
+            arrows.append((zero,basis@v*(t if k==10 else 1),Y))
+            lines = [(-6*u,6*u,G),(-6*v,6*v,B)]
+            panel = [m,("Sent to zero",B),("Outputs",G)]
+        if k==12:
+            basis = m+t*(A-m)
+            arrows = [(zero,basis[:,0],B),(zero,basis[:,1],G)]
+            panel = [A] if t==1 else ["Move the axes"]
+    else:
+        basis = A
+        arrows = [(zero,(1+2*t)*u,B),(zero,v,G)]
+        panel = [A] if k==13 else [P,D,"𝐴𝑃 = 𝑃𝐷"]
+        if k==14:
+            arrows = [(zero,3*u,B),(zero,v,G)]
+            basis = A+t*(P-A)
+    return scene.layout(topics[k],panel,array([1,1]),.88,basis,arrows,lines,points,area)

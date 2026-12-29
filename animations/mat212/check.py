@@ -65,7 +65,13 @@ if "--media" in sys.argv:
         stream, = json.loads(probe)["streams"]
         assert stream["codec_name"] == "h264" and stream["pix_fmt"] == "yuv420p"
         assert (stream["width"], stream["height"], stream["r_frame_rate"]) == (1280,720,"30/1")
-        assert 10 <= F(stream["duration"]) <= 25
+        intro = name=="course-intro"
+        assert (35 if intro else 10) <= F(stream["duration"]) <= (50 if intro else 20)
+        assert path.stat().st_size < (3000000 if intro else 1200000)
+        if not intro:
+            end = int(stream["nb_frames"])-1
+            hashes = subprocess.check_output(["ffmpeg","-v","error","-threads","2","-i",str(path),"-vf",rf"select=eq(n\,0)+eq(n\,{end})","-f","framemd5","-"]).splitlines()[-2:]
+            assert hashes[0].split()[-1]==hashes[1].split()[-1], name
         payload = path.read_bytes()
         assert 0 < payload.find(b"moov") < payload.find(b"mdat")
         print(name, stream["duration"], len(payload), "bytes")

@@ -5,10 +5,10 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
-from scenes import Walk, config, check, moving_panel
+from scenes import Walk, config, check, extra
 from PIL import Image
 
-shots = dict(zip("""ax-b vector-operations consistency-span homogeneous-loop coordinates subspaces free-variables kernel-range projection composition eigenvectors repeated-roots diagonalisation row-reduction determinant-area inverse-undo linear-grid""".split(),[6,5,4,5,4,4,4,4,4,4,4,4,4,3,4,3,3],strict=True))
+shots = dict(zip("""ax-b vector-operations consistency-span homogeneous-loop coordinates subspaces free-variables kernel-range projection composition eigenvectors repeated-roots diagonalisation row-reduction determinant-area inverse-undo linear-grid""".split(),[5,5,4,5,4,4,4,4,4,4,4,4,4,3,4,3,3],strict=True))
 root = Path(__file__).resolve().parents[2]
 media = Path(os.environ.get("CLIP_MEDIA","/tmp/mat212/media"))
 draft = "--draft" in sys.argv
@@ -41,7 +41,7 @@ def render(name):
             eased = progress**2*(3-2*progress)
             if i==0 or i%2==0 and i<=.86*n or i==n:
                 scene.camera.reset()
-                objects = scene.draw(name,k,eased)
+                objects = scene.draw(name,k,eased) if name in original else extra(scene,name,k,eased)
                 if name in original:
                     assert scene.show_result == (eased==1)
                     if eased<1:
@@ -63,12 +63,14 @@ def render(name):
     proc.stdin.close()
     assert proc.wait()==0
     if not draft:
-        for i,img in enumerate(stills[-5:],1):
+        for i,img in enumerate(stills[-5:] if intro else stills,1):
             img.save(folder/f"{name}-{i}.webp",quality=90)
     print(name,output.stat().st_size,flush=True)
 
 
 original = set(shots)
+shots.update(dict.fromkeys("dot-product-sign span-grows row-picture-column-picture same-span-different-vectors same-vector-two-bases transpose-rank noncommuting eigen-search powers-settle".split(),4))
+shots.update({"course-intro":16,"same-vector-moved":5,"opposite-and-parallel":5})
 if __name__=="__main__":
     check()
     names = [s for s in sys.argv[1:] if s!="--draft"] or list(shots)
