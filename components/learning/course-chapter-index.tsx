@@ -20,6 +20,17 @@ const courseTopics: Record<string, Topic[]> = {
     {"slug": "13-matrix-of-a-transformation", "title": "Matrices of transformations", "description": "Every linear transformation between ℝⁿ and ℝᵐ is multiplication by a matrix."},
     {"slug": "14-eigenvalues", "title": "Eigenvalues and eigenvectors", "description": "An eigenvector of A is a non-zero vector that A only stretches: Av = λv."},
     {"slug": "15-diagonalisation", "title": "Diagonalisation", "description": "If A has enough independent eigenvectors, it can be written as A = PDP⁻¹ with D diagonal."},
+  CSI262: [
+    {"slug":"01-introduction-to-databases","title":"Introduction to Databases","description":"Sales and Contracts both store an address. What already exists?"},
+    {"slug":"02-the-entity-relationship-model","title":"The Entity-Relationship Model","description":"How do you draw the students as a set?"},
+    {"slug":"03-er-design-choices","title":"ER Design Choices","description":"Only the spelling of a town matters. How should a single town name be stored on a branch?"},
+    {"slug":"04-the-relational-model","title":"The Relational Model","description":"Add a column to a relation. Which count rises?"},
+    {"slug":"05-mapping-er-diagrams-to-tables","title":"Mapping ER Diagrams to Tables","description":"Many employees share one department. Where does the department reference go?"},
+    {"slug":"06-relational-algebra","title":"Relational Algebra","description":"Keep sailors older than 40. Which operation filters them?"},
+    {"slug":"07-sql","title":"SQL","description":"Which clause rejects individual low salaries before grouping?"},
+    {"slug":"08-normalization","title":"Normalization","description":"A course cannot be recorded until a student enrols. Which problem appears?"},
+    {"slug":"09-example-databases","title":"Example Databases","description":"Two sponsored students share a name. Which field should distinguish them?"},
+    {"slug":"10-exam-practice","title":"Exam Practice","description":"The question asks for every minimal identifier. What should you list?"},
   ],
   COM141: [
     { slug: '01-university-learning', title: '1. University Learning', description: 'University expectations, independent learning, practical study habits, time management, goals, and using academic support systems.' },

@@ -44,7 +44,7 @@ const semesters = [
     status: null,
     href: '/docs/sem4',
     description: 'How a processor works, how data is organised, and how matrices describe change.',
-    courses: ['CSI251', 'MAT212'],
+    courses: ['CSI251', 'CSI262', 'MAT212'],
   },
   {
     label: 'Semester V',
